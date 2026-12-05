@@ -20,6 +20,9 @@ import { CardView, EmptySlot } from './CardView';
 interface Props {
   s: GameState;
   dispatch: (p: PlayerId, a: Action) => void;
+  /** false para el jugador que maneja la computadora. */
+  isHuman: (p: PlayerId) => boolean;
+  thinking: boolean;
 }
 
 const PLAYERS: PlayerId[] = [0, 1];
@@ -34,12 +37,26 @@ export function variantLabel(s: GameState): string {
   return parts.join(' · ');
 }
 
-function statusText(s: GameState): string {
+function statusText(s: GameState, isHuman: (p: PlayerId) => boolean): string {
   const h = s.hand;
   const a = actor(s);
   if (s.winner !== null) return `¡Ganó ${nameOf(s, s.winner)}!`;
   if (a === null) return 'Terminó la mano';
   const n = nameOf(s, a);
+  if (!isHuman(a)) {
+    switch (h.phase) {
+      case 'respondTruco':
+        return `${nameOf(s, h.pendingTruco!.caller)} canta ${TRUCO_NAMES[h.pendingTruco!.level]}. ${n} está pensando…`;
+      case 'respondEnvido':
+        return `${nameOf(s, h.envido.lastCaller!)} canta ${h.envido.calls.map((c) => ENVIDO_NAMES[c]).join(' + ')}. ${n} está pensando…`;
+      case 'declare':
+        return `${n} está pensando sus tantos…`;
+      case 'complete':
+        return `${n} está completando sus tantos…`;
+      default:
+        return `${n} está pensando…`;
+    }
+  }
   switch (h.phase) {
     case 'play':
       return `${n}: elegí una carta del pozo`;
@@ -57,16 +74,17 @@ function statusText(s: GameState): string {
   }
 }
 
-export function GameView({ s, dispatch }: Props) {
+export function GameView({ s, dispatch, isHuman }: Props) {
   const h = s.hand;
   const a = actor(s);
-  const av = a !== null ? available(s, a) : null;
+  const canAct = a !== null && isHuman(a);
+  const av = canAct ? available(s, a) : null;
   const showCost = s.config.budget !== null;
   const selectable = new Set<CardId>([...(av?.playableCards ?? []), ...(av?.completableCards ?? [])]);
   const choosing = h.phase === 'play' || h.phase === 'complete';
 
   function onCard(id: CardId) {
-    if (a === null || !av) return;
+    if (a === null || !av || !canAct) return;
     if (av.playableCards.includes(id)) dispatch(a, { type: 'play', card: id });
     else if (av.completableCards.includes(id)) dispatch(a, { type: 'complete', card: id });
   }
@@ -76,13 +94,16 @@ export function GameView({ s, dispatch }: Props) {
       <div className="side">
       <Scoreboard s={s} />
 
-      <div className={`status ${a !== null ? `p${a}` : ''}`}>{statusText(s)}</div>
+      <div className={`status ${a !== null ? `p${a}` : ''}`}>
+        {statusText(s, isHuman)}
+        {s.log.length > 1 && h.phase === 'play' && <div className="last-action">{s.log[s.log.length - 1]}</div>}
+      </div>
 
       <Mesa s={s} />
 
       <Bets s={s} />
 
-      {a !== null && av && <Actions s={s} p={a} dispatch={dispatch} />}
+      {canAct && av && <Actions s={s} p={a} dispatch={dispatch} />}
 
       {h.phase === 'over' && <HandSummary s={s} dispatch={dispatch} />}
       </div>

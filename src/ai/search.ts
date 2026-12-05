@@ -1,0 +1,294 @@
+/**
+ * Búsqueda rápida de la parte de cartas de una mano.
+ *
+ * Como en Truco Libre toda la información es pública, la IA puede calcular exactamente (minimax con poda alfa-beta)
+ * qué pasa con cada carta que tire, hasta el final de la mano. No considera cantos futuros: esos los decide la capa
+ * de decisiones (decide.ts) comparando valores de esta búsqueda.
+ */
+import { FULL_DECK, SUITS, envidoValue, power, suitOf } from '../engine/cards';
+import { handWinner } from '../engine/game';
+import { other, type BazaResult, type GameState, type PlayerId } from '../engine/types';
+
+export const POW: readonly number[] = FULL_DECK.map(power);
+const SUIT: readonly number[] = FULL_DECK.map((c) => SUITS.indexOf(suitOf(c)));
+const ENV: readonly number[] = FULL_DECK.map(envidoValue);
+export const INDEX: Readonly<Record<string, number>> = Object.fromEntries(FULL_DECK.map((c, i) => [c, i]));
+/** Índices de cartas ordenados de más fuerte a más débil. */
+const BY_POWER_DESC: readonly number[] = FULL_DECK.map((_, i) => i).sort((a, b) => POW[b] - POW[a]);
+
+/** Estado del envido que importa para valuar el final de la mano. */
+export type EnvCtx =
+  | { kind: 'none' }
+  | { kind: 'fixed'; player: PlayerId; points: number }
+  | { kind: 'oblig'; winner: PlayerId; declared: number; points: number };
+
+export interface Ctx {
+  avail: Uint8Array;
+  played: [number[], number[]];
+  bazas: BazaResult[];
+  mano: PlayerId;
+  turn: PlayerId;
+  fichas: [number, number];
+  budget: boolean;
+  trucoPts: number;
+  env: EnvCtx;
+  scores: [number, number];
+  target: number;
+  exact: boolean;
+  me: PlayerId;
+  nodes: number;
+  limit: number;
+  /** Cartas que importan para el envido pendiente (no se agrupan con otras de igual fuerza). */
+  relevant: Uint8Array;
+}
+
+export const WIN = 1000;
+
+export function makeCtx(s: GameState, me: PlayerId, trucoPts: number, env: EnvCtx, limit = 60000): Ctx {
+  const h = s.hand;
+  const avail = new Uint8Array(40);
+  for (const c of s.pool) avail[INDEX[c]] = 1;
+  const ctx: Ctx = {
+    avail,
+    played: [h.played[0].map((c) => INDEX[c]), h.played[1].map((c) => INDEX[c])],
+    bazas: [...h.bazas],
+    mano: h.mano,
+    turn: h.turn,
+    fichas: [s.fichas[0], s.fichas[1]],
+    budget: s.config.budget !== null,
+    trucoPts,
+    env,
+    scores: [s.scores[0], s.scores[1]],
+    target: s.config.target,
+    exact: s.config.exact,
+    me,
+    nodes: 0,
+    limit,
+    relevant: new Uint8Array(40),
+  };
+  markRelevant(ctx);
+  return ctx;
+}
+
+function markRelevant(ctx: Ctx): void {
+  const env = ctx.env;
+  if (env.kind !== 'oblig') return;
+  const D = env.declared;
+  const W = env.winner;
+  const present = new Uint8Array(40);
+  for (let c = 0; c < 40; c++) present[c] = ctx.avail[c];
+  for (const c of ctx.played[W]) present[c] = 1;
+  for (let c = 0; c < 40; c++) {
+    if (!ctx.avail[c]) continue;
+    if (D <= 7) {
+      if (ENV[c] >= D) ctx.relevant[c] = 1;
+      continue;
+    }
+    for (let d = 0; d < 40; d++) {
+      if (d !== c && present[d] && SUIT[d] === SUIT[c] && 20 + ENV[c] + ENV[d] >= D) {
+        ctx.relevant[c] = 1;
+        break;
+      }
+    }
+  }
+}
+
+export function envidoOfIdx(cards: readonly number[]): number {
+  let best = 0;
+  for (const c of cards) if (ENV[c] > best) best = ENV[c];
+  for (let i = 0; i < cards.length; i++) {
+    for (let j = i + 1; j < cards.length; j++) {
+      if (SUIT[cards[i]] === SUIT[cards[j]]) {
+        const v = 20 + ENV[cards[i]] + ENV[cards[j]];
+        if (v > best) best = v;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Busca las cartas del pozo que le permiten a W llegar a D completando (hasta 3 cartas en total), pagándolas si hay fichas.
+ * Devuelve la combinación más barata, o null si no llega.
+ */
+export function findCompletion(
+  played: readonly number[],
+  avail: Uint8Array,
+  fichas: number,
+  budget: boolean,
+  D: number,
+): number[] | null {
+  if (envidoOfIdx(played) >= D) return [];
+  const k = 3 - played.length;
+  if (k <= 0) return null;
+  const afford = (cost: number) => !budget || cost <= fichas;
+  let best: number[] | null = null;
+  let bestCost = Infinity;
+  for (let c = 0; c < 40; c++) {
+    if (!avail[c] || !afford(POW[c])) continue;
+    if (POW[c] < bestCost && envidoOfIdx([...played, c]) >= D) {
+      best = [c];
+      bestCost = POW[c];
+    }
+  }
+  if (best || k < 2) return best;
+  for (let c = 0; c < 40; c++) {
+    if (!avail[c]) continue;
+    for (let d = c + 1; d < 40; d++) {
+      if (!avail[d] || SUIT[c] !== SUIT[d]) continue;
+      const cost = POW[c] + POW[d];
+      if (!afford(cost) || cost >= bestCost) continue;
+      if (20 + ENV[c] + ENV[d] >= D) {
+        best = [c, d];
+        bestCost = cost;
+      }
+    }
+  }
+  return best;
+}
+
+function canReach(ctx: Ctx, W: PlayerId, D: number): boolean {
+  return findCompletion(ctx.played[W], ctx.avail, ctx.fichas[W], ctx.budget, D) !== null;
+}
+
+type Award = [PlayerId, number] | null;
+
+/** Valor para ctx.me de sumar los premios (primero envido, después truco), con las reglas de fin de partida. */
+export function utility(ctx: Pick<Ctx, 'scores' | 'target' | 'exact' | 'me'>, env: Award, truco: Award): number {
+  const s: [number, number] = [ctx.scores[0], ctx.scores[1]];
+  for (const a of [env, truco]) {
+    if (!a) continue;
+    const [p, pts] = a;
+    s[p] += pts;
+    if (ctx.exact && s[p] > ctx.target) return p === ctx.me ? -WIN : WIN;
+    if (s[p] >= ctx.target) return p === ctx.me ? WIN : -WIN;
+  }
+  return s[ctx.me] - s[other(ctx.me)];
+}
+
+/** Valor del final de la mano: winner gana el truco por trucoPts; mazoBy = quién se fue al mazo (si fue así). */
+export function finalValue(ctx: Ctx, winner: PlayerId, trucoPts: number, mazoBy: PlayerId | null): number {
+  const env = ctx.env;
+  const truco: Award = [winner, trucoPts];
+  if (env.kind === 'none') return utility(ctx, null, truco);
+  if (env.kind === 'fixed') return utility(ctx, [env.player, env.points], truco);
+  const W = env.winner;
+  if (mazoBy !== null) return utility(ctx, [other(mazoBy), env.points], truco);
+  if (envidoOfIdx(ctx.played[W]) >= env.declared) return utility(ctx, [W, env.points], truco);
+  const lose = utility(ctx, [other(W), env.points], truco);
+  if (ctx.played[W].length < 3 && canReach(ctx, W, env.declared)) {
+    // Completar es voluntario: el ganador elige si le conviene.
+    const win = utility(ctx, [W, env.points], truco);
+    return W === ctx.me ? Math.max(win, lose) : Math.min(win, lose);
+  }
+  return lose;
+}
+
+/** Cartas que p puede tirar, una por cada grupo equivalente, de más fuerte a más débil. */
+export function genMoves(ctx: Ctx, p: PlayerId): number[] {
+  const f = ctx.fichas[p];
+  const remainingAfter = 3 - ctx.played[p].length - 1;
+  let affordable: number[] = [];
+  let minCost = Infinity;
+  for (const c of BY_POWER_DESC) {
+    if (!ctx.avail[c]) continue;
+    if (POW[c] < minCost) minCost = POW[c];
+    if (!ctx.budget || f - POW[c] >= remainingAfter) affordable.push(c);
+  }
+  if (affordable.length === 0) {
+    affordable = BY_POWER_DESC.filter((c) => ctx.avail[c] && POW[c] === minCost);
+  }
+  const seen = new Set<number>();
+  const moves: number[] = [];
+  for (const c of affordable) {
+    const key = ctx.relevant[c] ? 100 + c : POW[c];
+    if (seen.has(key)) continue;
+    seen.add(key);
+    moves.push(c);
+  }
+  return moves;
+}
+
+function heuristic(ctx: Ctx): number {
+  let mine = 0;
+  let theirs = 0;
+  for (const r of ctx.bazas) {
+    if (r === ctx.me) mine++;
+    else if (r !== 'parda') theirs++;
+  }
+  return (mine - theirs) * 0.5 * ctx.trucoPts;
+}
+
+function tryMove(ctx: Ctx, p: PlayerId, c: number, alpha: number, beta: number): number {
+  const prevF = ctx.fichas[p];
+  const prevTurn = ctx.turn;
+  ctx.avail[c] = 0;
+  ctx.played[p].push(c);
+  if (ctx.budget) ctx.fichas[p] = Math.max(0, prevF - POW[c]);
+  const q = other(p);
+  let v: number;
+  if (ctx.played[q].length < ctx.played[p].length) {
+    ctx.turn = q;
+    v = search(ctx, alpha, beta);
+  } else {
+    const i = ctx.bazas.length;
+    const a = POW[ctx.played[0][i]];
+    const b = POW[ctx.played[1][i]];
+    const r: BazaResult = a > b ? 0 : b > a ? 1 : 'parda';
+    ctx.bazas.push(r);
+    const w = handWinner(ctx.bazas, ctx.mano);
+    if (w !== null) {
+      v = finalValue(ctx, w, ctx.trucoPts, null);
+    } else {
+      ctx.turn = r === 'parda' ? ctx.mano : r;
+      v = search(ctx, alpha, beta);
+    }
+    ctx.bazas.pop();
+  }
+  ctx.turn = prevTurn;
+  ctx.fichas[p] = prevF;
+  ctx.played[p].pop();
+  ctx.avail[c] = 1;
+  return v;
+}
+
+/** Minimax con poda alfa-beta. Valor desde el punto de vista de ctx.me. */
+export function search(ctx: Ctx, alpha = -Infinity, beta = Infinity): number {
+  ctx.nodes++;
+  if (ctx.nodes > ctx.limit) return heuristic(ctx);
+  const p = ctx.turn;
+  const moves = genMoves(ctx, p);
+  if (moves.length === 0) return heuristic(ctx);
+  const maximizing = p === ctx.me;
+  let best = maximizing ? -Infinity : Infinity;
+  for (const c of moves) {
+    const v = tryMove(ctx, p, c, alpha, beta);
+    if (maximizing) {
+      if (v > best) best = v;
+      if (v > alpha) alpha = v;
+    } else {
+      if (v < best) best = v;
+      if (v < beta) beta = v;
+    }
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+
+/** Mejor carta para ctx.me (que tiene que ser quien tira). Entre jugadas de igual valor elige la más barata. */
+export function bestCard(ctx: Ctx): { card: number; value: number } {
+  const p = ctx.turn;
+  const moves = genMoves(ctx, p).reverse(); // de más barata a más cara
+  let best = moves[0];
+  let bestV = -Infinity;
+  let alpha = -Infinity;
+  for (const c of moves) {
+    const v = tryMove(ctx, p, c, alpha, Infinity);
+    if (v > bestV) {
+      bestV = v;
+      best = c;
+    }
+    if (v > alpha) alpha = v;
+  }
+  return { card: best, value: bestV };
+}

@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_BUDGET, DEFAULT_CONFIG, actor, applyAction, createGame } from '../engine/game';
+import type { AiStyle, GameConfig, GameState } from '../engine/types';
+import { chooseAction } from './decide';
+
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const CONFIGS: [string, Partial<GameConfig>][] = [
+  ['original', {}],
+  ['A fijas', { budget: { ...DEFAULT_BUDGET, mode: 'fixed' } }],
+  ['A recarga', { budget: { ...DEFAULT_BUDGET, mode: 'recharge' } }],
+  ['C', { persistentDeck: true }],
+  ['A+C', { budget: { ...DEFAULT_BUDGET }, persistentDeck: true }],
+  ['a 6 exacto', { target: 6, exact: true }],
+];
+
+/** Juega una partida completa IA contra IA. Falla si alguna acción es inválida. */
+function selfPlay(overrides: Partial<GameConfig>, styles: [AiStyle, AiStyle], seed: number) {
+  const rng = seeded(seed);
+  let s: GameState = createGame({ ...DEFAULT_CONFIG, ...overrides });
+  let actions = 0;
+  let slowest = 0;
+  while (s.winner === null && actions < 2000) {
+    if (s.hand.phase === 'over') {
+      s = applyAction(s, 0, { type: 'nextHand' });
+      continue;
+    }
+    const p = actor(s)!;
+    const t0 = performance.now();
+    const a = chooseAction(s, p, { style: styles[p], rng });
+    slowest = Math.max(slowest, performance.now() - t0);
+    expect(a).not.toBeNull();
+    s = applyAction(s, p, a!);
+    actions++;
+  }
+  return { s, actions, slowest };
+}
+
+describe('IA', () => {
+  it('como mano en la original (sin envido) canta truco y tira el ancho de espada', () => {
+    let s = createGame(DEFAULT_CONFIG);
+    s.hand.envido.status = 'rejected'; // sin envido posible, solo cuenta el truco
+    // Tiene la mano ganada: primero canta truco.
+    expect(chooseAction(s, 0, { style: 'calculadora' })).toEqual({ type: 'truco' });
+    s = applyAction(s, 0, { type: 'truco' });
+    s = applyAction(s, 1, { type: 'quiero' });
+    expect(chooseAction(s, 0, { style: 'calculadora' })).toEqual({ type: 'play', card: '1-espada' });
+  });
+
+  it('dice no quiero si el truco está perdido', () => {
+    // J1 ganó la 1ª con el ancho de espada y sale con el ancho de basto disponible: J2 no puede ganar.
+    let s = createGame(DEFAULT_CONFIG);
+    s = applyAction(s, 0, { type: 'play', card: '1-espada' });
+    s = applyAction(s, 1, { type: 'play', card: '4-copa' });
+    s = applyAction(s, 0, { type: 'truco' });
+    expect(chooseAction(s, 1, { style: 'calculadora' })).toEqual({ type: 'noQuiero' });
+  });
+
+  for (const [name, cfg] of CONFIGS) {
+    it(`juega partidas completas sin errores: ${name}`, () => {
+      for (const [i, styles] of ([
+        ['calculadora', 'calculadora'],
+        ['picara', 'calculadora'],
+      ] as [AiStyle, AiStyle][]).entries()) {
+        const { s, slowest } = selfPlay(cfg, styles, 1234 + i);
+        expect(s.winner).not.toBeNull();
+        // Cada decisión tiene que ser rápida para que se pueda jugar.
+        expect(slowest).toBeLessThan(4000);
+      }
+    }, 120000);
+  }
+});

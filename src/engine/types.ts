@@ -18,8 +18,13 @@ export interface BudgetConfig {
   cap: number;
 }
 
+/** Estilo de la IA: calculadora (no miente) o pícara (a veces miente). */
+export type AiStyle = 'calculadora' | 'picara';
+
 export interface GameConfig {
   playerNames: [string, string];
+  /** Rival computadora (null o ausente = dos personas en el mismo dispositivo). */
+  ai?: { player: PlayerId; style: AiStyle } | null;
   /** Variante A (null = sin fichas). */
   budget: BudgetConfig | null;
   /** Variante C: las cartas tiradas no vuelven en las manos siguientes. */

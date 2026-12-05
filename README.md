@@ -9,7 +9,8 @@ Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, bot�
 
 ## Fase actual: MVP 1 (mismo dispositivo)
 
-- 2 jugadores en el mismo celular o compu (como todo es público, no hace falta esconder nada).
+- 2 jugadores en el mismo celular o compu (como todo es público, no hace falta esconder nada), o **contra la computadora**
+  (estilo *calculadora*, que no miente, o *pícara*, que a veces miente). La IA corre en el navegador, sin servidor.
 - Variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
 - Puntos: a 15, a 30 o a 6 exacto.
 - Botón **Deshacer** para corregir toques equivocados. La partida se guarda si se recarga la página.
@@ -31,5 +32,7 @@ Cada push a `main` se publica solo en GitHub Pages.
 ## Estructura
 
 - `src/engine/`: motor de reglas puro (sin React). Lo van a usar también el servidor online y la IA.
+- `src/ai/`: IA. `search.ts` calcula todas las jugadas de cartas hasta el final de la mano (minimax con poda);
+  `decide.ts` decide cantos, respuestas y declaraciones comparando esos cálculos; `worker.ts` la corre en segundo plano.
 - `src/ui/`: pantallas (configuración, mesa, reglas).
 - `REGLAS.md`: reglas vigentes (fuente de verdad).

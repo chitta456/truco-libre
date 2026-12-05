@@ -24,7 +24,12 @@ Diseño de cartas básico al principio.
 ## Código
 - `src/engine/`: motor puro (cards.ts, types.ts, game.ts). `applyAction(state, player, action)` devuelve estado nuevo; tira IllegalAction.
   Cualquier cambio de reglas: actualizar REGLAS.md + motor + tests (`npm test`).
-- `src/ui/`: React (Setup, GameView, CardView, Rules). App.tsx guarda la partida en localStorage y tiene deshacer.
+- `src/ai/`: IA local (sin servidor ni LLM). search.ts = minimax alfa-beta exacto de la parte de cartas (info pública);
+  decide.ts = cantos/respuestas/declaraciones comparando valores; estilos 'calculadora' (no miente) y 'picara' (BLUFF=0.3).
+  Corre en Web Worker (worker.ts). Tests de partidas IA vs IA en todas las variantes. Decisiones < 0,3 s.
+  Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
+- `src/ui/`: React (Setup, GameView, CardView, Rules). App.tsx guarda la partida en localStorage, tiene deshacer
+  (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
 - Deploy: GitHub Actions -> GitHub Pages (https://chitta456.github.io/truco-libre/) en cada push a main.
 - Repo: github.com/chitta456/truco-libre (público).
 
@@ -33,4 +38,5 @@ Reglas v0.3. Envido: solo el ganador por declaración demuestra; si no cumple, p
 Si la mano termina antes de 3 cartas, SOLO el ganador del envido completa del pozo y SOLO si le faltan tantos (cuesta fichas en A, se gasta en C).
 Todo se anota al final de la mano (envido primero); en modo 6, si el envido solo define, no se suma el truco.
 Fichas: fijas 30, recarga 30/+20/tope 50 (configurables).
-Fase 1 (hot-seat web) implementada y publicada. Próximo: feedback de pruebas con conocidos, luego fase 2 (online con salas).
+Fase 1 (hot-seat web) + modo contra la computadora (adelantado de la fase 3) implementados y publicados. Diseño PC: mesa izq / pozo der.
+Próximo: feedback de pruebas con conocidos, luego fase 2 (online con salas).

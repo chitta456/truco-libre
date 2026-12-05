@@ -320,6 +320,13 @@ input {
   border-left: 6px solid white;
 }
 
+.last-action {
+  font-weight: 400;
+  font-size: 0.78rem;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+
 .status.p0 {
   border-left-color: #60a5fa;
 }

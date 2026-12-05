@@ -1,11 +1,22 @@
-import { useEffect, useState } from 'react';
-import { IllegalAction, applyAction, createGame, type Action, type GameConfig, type GameState, type PlayerId } from './engine';
+import { useEffect, useRef, useState } from 'react';
+import {
+  IllegalAction,
+  actor,
+  applyAction,
+  createGame,
+  type Action,
+  type GameConfig,
+  type GameState,
+  type PlayerId,
+} from './engine';
 import { GameView } from './ui/GameView';
 import { Rules } from './ui/Rules';
 import { Setup } from './ui/Setup';
 
 const GAME_KEY = 'truco-libre/v1/game';
 const CONFIG_KEY = 'truco-libre/v1/config';
+/** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
+const AI_DELAY = 700;
 
 function load<T>(key: string): T | null {
   try {
@@ -22,6 +33,49 @@ export function App() {
   const [lastConfig, setLastConfig] = useState<GameConfig | null>(() => load<GameConfig>(CONFIG_KEY));
   const [showRules, setShowRules] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const workerRef = useRef<Worker | null>(null);
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    const w = new Worker(new URL('./ai/worker.ts', import.meta.url), { type: 'module' });
+    workerRef.current = w;
+    return () => {
+      w.terminate();
+      workerRef.current = null;
+    };
+  }, []);
+
+  // Turno de la computadora: le pide la jugada al worker y la aplica después de una pausa.
+  useEffect(() => {
+    const id = ++requestRef.current;
+    setThinking(false);
+    const ai = game?.config.ai;
+    const w = workerRef.current;
+    if (!game || !ai || !w || game.winner !== null || actor(game) !== ai.player) return;
+    setThinking(true);
+    const started = performance.now();
+    let timer = 0;
+    const onMessage = (e: MessageEvent<{ id: number; action: Action | null }>) => {
+      if (e.data.id !== id) return;
+      const wait = Math.max(0, AI_DELAY - (performance.now() - started));
+      timer = window.setTimeout(() => {
+        if (requestRef.current !== id) return;
+        setThinking(false);
+        if (e.data.action) dispatch(ai.player, e.data.action);
+        else setError('La computadora no encontró jugada');
+      }, wait);
+    };
+    w.addEventListener('message', onMessage);
+    w.postMessage({ id, state: game, me: ai.player, style: ai.style });
+    return () => {
+      w.removeEventListener('message', onMessage);
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game]);
+
+  const isHuman = (p: PlayerId) => !game?.config.ai || game.config.ai.player !== p;
 
   useEffect(() => {
     if (game) localStorage.setItem(GAME_KEY, JSON.stringify(game));
@@ -49,9 +103,13 @@ export function App() {
   }
 
   function undo() {
-    const prev = history[history.length - 1];
+    // Contra la computadora, vuelve hasta la última decisión tuya.
+    const rest = [...history];
+    let prev = rest.pop();
+    const ai = game?.config.ai;
+    while (prev && ai && actor(prev) === ai.player && rest.length > 0) prev = rest.pop();
     if (!prev) return;
-    setHistory(history.slice(0, -1));
+    setHistory(rest);
     setGame(prev);
   }
 
@@ -90,7 +148,7 @@ export function App() {
 
       {game ? (
         <>
-          <GameView s={game} dispatch={dispatch} />
+          <GameView s={game} dispatch={dispatch} isHuman={isHuman} thinking={thinking} />
           {game.winner !== null && (
             <div className="rematch">
               <button type="button" className="primary big" onClick={() => start(game.config)}>
