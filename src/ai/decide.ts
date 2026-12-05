@@ -61,11 +61,8 @@ class Brain {
   /** Valor de un truco cantado por `caller` al nivel `level`, con respuestas óptimas de los dos. */
   trucoCall(level: number, caller: PlayerId, env: EnvCtx): number {
     const responder = other(caller);
-    const opts = [
-      this.play(level, env),
-      this.end(caller, level, env, null),
-      this.end(caller, level, env, responder),
-    ];
+    const opts = [this.play(level, env), this.end(caller, level, env, null)];
+    if (!this.s.config.exact) opts.push(this.end(caller, level, env, responder));
     if (level < 3) opts.push(this.trucoCall(level + 1, responder, env));
     return responder === this.me ? Math.max(...opts) : Math.min(...opts);
   }
@@ -162,7 +159,7 @@ export function chooseAction(s: GameState, me: PlayerId, options: AiOptions): Ac
 
       const ctx = makeCtx(s, me, trucoValue(level), env, opts.nodeLimit);
       const card = bestCard(ctx);
-      const mazo = b.end(other(me), trucoValue(level), env, me);
+      const mazo = av.mazo ? b.end(other(me), trucoValue(level), env, me) : -Infinity;
       const stay = Math.max(card.value, mazo);
 
       if (av.truco) {
@@ -184,7 +181,7 @@ export function chooseAction(s: GameState, me: PlayerId, options: AiOptions): Ac
 
       const quiero = b.play(level, env);
       const noQuiero = b.end(caller, level, env, null);
-      const mazo = b.end(caller, level, env, me);
+      const mazo = av.mazo ? b.end(caller, level, env, me) : -Infinity;
       const raise = av.truco ? b.trucoCall(level + 1, me, env) : -Infinity;
       const best = Math.max(quiero, noQuiero, mazo, raise);
       if (av.truco && raise >= best && quiero > noQuiero) return { type: 'truco' };

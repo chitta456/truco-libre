@@ -251,7 +251,7 @@ export function available(s: GameState, p: PlayerId): Available {
     completableCards:
       isActor && h.phase === 'complete' ? s.pool.filter((c) => canAffordCompletion(s, p, c)) : [],
     noLlego: isActor && h.phase === 'complete',
-    mazo: isActor && (h.phase === 'play' || h.phase === 'respondTruco'),
+    mazo: isActor && !s.config.exact && (h.phase === 'play' || h.phase === 'respondTruco'),
     nextHand: h.phase === 'over' && s.winner === null,
   };
 }
@@ -399,6 +399,7 @@ export function applyAction(state: GameState, p: PlayerId, action: Action): Game
     }
 
     case 'mazo': {
+      if (s.config.exact) fail('A 6 exacto no hay mazo');
       if (!(h.phase === 'play' || h.phase === 'respondTruco')) fail('No te podés ir al mazo ahora');
       log(s, `${name} se va al mazo`);
       endHand(s, other(p), 'mazo', trucoValue(h.trucoLevel));

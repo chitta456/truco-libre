@@ -34,5 +34,6 @@ Cada push a `main` se publica solo en GitHub Pages.
 - `src/engine/`: motor de reglas puro (sin React). Lo van a usar también el servidor online y la IA.
 - `src/ai/`: IA. `search.ts` calcula todas las jugadas de cartas hasta el final de la mano (minimax con poda);
   `decide.ts` decide cantos, respuestas y declaraciones comparando esos cálculos; `worker.ts` la corre en segundo plano.
-- `src/ui/`: pantallas (configuración, mesa, reglas).
+- `src/ui/`: pantallas (configuración, mesa, reglas, ajustes).
+- `src/audio/`: sonido sintetizado con Web Audio (efectos, milonga de fondo) y voz del dispositivo para los cantos.
 - `REGLAS.md`: reglas vigentes (fuente de verdad).

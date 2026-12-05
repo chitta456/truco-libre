@@ -30,11 +30,16 @@ Diseño de cartas básico al principio.
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
 - `src/ui/`: React (Setup, GameView, CardView, Rules). App.tsx guarda la partida en localStorage, tiene deshacer
   (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
+- `src/audio/`: todo sintetizado (sin archivos): synth.ts (cuerda Karplus-Strong, golpe de carta), music.ts (milonga
+  generativa), voice.ts (speechSynthesis del dispositivo), events.ts (eventsBetween(prev, next) -> eventos de sonido),
+  manager.ts (singleton `audio`; arranca con el primer toque por regla del navegador). Ajustes en localStorage
+  'truco-libre/v1/sound': música on 0.35, efectos on 0.7, voz off. UI: botón 🔊 (silenciar) y ⚙ Ajustes.
+- Colores de palo: espada azul, basto verde, oro amarillo (fondo #fde68a, el usuario pidió que no se confunda con copa), copa rojo.
 - Deploy: GitHub Actions -> GitHub Pages (https://chitta456.github.io/truco-libre/) en cada push a main.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado
-Reglas v0.3. Envido: solo el ganador por declaración demuestra; si no cumple, puntos al otro.
+Reglas v0.4. A 6 exacto no hay mazo (pedido del usuario: se usaba para pasar al rival a propósito). Envido: solo el ganador por declaración demuestra; si no cumple, puntos al otro.
 Si la mano termina antes de 3 cartas, SOLO el ganador del envido completa del pozo y SOLO si le faltan tantos (cuesta fichas en A, se gasta en C).
 Todo se anota al final de la mano (envido primero); en modo 6, si el envido solo define, no se suma el truco.
 Fichas: fijas 30, recarga 30/+20/tope 50 (configurables).

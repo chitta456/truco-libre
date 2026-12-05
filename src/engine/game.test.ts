@@ -226,6 +226,14 @@ describe('envido', () => {
     expect(s.scores).toEqual([0, 4]);
   });
 
+  it('a 6 exacto no hay mazo', () => {
+    const s = game({ target: 6, exact: true });
+    expect(available(s, 0).mazo).toBe(false);
+    expect(() => applyAction(s, 0, { type: 'mazo' })).toThrow(IllegalAction);
+    const t = run(s, [[0, { type: 'truco' }]]);
+    expect(available(t, 1).mazo).toBe(false);
+  });
+
   it('falta envido vale lo que le falta al que va ganando', () => {
     let s = game({ target: 15 });
     s = { ...s, scores: [10, 4] };

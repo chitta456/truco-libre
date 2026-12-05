@@ -11,7 +11,7 @@
   --p1-soft: #ffedd5;
   --espada: #1d4ed8;
   --basto: #15803d;
-  --oro: #b45309;
+  --oro: #854d0e;
   --copa: #b91c1c;
   --radius: 10px;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -600,6 +600,23 @@ input {
   color: var(--oro);
 }
 
+/* Fondos por palo: los oros bien amarillos para no confundirlos con las copas. */
+.card.suit-espada:not(.card-empty) {
+  background: #f5f9ff;
+}
+
+.card.suit-basto:not(.card-empty) {
+  background: #f4fbf6;
+}
+
+.card.suit-oro:not(.card-empty) {
+  background: #fde68a;
+}
+
+.card.suit-copa:not(.card-empty) {
+  background: #fff6f6;
+}
+
 .suit-copa {
   color: var(--copa);
 }
@@ -814,4 +831,48 @@ input {
     max-width: 760px;
     margin: 0 auto;
   }
+}
+
+/* --- Ajustes --- */
+
+.settings h2 {
+  margin: 0 0 12px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: 1.15rem;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eee7d6;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.switch input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--felt);
+}
+
+.setting input[type='range'] {
+  flex: none;
+  width: 45%;
+  max-width: 220px;
+  accent-color: var(--felt);
+}
+
+.modal-body.settings {
+  max-width: 460px;
 }

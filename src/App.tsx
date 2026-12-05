@@ -9,7 +9,11 @@ import {
   type GameState,
   type PlayerId,
 } from './engine';
+import { eventsBetween } from './audio/events';
+import { audio } from './audio/manager';
+import { loadSound, saveSound, type SoundSettings } from './audio/settings';
 import { GameView } from './ui/GameView';
+import { SettingsPanel } from './ui/SettingsPanel';
 import { Rules } from './ui/Rules';
 import { Setup } from './ui/Setup';
 
@@ -34,8 +38,26 @@ export function App() {
   const [showRules, setShowRules] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
+  const [sound, setSound] = useState<SoundSettings>(loadSound);
+  const [showSettings, setShowSettings] = useState(false);
   const workerRef = useRef<Worker | null>(null);
   const requestRef = useRef(0);
+
+  // Audio: se aplica cada vez que cambian los ajustes; arranca con el primer toque (regla de los navegadores).
+  useEffect(() => {
+    saveSound(sound);
+    audio.apply(sound);
+  }, [sound]);
+
+  useEffect(() => {
+    const unlock = () => audio.unlock();
+    document.addEventListener('pointerdown', unlock);
+    document.addEventListener('keydown', unlock);
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+  }, []);
 
   useEffect(() => {
     const w = new Worker(new URL('./ai/worker.ts', import.meta.url), { type: 'module' });
@@ -93,6 +115,8 @@ export function App() {
     if (!game) return;
     try {
       const next = applyAction(game, p, a);
+      const ai = game.config.ai;
+      audio.play(eventsBetween(game, next, p), (q) => !ai || q !== ai.player);
       setHistory((h) => [...h.slice(-100), game]);
       setGame(next);
       setError(null);
@@ -129,6 +153,17 @@ export function App() {
               ↶<span className="label-long"> Deshacer</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setSound({ ...sound, muted: !sound.muted })}
+            title={sound.muted ? 'Activar sonido' : 'Silenciar'}
+            aria-label={sound.muted ? 'Activar sonido' : 'Silenciar'}
+          >
+            {sound.muted ? '🔇' : '🔊'}
+          </button>
+          <button type="button" onClick={() => setShowSettings(true)} title="Ajustes" aria-label="Ajustes">
+            ⚙<span className="label-long"> Ajustes</span>
+          </button>
           <button type="button" onClick={() => setShowRules(true)}>
             Reglas
           </button>
@@ -165,6 +200,7 @@ export function App() {
       )}
 
       {showRules && <Rules onClose={() => setShowRules(false)} />}
+      {showSettings && <SettingsPanel value={sound} onChange={setSound} onClose={() => setShowSettings(false)} />}
     </div>
   );
 }

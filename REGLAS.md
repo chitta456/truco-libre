@@ -1,4 +1,4 @@
-# Truco Libre — Reglas (v0.3, MVP)
+# Truco Libre — Reglas (v0.4, MVP)
 
 ## Base
 - 1 contra 1, mazo español de 40 cartas (sin 8, 9 ni comodines). Sin flor.
@@ -45,7 +45,7 @@ ancho de copa y de oro · 12 · 11 · 10 · 7 de copa y de basto · 6 · 5 · 4.
   - Si con el envido solo alguien llega a 6 o se pasa, la partida termina ahí y no se suma el truco.
   - Ej.: van 0 a 0 y se quiere el envido: se juega la mano entera y al final se anota todo junto (por ejemplo 3 a 0: 2 del envido + 1 de la mano).
   - Regalar puntos es parte del juego. Ej.: van 4 a 4 y se canta real envido: el que quiere y gana suma 3, llega a 7 y pierde.
-    Irse al mazo con el truco querido también le suma puntos al rival y lo puede pasar.
+  - **No hay mazo**: la mano se juega hasta el final (irse al mazo servía para pasar al rival a propósito).
 
 ## Variantes (se eligen al crear la partida; A y C se pueden combinar)
 
