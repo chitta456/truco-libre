@@ -1,13 +1,16 @@
 import type { SoundSettings } from '../audio/settings';
 import { speak } from '../audio/voice';
+import type { UiPrefs } from './prefs';
 
 interface Props {
   value: SoundSettings;
   onChange: (s: SoundSettings) => void;
+  prefs: UiPrefs;
+  onPrefs: (p: UiPrefs) => void;
   onClose: () => void;
 }
 
-export function SettingsPanel({ value, onChange, onClose }: Props) {
+export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Props) {
   const set = (patch: Partial<SoundSettings>) => onChange({ ...value, ...patch });
   return (
     <div className="modal" role="dialog" aria-modal="true" onClick={onClose}>
@@ -16,6 +19,44 @@ export function SettingsPanel({ value, onChange, onClose }: Props) {
           ✕
         </button>
         <h2>Ajustes</h2>
+
+        <h3>Juego</h3>
+        <div className="setting">
+          <label className="switch">
+            <input
+              type="checkbox"
+              checked={prefs.confirmPlay}
+              onChange={(e) => onPrefs({ ...prefs, confirmPlay: e.target.checked })}
+            />
+            <span>Confirmar antes de tirar</span>
+          </label>
+        </div>
+        <p className="hint">
+          {prefs.confirmPlay
+            ? 'El primer toque marca la carta; se tira con el botón o tocándola de nuevo.'
+            : 'La carta se tira apenas la tocás.'}
+        </p>
+        <div className="setting">
+          <span className="setting-label">Orden del pozo</span>
+          <div className="seg" role="group" aria-label="Orden del pozo">
+            <button
+              type="button"
+              className={prefs.poolOrder === 'palo' ? 'on' : ''}
+              onClick={() => onPrefs({ ...prefs, poolOrder: 'palo' })}
+            >
+              Por palo
+            </button>
+            <button
+              type="button"
+              className={prefs.poolOrder === 'fuerza' ? 'on' : ''}
+              onClick={() => onPrefs({ ...prefs, poolOrder: 'fuerza' })}
+            >
+              Por fuerza
+            </button>
+          </div>
+        </div>
+
+        <h3>Sonido</h3>
 
         <div className="setting">
           <label className="switch">

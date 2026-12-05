@@ -13,6 +13,7 @@ import { eventsBetween } from './audio/events';
 import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
 import { GameView } from './ui/GameView';
+import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Rules } from './ui/Rules';
 import { Setup } from './ui/Setup';
@@ -40,6 +41,8 @@ export function App() {
   const [thinking, setThinking] = useState(false);
   const [sound, setSound] = useState<SoundSettings>(loadSound);
   const [showSettings, setShowSettings] = useState(false);
+  const [showLog, setShowLog] = useState(false);
+  const [prefs, setPrefs] = useState<UiPrefs>(loadPrefs);
   const workerRef = useRef<Worker | null>(null);
   const requestRef = useRef(0);
 
@@ -48,6 +51,15 @@ export function App() {
     saveSound(sound);
     audio.apply(sound);
   }, [sound]);
+
+  useEffect(() => savePrefs(prefs), [prefs]);
+
+  // Los errores se borran solos.
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(null), 3500);
+    return () => clearTimeout(t);
+  }, [error]);
 
   useEffect(() => {
     const unlock = () => audio.unlock();
@@ -144,7 +156,7 @@ export function App() {
   }
 
   return (
-    <div className="app">
+    <div className={`app ${game ? 'in-game' : ''}`}>
       <header className="topbar">
         <h1>Truco Libre</h1>
         <div className="topbar-actions">
@@ -161,11 +173,16 @@ export function App() {
           >
             {sound.muted ? '🔇' : '🔊'}
           </button>
+          {game && (
+            <button type="button" onClick={() => setShowLog(true)} title="Historial" aria-label="Historial">
+              📜<span className="label-long"> Historial</span>
+            </button>
+          )}
           <button type="button" onClick={() => setShowSettings(true)} title="Ajustes" aria-label="Ajustes">
             ⚙<span className="label-long"> Ajustes</span>
           </button>
-          <button type="button" onClick={() => setShowRules(true)}>
-            Reglas
+          <button type="button" onClick={() => setShowRules(true)} title="Reglas" aria-label="Reglas">
+            ?<span className="label-long"> Reglas</span>
           </button>
           {game && (
             <button type="button" onClick={newGame}>
@@ -176,31 +193,51 @@ export function App() {
       </header>
 
       {error && (
-        <div className="error" onClick={() => setError(null)}>
+        <div className="error" role="alert" onClick={() => setError(null)}>
           {error}
         </div>
       )}
 
       {game ? (
-        <>
-          <GameView s={game} dispatch={dispatch} isHuman={isHuman} thinking={thinking} />
-          {game.winner !== null && (
-            <div className="rematch">
-              <button type="button" className="primary big" onClick={() => start(game.config)}>
-                Revancha
-              </button>
-              <button type="button" onClick={() => setGame(null)}>
-                Cambiar opciones
-              </button>
-            </div>
-          )}
-        </>
+        <GameView
+          s={game}
+          dispatch={dispatch}
+          isHuman={isHuman}
+          thinking={thinking}
+          prefs={prefs}
+          onPrefs={setPrefs}
+          onRematch={() => start(game.config)}
+          onSetup={() => setGame(null)}
+        />
       ) : (
         <Setup initial={lastConfig} onStart={start} />
       )}
 
       {showRules && <Rules onClose={() => setShowRules(false)} />}
-      {showSettings && <SettingsPanel value={sound} onChange={setSound} onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SettingsPanel
+          value={sound}
+          onChange={setSound}
+          prefs={prefs}
+          onPrefs={setPrefs}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+      {showLog && game && (
+        <div className="modal" role="dialog" aria-modal="true" onClick={() => setShowLog(false)}>
+          <div className="modal-body log-modal" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="modal-close" onClick={() => setShowLog(false)} aria-label="Cerrar">
+              ✕
+            </button>
+            <h2>Historial</h2>
+            <ol>
+              {[...game.log].reverse().map((line, i) => (
+                <li key={game.log.length - i}>{line}</li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

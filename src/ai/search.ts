@@ -12,6 +12,8 @@ import { other, type BazaResult, type GameState, type PlayerId } from '../engine
 export const POW: readonly number[] = FULL_DECK.map(power);
 const SUIT: readonly number[] = FULL_DECK.map((c) => SUITS.indexOf(suitOf(c)));
 const ENV: readonly number[] = FULL_DECK.map(envidoValue);
+/** 4^envido de cada carta: sirve para resumir qué valores de envido quedan en cada palo. */
+const ENV_W: readonly number[] = ENV.map((v) => 4 ** v);
 export const INDEX: Readonly<Record<string, number>> = Object.fromEntries(FULL_DECK.map((c, i) => [c, i]));
 /** Índices de cartas ordenados de más fuerte a más débil. */
 const BY_POWER_DESC: readonly number[] = FULL_DECK.map((_, i) => i).sort((a, b) => POW[b] - POW[a]);
@@ -70,27 +72,22 @@ export function makeCtx(s: GameState, me: PlayerId, trucoPts: number, env: EnvCt
   return ctx;
 }
 
-function markRelevant(ctx: Ctx): void {
-  const env = ctx.env;
-  if (env.kind !== 'oblig') return;
-  const D = env.declared;
-  const W = env.winner;
-  const present = new Uint8Array(40);
-  for (let c = 0; c < 40; c++) present[c] = ctx.avail[c];
-  for (const c of ctx.played[W]) present[c] = 1;
-  for (let c = 0; c < 40; c++) {
-    if (!ctx.avail[c]) continue;
-    if (D <= 7) {
-      if (ENV[c] >= D) ctx.relevant[c] = 1;
-      continue;
-    }
-    for (let d = 0; d < 40; d++) {
-      if (d !== c && present[d] && SUIT[d] === SUIT[c] && 20 + ENV[c] + ENV[d] >= D) {
-        ctx.relevant[c] = 1;
-        break;
-      }
-    }
-  }
+function markRelevant(_ctx: Ctx): void {
+  // Con el envido exacto, qué cartas importan depende del palo: lo resuelve suitClasses en cada nodo.
+}
+
+/**
+ * Con un envido por demostrar (exacto), dos cartas de igual fuerza solo son intercambiables si sus palos están
+ * "igual" para el que tiene que demostrar: mismas cartas tiradas por él en ese palo y mismos valores de envido
+ * disponibles. Devuelve, por palo, el primer palo equivalente.
+ */
+function suitClasses(ctx: Ctx, W: PlayerId): number[] {
+  const hash = [0, 0, 0, 0];
+  for (let c = 0; c < 40; c++) if (ctx.avail[c]) hash[SUIT[c]] += ENV_W[c];
+  const mine = [0, 0, 0, 0];
+  for (const c of ctx.played[W]) mine[SUIT[c]] = mine[SUIT[c]] * 9 + ENV[c] + 1;
+  const key = hash.map((h, s) => h * 1000 + mine[s]);
+  return key.map((k) => key.indexOf(k));
 }
 
 export function envidoOfIdx(cards: readonly number[]): number {
@@ -107,8 +104,27 @@ export function envidoOfIdx(cards: readonly number[]): number {
   return best;
 }
 
+function env2(a: number, b: number): number {
+  return SUIT[a] === SUIT[b] ? 20 + ENV[a] + ENV[b] : Math.max(ENV[a], ENV[b]);
+}
+
+function env3(a: number, b: number, c: number): number {
+  let best = Math.max(ENV[a], ENV[b], ENV[c]);
+  if (SUIT[a] === SUIT[b]) best = Math.max(best, 20 + ENV[a] + ENV[b]);
+  if (SUIT[a] === SUIT[c]) best = Math.max(best, 20 + ENV[a] + ENV[c]);
+  if (SUIT[b] === SUIT[c]) best = Math.max(best, 20 + ENV[b] + ENV[c]);
+  return best;
+}
+
+/** Tantos de lo tirado más una carta (sin crear arrays: se llama en cada hoja de la búsqueda). */
+function envWith(played: readonly number[], c: number): number {
+  if (played.length === 0) return ENV[c];
+  if (played.length === 1) return env2(played[0], c);
+  return env3(played[0], played[1], c);
+}
+
 /**
- * Busca las cartas del pozo que le permiten a W llegar a D completando (hasta 3 cartas en total), pagándolas si hay fichas.
+ * Busca las cartas del pozo con las que W llega exacto a D completando (hasta 3 cartas en total), pagándolas si hay fichas.
  * Devuelve la combinación más barata, o null si no llega.
  */
 export function findCompletion(
@@ -118,15 +134,16 @@ export function findCompletion(
   budget: boolean,
   D: number,
 ): number[] | null {
-  if (envidoOfIdx(played) >= D) return [];
+  const now = envidoOfIdx(played);
+  if (now === D) return [];
   const k = 3 - played.length;
-  if (k <= 0) return null;
+  if (k <= 0 || now > D) return null;
   const afford = (cost: number) => !budget || cost <= fichas;
   let best: number[] | null = null;
   let bestCost = Infinity;
   for (let c = 0; c < 40; c++) {
     if (!avail[c] || !afford(POW[c])) continue;
-    if (POW[c] < bestCost && envidoOfIdx([...played, c]) >= D) {
+    if (POW[c] < bestCost && envWith(played, c) === D) {
       best = [c];
       bestCost = POW[c];
     }
@@ -135,10 +152,10 @@ export function findCompletion(
   for (let c = 0; c < 40; c++) {
     if (!avail[c]) continue;
     for (let d = c + 1; d < 40; d++) {
-      if (!avail[d] || SUIT[c] !== SUIT[d]) continue;
+      if (!avail[d]) continue;
       const cost = POW[c] + POW[d];
       if (!afford(cost) || cost >= bestCost) continue;
-      if (20 + ENV[c] + ENV[d] >= D) {
+      if ((played.length === 0 ? env2(c, d) : env3(played[0], c, d)) === D) {
         best = [c, d];
         bestCost = cost;
       }
@@ -180,7 +197,9 @@ export function finalValue(ctx: Ctx, winner: PlayerId, trucoPts: number, mazoBy:
   if (env.kind === 'fixed') return utility(ctx, [env.player, env.points], truco);
   const W = env.winner;
   if (mazoBy !== null) return utility(ctx, [other(mazoBy), env.points], truco);
-  if (envidoOfIdx(ctx.played[W]) >= env.declared) return utility(ctx, [W, env.points], truco);
+  const shown = envidoOfIdx(ctx.played[W]);
+  if (shown === env.declared) return utility(ctx, [W, env.points], truco);
+  if (shown > env.declared) return utility(ctx, [other(W), env.points], truco);
   const lose = utility(ctx, [other(W), env.points], truco);
   if (ctx.played[W].length < 3 && canReach(ctx, W, env.declared)) {
     // Completar es voluntario: el ganador elige si le conviene.
@@ -206,8 +225,9 @@ export function genMoves(ctx: Ctx, p: PlayerId): number[] {
   }
   const seen = new Set<number>();
   const moves: number[] = [];
+  const cls = ctx.env.kind === 'oblig' ? suitClasses(ctx, ctx.env.winner) : null;
   for (const c of affordable) {
-    const key = ctx.relevant[c] ? 100 + c : POW[c];
+    const key = cls ? POW[c] * 4 + cls[SUIT[c]] : ctx.relevant[c] ? 100 + c : POW[c];
     if (seen.has(key)) continue;
     seen.add(key);
     moves.push(c);

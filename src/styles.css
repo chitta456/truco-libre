@@ -91,22 +91,23 @@ button:disabled {
 }
 
 .error {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: min(92vw, 480px);
   background: #fee2e2;
   color: #991b1b;
+  border: 1px solid #fca5a5;
   border-radius: var(--radius);
   padding: 8px 12px;
-  margin-bottom: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 /* --- Paneles genéricos --- */
 
-.panel,
-.scoreboard,
-.bets,
-.actions,
-.summary,
-.pool,
-.log {
+.panel {
   background: var(--paper);
   border-radius: var(--radius);
   padding: 10px 12px;
@@ -223,18 +224,69 @@ input {
   margin: 8px 0 0;
 }
 
+/* --- Pantalla de juego: todo en una pantalla, sin scroll --- */
+
+.app.in-game {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+}
+
+.app.in-game .game {
+  flex: 1;
+  min-height: 0;
+}
+
+.game {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  grid-template-areas: 'score' 'mesa' 'turn' 'pool';
+  gap: 6px;
+}
+
+.scoreboard {
+  grid-area: score;
+}
+
+.mesa {
+  grid-area: mesa;
+}
+
+.turn {
+  grid-area: turn;
+}
+
+.pool {
+  grid-area: pool;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
 /* --- Marcador --- */
 
 .scoreboard {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 6px;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 }
 
 .player {
   border-radius: 8px;
-  padding: 6px 10px;
+  padding: 3px 8px;
   border: 2px solid transparent;
+  min-width: 0;
 }
 
 .player.p0 {
@@ -243,6 +295,7 @@ input {
 
 .player.p1 {
   background: var(--p1-soft);
+  text-align: right;
 }
 
 .player.p0.active {
@@ -255,12 +308,14 @@ input {
 
 .player-name {
   font-weight: 700;
+  font-size: 0.85rem;
   display: flex;
   align-items: center;
-  gap: 6px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 5px;
+}
+
+.player.p1 .player-name {
+  justify-content: flex-end;
 }
 
 .p0 .player-name {
@@ -272,7 +327,8 @@ input {
 }
 
 .badge {
-  font-size: 0.65rem;
+  flex: none;
+  font-size: 0.62rem;
   font-weight: 600;
   background: var(--ink);
   color: white;
@@ -281,140 +337,183 @@ input {
 }
 
 .player-score {
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   font-weight: 800;
   line-height: 1.1;
 }
 
 .player-score small {
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   color: var(--muted);
   font-weight: 500;
 }
 
 .player-fichas {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 600;
-}
-
-.player-fichas small {
-  color: var(--muted);
-  font-weight: 400;
+  margin-left: 6px;
 }
 
 .meta {
-  grid-column: 1 / -1;
-  font-size: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
   color: var(--muted);
+  text-align: center;
+  padding: 0 2px;
 }
 
-/* --- Estado --- */
-
-.status {
-  color: white;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  margin-bottom: 8px;
-  font-weight: 600;
-  border-left: 6px solid white;
-}
-
-.last-action {
-  font-weight: 400;
-  font-size: 0.78rem;
-  opacity: 0.8;
-  margin-top: 2px;
-}
-
-.status.p0 {
-  border-left-color: #60a5fa;
-}
-
-.status.p1 {
-  border-left-color: #fb923c;
+.meta strong {
+  color: var(--ink);
+  font-size: 0.8rem;
 }
 
 /* --- Mesa --- */
 
 .mesa {
   display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  align-items: stretch;
 }
 
-.baza {
-  display: flex;
-  flex-direction: column;
+.mesa-grid {
+  --t: clamp(40px, 12.5vw, 60px);
+  display: grid;
+  grid-template-columns: auto repeat(var(--cols), var(--t));
   align-items: center;
-  gap: 4px;
-  background: rgba(0, 0, 0, 0.15);
+  justify-items: center;
+  gap: 2px 6px;
+  background: rgba(0, 0, 0, 0.2);
   border-radius: var(--radius);
-  padding: 6px;
-  min-width: 78px;
+  padding: 6px 8px 6px 4px;
 }
 
-.baza-title {
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.75rem;
-  font-weight: 600;
+.mesa-name {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  max-height: calc(var(--t) * 1.5);
+  display: flex;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
-.baza-slot {
-  border-radius: 9px;
-  padding: 2px;
-  border: 2px solid transparent;
+.mesa-name.active.p0 {
+  color: #93c5fd;
 }
 
-.baza-slot.p0.won {
-  border-color: #60a5fa;
+.mesa-name.active.p1 {
+  color: #fdba74;
 }
 
-.baza-slot.p1.won {
-  border-color: #fb923c;
+.slot {
+  border-radius: 8px;
+}
+
+.slot .card {
+  display: flex;
+}
+
+.slot.won.p0 .card {
+  box-shadow: 0 0 0 3px #60a5fa;
+}
+
+.slot.won.p1 .card {
+  box-shadow: 0 0 0 3px #fb923c;
+}
+
+.slot.completion {
+  display: flex;
+  min-height: calc(var(--t) * 1.5);
+  align-items: center;
+}
+
+.slot.completion .card {
+  width: calc(var(--t) * 0.7);
+}
+
+.slot.completion .card + .card {
+  margin-left: calc(var(--t) * -0.4);
 }
 
 .baza-result {
-  color: white;
-  font-size: 0.7rem;
-  min-height: 1em;
-  text-align: center;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.68rem;
+  line-height: 1;
+  min-height: 0.8rem;
 }
 
-.completion-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.baza-result.p0 {
+  color: #60a5fa;
 }
 
-/* --- Apuestas --- */
+.baza-result.p1 {
+  color: #fb923c;
+}
 
 .bets {
-  font-size: 0.85rem;
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.2);
+  color: white;
+  border-radius: var(--radius);
+  padding: 6px 9px;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  overflow: auto;
 }
 
-.tantos {
-  color: var(--muted);
-  font-size: 0.8rem;
+.bet-kind {
+  display: block;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
 }
 
-/* --- Acciones --- */
+/* --- Turno: qué pasa y qué hacés --- */
 
-.actions {
+.turn {
+  background: var(--paper);
+  border-radius: var(--radius);
   border-left: 6px solid var(--ink);
+  padding: 7px 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  min-height: 96px;
 }
 
-.actions.p0 {
+.turn.p0 {
   border-left-color: var(--p0);
 }
 
-.actions.p1 {
+.turn.p1 {
   border-left-color: var(--p1);
+}
+
+.turn.waiting {
+  background: #f1ede2;
+}
+
+.prompt {
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.last-action {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.actions {
+  margin-top: 6px;
 }
 
 .buttons {
@@ -425,9 +524,9 @@ input {
 
 .buttons button {
   flex: 1 1 auto;
-  min-width: 90px;
-  font-weight: 600;
-  padding: 10px 12px;
+  min-height: 40px;
+  font-weight: 700;
+  padding: 6px 10px;
 }
 
 .yes {
@@ -454,40 +553,27 @@ input {
   background: #f3f4f6;
 }
 
-.declare {
-  margin-bottom: 8px;
-}
-
-.declare-title {
-  font-size: 0.85rem;
+.declare-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+  gap: 4px;
   margin-bottom: 6px;
 }
 
-.declare-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  gap: 4px;
-}
-
 .declare-grid button {
-  padding: 8px 0;
+  padding: 7px 0;
   font-weight: 700;
-}
-
-.wide {
-  grid-column: span 3;
-  font-weight: 700;
-}
-
-/* --- Resumen de mano --- */
-
-.summary h3 {
-  margin: 0 0 6px;
 }
 
 .summary ul {
-  margin: 0 0 10px;
+  margin: 4px 0 8px;
   padding-left: 18px;
+  font-size: 0.85rem;
+}
+
+.coin {
+  font-size: 0.85rem;
+  margin: 0 0 8px;
 }
 
 .not-scored {
@@ -495,36 +581,89 @@ input {
   text-decoration: line-through;
 }
 
-.rematch {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
 /* --- Pozo --- */
+
+.pool {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  border-radius: var(--radius);
+  padding: 6px 8px 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
 
 .pool-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
+  gap: 8px;
+  height: 34px;
+  margin-bottom: 4px;
 }
 
 .pool-head h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 
-.pool-head span {
-  font-size: 0.75rem;
+.pool-head small {
+  font-weight: 400;
+  font-size: 0.72rem;
   color: var(--muted);
 }
 
-.pool-row {
+.confirm-bar button {
+  height: 34px;
+  padding: 0 12px;
+}
+
+.confirm-bar .primary {
+  flex: 1;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+}
+
+.seg button {
+  border: 0;
+  border-radius: 0;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  background: white;
+}
+
+.seg button + button {
+  border-left: 1px solid #d1d5db;
+}
+
+.seg button.on {
+  background: var(--felt);
+  color: white;
+  font-weight: 700;
+}
+
+.pool-body {
+  flex: 1;
+  min-height: 140px;
+  container-type: size;
+}
+
+.pool-grid {
+  --gap: 4px;
+  /* La carta más grande que entra en 10 columnas x 4 filas (proporción 2:3). */
+  --w: min(calc((100cqw - 9 * var(--gap)) / 10), calc((100cqh - 3 * var(--gap)) / 6));
+  height: 100%;
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  margin-bottom: 4px;
+  grid-template-columns: repeat(10, var(--w));
+  gap: var(--gap);
+  justify-content: center;
+  align-content: center;
 }
 
 /* --- Cartas --- */
@@ -548,13 +687,11 @@ input {
 }
 
 .card-pool {
-  width: 100%;
-  max-width: 62px;
-  justify-self: center;
+  width: var(--w);
 }
 
 .card-table {
-  width: 62px;
+  width: var(--t);
 }
 
 .card-rank {
@@ -600,6 +737,10 @@ input {
   color: var(--oro);
 }
 
+.suit-copa {
+  color: var(--copa);
+}
+
 /* Fondos por palo: los oros bien amarillos para no confundirlos con las copas. */
 .card.suit-espada:not(.card-empty) {
   background: #f5f9ff;
@@ -617,10 +758,6 @@ input {
   background: #fff6f6;
 }
 
-.suit-copa {
-  color: var(--copa);
-}
-
 .card:disabled {
   opacity: 1;
 }
@@ -629,9 +766,18 @@ input {
   box-shadow: 0 0 0 2px #facc15;
 }
 
-.card.selectable:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 0 0 3px #facc15, 0 4px 8px rgba(0, 0, 0, 0.2);
+@media (hover: hover) {
+  .card.selectable:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 3px #facc15, 0 4px 8px rgba(0, 0, 0, 0.2);
+  }
+}
+
+.card.chosen,
+.card.chosen:hover {
+  transform: translateY(-3px) scale(1.08);
+  box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px #facc15, 0 6px 12px rgba(0, 0, 0, 0.3);
+  z-index: 1;
 }
 
 .card.dimmed {
@@ -650,17 +796,19 @@ input {
 
 /* --- Historial --- */
 
-.log summary {
-  cursor: pointer;
-  font-weight: 600;
+.modal-body h2 {
+  margin: 0 0 10px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: 1.15rem;
 }
 
-.log ol {
-  margin: 8px 0 0;
-  padding-left: 18px;
-  font-size: 0.8rem;
-  max-height: 240px;
-  overflow: auto;
+.log-modal ol {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 /* --- Reglas --- */
@@ -731,116 +879,148 @@ input {
     font-size: 0.7rem;
   }
 
-  .pool-row {
-    gap: 3px;
-  }
-
   .card {
     border-width: 1.5px;
     border-radius: 5px;
   }
 
-  .card-table {
-    width: 44px;
-  }
-
-  .baza {
-    min-width: 58px;
-    padding: 4px;
-    gap: 2px;
-  }
-
-  .mesa {
-    gap: 6px;
+  .pool-grid {
+    --gap: 3px;
   }
 
   .topbar h1 {
     font-size: 1.05rem;
   }
 
+  .topbar-actions {
+    gap: 5px;
+  }
+
   .topbar-actions button {
-    padding: 5px 8px;
-    font-size: 0.78rem;
+    min-width: 34px;
+    padding: 5px 7px;
+    font-size: 0.8rem;
   }
 
   .label-long {
     display: none;
   }
 
-  .player-score {
-    font-size: 1.35rem;
-  }
-
-  .scoreboard,
-  .bets,
-  .actions,
-  .pool {
-    padding: 8px 10px;
-  }
-
-  .buttons button {
-    padding: 9px 8px;
-    min-width: 80px;
+  .seg button {
+    padding: 5px 8px;
   }
 }
 
-/* --- Escritorio: mesa a la izquierda, pozo a la derecha, todo en una pantalla --- */
-
-@media (min-width: 900px) {
-  :root {
-    --pool-card: min(96px, calc((100vh - 150px) / 6.3));
+@media (max-width: 379px) {
+  .app.in-game .topbar h1 {
+    display: none;
   }
+}
 
+/* --- Pantalla ancha (PC, tablet o celular acostado): mesa a la izquierda, pozo a la derecha --- */
+
+@media (min-width: 900px), (orientation: landscape) and (min-width: 600px) {
   .app {
-    max-width: 1400px;
-    padding: 10px 20px 40px;
+    max-width: 1600px;
+    padding: 8px 20px 20px;
   }
 
   .game {
-    display: grid;
-    grid-template-columns: minmax(360px, 430px) minmax(0, 1fr);
-    gap: 0 14px;
-    align-items: start;
+    grid-template-columns: minmax(300px, 470px) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: 'score pool' 'mesa pool' 'turn pool';
+    gap: 8px 14px;
   }
 
-  .game > .pool {
-    position: sticky;
-    top: 10px;
+  .turn {
+    align-self: start;
   }
 
-  .game > .log {
-    grid-column: 1 / -1;
+  .mesa-grid {
+    --t: clamp(40px, 8.5vh, 84px);
   }
 
-  .pool-row {
-    grid-template-columns: repeat(10, minmax(0, var(--pool-card)));
-    justify-content: center;
-    gap: 6px;
-    margin-bottom: 6px;
+  .pool-grid {
+    --gap: 6px;
+  }
+}
+
+/* Celular acostado: poca altura. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .game {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 5px 10px;
   }
 
-  .card-pool {
-    max-width: none;
+  .topbar {
+    padding: 0 0 4px;
   }
 
-  .card-table {
-    width: 68px;
+  .topbar h1 {
+    font-size: 0.95rem;
   }
 
+  .player-score {
+    font-size: 1.1rem;
+  }
+
+  .turn {
+    min-height: 0;
+  }
+
+  .buttons button {
+    min-height: 34px;
+    padding: 4px 8px;
+  }
+
+  .pool-head {
+    height: 30px;
+  }
+
+  .pool-body {
+    min-height: 0;
+  }
+}
+
+@media (min-width: 900px) {
   .setup {
     max-width: 760px;
     margin: 0 auto;
+  }
+
+  .player-score {
+    font-size: 1.7rem;
+  }
+
+  .prompt {
+    font-size: 1.05rem;
+  }
+
+  .bets {
+    font-size: 0.85rem;
+  }
+
+  .bet-kind {
+    font-size: 0.65rem;
+  }
+
+  .buttons button {
+    min-height: 44px;
   }
 }
 
 /* --- Ajustes --- */
 
-.settings h2 {
-  margin: 0 0 12px;
-  min-height: 36px;
-  display: flex;
-  align-items: center;
-  font-size: 1.15rem;
+.settings h3 {
+  margin: 14px 0 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.setting-label {
+  font-weight: 600;
 }
 
 .setting {

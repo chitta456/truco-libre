@@ -147,6 +147,12 @@ export function canAffordCompletion(s: GameState, p: PlayerId, card: CardId): bo
   return !s.config.budget || s.fichas[p] >= cost(card);
 }
 
+/** Al completar no se puede usar una carta que te haga pasar de lo que declaraste (tiene que dar exacto). */
+function completionFits(s: GameState, p: PlayerId, card: CardId): boolean {
+  const h = s.hand;
+  return envidoOf([...h.played[p], ...h.envido.completion, card]) <= h.envido.declared;
+}
+
 export function canPlay(s: GameState, p: PlayerId, card: CardId): boolean {
   const h = s.hand;
   return s.winner === null && h.phase === 'play' && h.turn === p && s.pool.includes(card) && canAffordPlay(s, p, card);
@@ -249,7 +255,9 @@ export function available(s: GameState, p: PlayerId): Available {
     declareOptions: declareOptions(s, p),
     sonBuenas: isActor && h.phase === 'declare' && p !== h.mano,
     completableCards:
-      isActor && h.phase === 'complete' ? s.pool.filter((c) => canAffordCompletion(s, p, c)) : [],
+      isActor && h.phase === 'complete'
+        ? s.pool.filter((c) => canAffordCompletion(s, p, c) && completionFits(s, p, c))
+        : [],
     noLlego: isActor && h.phase === 'complete',
     mazo: isActor && !s.config.exact && (h.phase === 'play' || h.phase === 'respondTruco'),
     nextHand: h.phase === 'over' && s.winner === null,
@@ -375,12 +383,13 @@ export function applyAction(state: GameState, p: PlayerId, action: Action): Game
     case 'complete': {
       if (h.phase !== 'complete') fail('No hay que completar');
       if (!s.pool.includes(action.card) || !canAffordCompletion(s, p, action.card)) fail('No podés usar esa carta');
+      if (!completionFits(s, p, action.card)) fail(`Con esa carta te pasás de ${e.declared}`);
       s.pool = s.pool.filter((c) => c !== action.card);
       if (s.config.budget) s.fichas[p] -= cost(action.card);
       e.completion.push(action.card);
       log(s, `${name} completa con el ${cardName(action.card)}`);
       const tantos = currentTantos(s, p);
-      if (tantos >= e.declared) {
+      if (tantos === e.declared) {
         awardEnvido(s, p, `envido (demostró ${tantos})`);
         finalizeHand(s);
       } else if (h.played[p].length + e.completion.length >= 3) {
@@ -456,8 +465,11 @@ function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 
     } else {
       const w = e.winner!;
       const tantos = currentTantos(s, w);
-      if (tantos >= e.declared) {
+      if (tantos === e.declared) {
         awardEnvido(s, w, `envido (demostró ${tantos})`);
+      } else if (tantos > e.declared) {
+        // Tiene que dar exacto: mostrar más de lo que dijiste también es perder el envido.
+        awardEnvido(s, other(w), `envido (${nameOf(s, w)} dijo ${e.declared} y mostró ${tantos})`);
       } else if (h.played[w].length < 3) {
         h.phase = 'complete';
         log(s, `${nameOf(s, w)} tiene ${tantos}: tiene que completar del pozo para llegar a ${e.declared}`);

@@ -23,6 +23,11 @@ export interface AiOptions {
 
 /** Probabilidad de mentir del estilo pícara. */
 const BLUFF = 0.3;
+/**
+ * Límite de nodos para las búsquedas hipotéticas con un envido por demostrar (qué pasa si declaro tal número):
+ * son muchas por decisión y con el envido exacto casi no se pueden agrupar cartas.
+ */
+const OBLIG_LIMIT = 12000;
 /** Declaraciones que evalúa el mano (de mayor a menor). */
 const MANO_CANDIDATES = [33, 31, 29, 27, 25, 23, 21, 7, 0];
 
@@ -48,7 +53,8 @@ class Brain {
     const key = `p${level}:${JSON.stringify(env)}`;
     const hit = this.cache.get(key);
     if (hit !== undefined) return hit;
-    const v = search(makeCtx(this.s, this.me, trucoValue(level as 0 | 1 | 2 | 3), env, this.opts.nodeLimit));
+    const limit = env.kind === 'oblig' ? Math.min(this.opts.nodeLimit, OBLIG_LIMIT) : this.opts.nodeLimit;
+    const v = search(makeCtx(this.s, this.me, trucoValue(level as 0 | 1 | 2 | 3), env, limit));
     this.cache.set(key, v);
     return v;
   }

@@ -26,10 +26,17 @@ Diseño de cartas básico al principio.
   Cualquier cambio de reglas: actualizar REGLAS.md + motor + tests (`npm test`).
 - `src/ai/`: IA local (sin servidor ni LLM). search.ts = minimax alfa-beta exacto de la parte de cartas (info pública);
   decide.ts = cantos/respuestas/declaraciones comparando valores; estilos 'calculadora' (no miente) y 'picara' (BLUFF=0.3).
-  Corre en Web Worker (worker.ts). Tests de partidas IA vs IA en todas las variantes. Decisiones < 0,3 s.
+  Corre en Web Worker (worker.ts). Tests de partidas IA vs IA en todas las variantes. Decisiones hasta ~1 s desde el
+  envido exacto (v0.6): con envido por demostrar agrupa cartas por simetría de palo (suitClasses) y las búsquedas
+  hipotéticas tienen tope OBLIG_LIMIT=12000 nodos. `npm test` tarda ~3,5 min.
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
-- `src/ui/`: React (Setup, GameView, CardView, Rules). App.tsx guarda la partida en localStorage, tiene deshacer
-  (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
+- `src/ui/`: React (Setup, GameView, CardView, Rules, SettingsPanel). App.tsx guarda la partida en localStorage, tiene
+  deshacer (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
+  GameView = todo en una pantalla sin scroll (celular parado: apilado; ancho/acostado: mesa izq, pozo der): Scoreboard,
+  Mesa (rival arriba, jugador 1 abajo) + Bets, TurnPanel (mensaje + botones + resumen de mano/revancha), Pool (cartas
+  dimensionadas con container queries; botón Por palo/Por fuerza; con "confirmar" el encabezado del pozo pasa a ser el
+  botón Tirar, para que nada se mueva). prefs.ts: 'truco-libre/v1/prefs' {confirmPlay: true, poolOrder: 'palo'}
+  (se cambian en Ajustes). Historial en modal (📜).
 - `src/audio/`: todo sintetizado (sin archivos): synth.ts (cuerda Karplus-Strong, golpe de carta), music.ts (milonga
   generativa), voice.ts (speechSynthesis del dispositivo), events.ts (eventsBetween(prev, next) -> eventos de sonido),
   manager.ts (singleton `audio`; arranca con el primer toque por regla del navegador). Ajustes en localStorage
@@ -39,7 +46,8 @@ Diseño de cartas básico al principio.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado
-Reglas v0.5. A 6 exacto: no hay mazo (se usaba para pasar al rival a propósito); se suma TODO (envido + truco) y recién
+Reglas v0.6. Envido EXACTO: el ganador tiene que mostrar exactamente lo declarado (más o menos = pierde; al completar
+no se ofrecen cartas que lo pasen). A 6 exacto: no hay mazo (se usaba para pasar al rival a propósito); se suma TODO (envido + truco) y recién
 ahí se decide (exactResult): justo 6 gana, pasado pierde; los dos a 6 o los dos pasados -> moneda (Math.random, HandState.coin).
 El usuario sabe y acepta que el mano casi no puede perder la mano a propósito (pardas al mano). Envido: solo el ganador por declaración demuestra; si no cumple, puntos al otro.
 Si la mano termina antes de 3 cartas, SOLO el ganador del envido completa del pozo y SOLO si le faltan tantos (cuesta fichas en A, se gasta en C).
@@ -47,6 +55,9 @@ Todo se anota al final de la mano (envido primero); a 15/30, si el envido solo d
 Fichas: fijas 30, recarga 30/+20/tope 50 (configurables).
 Fase 1 (hot-seat web) + modo contra la computadora (adelantado de la fase 3) implementados y publicados. Diseño PC: mesa izq / pozo der.
 Próximo: feedback de pruebas con conocidos, luego fase 2 (online con salas).
+Feedback del usuario (dic 2026): los modos de elección libre (Original/A/C) le parecen complicados, repetitivos o que
+gana el mano. Idea nueva: truco NORMAL (manos ocultas, reparto al azar) con mazo que se gasta: las cartas que se
+llegan a mostrar salen del mazo; cuando quedan pocas se rearma. Pendiente de definir detalles antes de programar.
 
 ## Ideas de monetización (brainstorm, nada decidido)
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.

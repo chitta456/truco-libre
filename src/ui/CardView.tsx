@@ -1,4 +1,4 @@
-import { cardName, cost, rankOf, suitOf, type CardId, type Suit } from '../engine';
+import { cardName, cost, power, rankOf, suitOf, type CardId, type Suit } from '../engine';
 
 /** Íconos de palo propios (SVG) para que se vean igual en todos los dispositivos. */
 export function SuitIcon({ suit }: { suit: Suit }) {
@@ -32,33 +32,39 @@ interface Props {
   id: CardId;
   size?: 'pool' | 'table';
   showCost?: boolean;
+  /** Muestra la fuerza (1 a 14) en la esquina. */
+  showPower?: boolean;
   used?: boolean;
+  /** Marcada para tirar (falta confirmar). */
+  chosen?: boolean;
   selectable?: boolean;
   dimmed?: boolean;
   tag?: string;
   onClick?: () => void;
 }
 
-export function CardView({ id, size = 'pool', showCost, used, selectable, dimmed, tag, onClick }: Props) {
+export function CardView({ id, size = 'pool', showCost, showPower, used, chosen, selectable, dimmed, tag, onClick }: Props) {
   const suit = suitOf(id);
   const classes = ['card', `card-${size}`, `suit-${suit}`];
   if (used) classes.push('used');
   if (selectable) classes.push('selectable');
   if (dimmed) classes.push('dimmed');
+  if (chosen) classes.push('chosen');
+  const corner = showCost ? cost(id) : showPower ? power(id) : null;
   return (
     <button
       type="button"
       className={classes.join(' ')}
       disabled={!selectable}
       onClick={onClick}
-      title={cardName(id) + (showCost ? ` · cuesta ${cost(id)}` : '')}
+      title={cardName(id) + (showCost ? ` · cuesta ${cost(id)}` : showPower ? ` · fuerza ${power(id)}` : '')}
       aria-label={cardName(id)}
     >
       <span className="card-rank">{rankOf(id)}</span>
       <span className="card-suit">
         <SuitIcon suit={suit} />
       </span>
-      {showCost && <span className="card-cost">{cost(id)}</span>}
+      {corner !== null && <span className="card-cost">{corner}</span>}
       {tag && <span className="card-tag">{tag}</span>}
     </button>
   );

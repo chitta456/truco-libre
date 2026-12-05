@@ -203,6 +203,40 @@ describe('envido', () => {
     expect(s.scores).toEqual([1, 2]);
   });
 
+  it('tiene que dar exacto: mostrar más de lo que dijo pierde el envido', () => {
+    const s = run(game(), [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+      [0, { type: 'declare', points: 27 }],
+      [1, { type: 'sonBuenas' }],
+      [0, play('7-copa')],
+      [1, play('4-oro')],
+      [0, play('6-copa')], // 33, dijo 27
+      [1, play('4-basto')],
+    ]);
+    expect(s.hand.envidoAward).toMatchObject({ player: 1, points: 2 });
+  });
+
+  it('al completar no deja usar una carta que te pase', () => {
+    const s = run(game(), [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+      [0, { type: 'declare', points: 27 }],
+      [1, { type: 'sonBuenas' }],
+      [0, play('7-copa')],
+      [1, play('4-oro')],
+      [0, play('1-espada')],
+      [1, play('4-basto')],
+    ]);
+    expect(s.hand.phase).toBe('complete');
+    const av = available(s, 0);
+    expect(av.completableCards).toContain('12-copa'); // 7 + 0 + 20 = 27
+    expect(av.completableCards).not.toContain('6-copa'); // daría 33
+    expect(() => applyAction(s, 0, { type: 'complete', card: '6-copa' })).toThrow(IllegalAction);
+    const ok = applyAction(s, 0, { type: 'complete', card: '12-copa' });
+    expect(ok.hand.envidoAward).toMatchObject({ player: 0, points: 2 });
+  });
+
   it('el pie tiene que declarar más o decir son buenas', () => {
     const s = run(game(), [
       [0, { type: 'envido', call: 'envido' }],

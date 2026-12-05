@@ -1,4 +1,4 @@
-# Truco Libre — Reglas (v0.5, MVP)
+# Truco Libre — Reglas (v0.6, MVP)
 
 ## Base
 - 1 contra 1, mazo español de 40 cartas (sin 8, 9 ni comodines). Sin flor.
@@ -29,11 +29,11 @@ ancho de copa y de oro · 12 · 11 · 10 · 7 de copa y de basto · 6 · 5 · 4.
 - **Los tantos se cuentan con las cartas que cada uno tira en esa mano**: dos del mismo palo = 20 + sus valores
   (1 a 7 valen su número; 10, 11 y 12 valen 0); sin pareja, la carta más alta. Máximo 33.
 - Gana el envido el número más alto declarado (empate → mano; si el otro dice "son buenas", gana el que declaró).
-- **Solo el ganador tiene que demostrar**: al final de la mano, sus cartas tienen que llegar al menos a lo que declaró.
-  Si no llega, los puntos del envido van al otro. El perdedor no demuestra nada.
+- **Solo el ganador tiene que demostrar**: al final de la mano, sus cartas tienen que dar **exactamente** lo que declaró
+  (ni más ni menos). Si no da exacto, los puntos del envido van al otro. El perdedor no demuestra nada.
 - El rival te puede robar cartas: si declaraste 33 y él tira el 6 que necesitabas, ya no lo podés usar.
 - Si la mano termina antes de que el ganador del envido haya tirado 3 cartas y con las que tiró no le alcanza,
-  completa las que faltan eligiéndolas del pozo. Solo el ganador y solo si le hace falta.
+  completa las que faltan eligiéndolas del pozo (sin pasarse). Solo el ganador y solo si le hace falta.
   La carta completada cuesta fichas (variante A) y se gasta (variante C), como si se hubiera tirado.
   Si no hay envido querido, no se completa nada.
 - Irse al mazo con un envido querido sin resolver = perdés el envido.
