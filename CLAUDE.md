@@ -40,3 +40,12 @@ Todo se anota al final de la mano (envido primero); en modo 6, si el envido solo
 Fichas: fijas 30, recarga 30/+20/tope 50 (configurables).
 Fase 1 (hot-seat web) + modo contra la computadora (adelantado de la fase 3) implementados y publicados. Diseño PC: mesa izq / pozo der.
 Próximo: feedback de pruebas con conocidos, luego fase 2 (online con salas).
+
+## Ideas de monetización (brainstorm, nada decidido)
+- Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.
+- Candidatas: cosméticos (mazos, mesas, avatares, voces para cantar), modo historia de pago (gaucho que arranca en el
+  colegio y llega a torneos; 1er capítulo gratis; rivales = IA con personalidades), premium/suscripción (análisis de
+  partidas con la IA, ligas privadas entre amigos, estadísticas), pase de temporada en ranked (solo cosméticos),
+  mazos patrocinados por marcas. Regla: nada que dé ventaja en ranked (no pay-to-win).
+- Ojo: torneos con inscripción y premio en plata pueden caer en regulación de juegos de azar (consultar antes).
+- Requisito previo: cuentas/perfiles (fase 4) para guardar compras. Monetizar recién cuando haya jugadores que vuelvan.
