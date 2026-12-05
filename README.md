@@ -1,0 +1,35 @@
+# Truco Libre
+
+Variante del truco argentino 1 contra 1: no se reparten cartas. Las 40 cartas están a la vista y cada jugador
+elige qué carta tirar en el momento de jugar. Una carta tirada ya no la puede usar nadie.
+
+Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, botón **Reglas**).
+
+**Jugar:** https://chitta456.github.io/truco-libre/
+
+## Fase actual: MVP 1 (mismo dispositivo)
+
+- 2 jugadores en el mismo celular o compu (como todo es público, no hace falta esconder nada).
+- Variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
+- Puntos: a 15, a 30 o a 6 exacto.
+- Botón **Deshacer** para corregir toques equivocados. La partida se guarda si se recarga la página.
+
+## Desarrollo
+
+Requiere Node 22.
+
+```bash
+npm install
+npm run dev        # servidor local en http://localhost:5173
+npm run dev -- --host   # para abrirlo desde un celular en la misma red WiFi (usar la IP que muestra)
+npm test           # pruebas del motor de reglas
+npm run build      # build de producción en dist/
+```
+
+Cada push a `main` se publica solo en GitHub Pages.
+
+## Estructura
+
+- `src/engine/`: motor de reglas puro (sin React). Lo van a usar también el servidor online y la IA.
+- `src/ui/`: pantallas (configuración, mesa, reglas).
+- `REGLAS.md`: reglas vigentes (fuente de verdad).

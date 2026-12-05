@@ -1,0 +1,517 @@
+import { FULL_DECK, ENVIDO_VALUES, cardName, cost, envidoOf, isValidEnvido, power, type CardId } from './cards';
+import {
+  other,
+  type Action,
+  type Award,
+  type BazaResult,
+  type BudgetConfig,
+  type EnvidoCall,
+  type GameConfig,
+  type GameState,
+  type HandPhase,
+  type HandState,
+  type PlayerId,
+  type TrucoLevel,
+} from './types';
+
+export class IllegalAction extends Error {}
+
+export const DEFAULT_BUDGET: BudgetConfig = { mode: 'fixed', perHand: 30, start: 30, recharge: 20, cap: 50 };
+
+export const DEFAULT_CONFIG: GameConfig = {
+  playerNames: ['Jugador 1', 'Jugador 2'],
+  budget: null,
+  persistentDeck: false,
+  target: 15,
+  exact: false,
+};
+
+export const TRUCO_NAMES = ['', 'truco', 'retruco', 'vale cuatro'] as const;
+export const ENVIDO_NAMES: Record<EnvidoCall, string> = { envido: 'envido', real: 'real envido', falta: 'falta envido' };
+
+/** Lo que vale la mano con un nivel de truco aceptado. */
+export function trucoValue(level: TrucoLevel): number {
+  return level + 1;
+}
+
+// ---------------------------------------------------------------------------
+// Creación
+// ---------------------------------------------------------------------------
+
+function newHand(number: number, mano: PlayerId): HandState {
+  return {
+    number,
+    mano,
+    turn: mano,
+    played: [[], []],
+    bazas: [],
+    trucoLevel: 0,
+    trucoHolder: null,
+    pendingTruco: null,
+    envido: {
+      calls: [],
+      lastCaller: null,
+      status: 'none',
+      points: 0,
+      declarations: [null, null],
+      winner: null,
+      declared: 0,
+      completion: [],
+    },
+    phase: 'play',
+    winner: null,
+    endReason: null,
+    trucoAward: null,
+    envidoAward: null,
+    scored: [],
+  };
+}
+
+function initialFichas(config: GameConfig): [number, number] {
+  const b = config.budget;
+  if (!b) return [0, 0];
+  const n = b.mode === 'fixed' ? b.perHand : b.start;
+  return [n, n];
+}
+
+export function createGame(config: GameConfig): GameState {
+  const s: GameState = {
+    config: structuredClone(config),
+    scores: [0, 0],
+    pool: [...FULL_DECK],
+    fichas: initialFichas(config),
+    hand: newHand(1, 0),
+    winner: null,
+    log: [],
+  };
+  log(s, `Mano 1 · es mano ${nameOf(s, 0)}`);
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Consultas
+// ---------------------------------------------------------------------------
+
+export function nameOf(s: GameState, p: PlayerId): string {
+  return s.config.playerNames[p];
+}
+
+/** Quién tiene que actuar ahora. */
+export function actor(s: GameState): PlayerId | null {
+  const h = s.hand;
+  if (s.winner !== null) return null;
+  switch (h.phase) {
+    case 'play':
+      return h.turn;
+    case 'respondTruco':
+      return other(h.pendingTruco!.caller);
+    case 'respondEnvido':
+      return other(h.envido.lastCaller!);
+    case 'declare':
+      return h.envido.declarations[h.mano] === null ? h.mano : other(h.mano);
+    case 'complete':
+      return h.envido.winner;
+    case 'over':
+      return null;
+  }
+}
+
+/** Ganador de la mano según las bazas jugadas (null = todavía no se definió). */
+export function handWinner(bazas: readonly BazaResult[], mano: PlayerId): PlayerId | null {
+  if (bazas.length < 2) return null;
+  const [r1, r2, r3] = bazas;
+  if (bazas.length === 2) {
+    if (r1 === 'parda') return r2 === 'parda' ? null : r2;
+    if (r2 === r1 || r2 === 'parda') return r1;
+    return null;
+  }
+  if (r3 === undefined) return null;
+  if (r1 === 'parda' && r2 === 'parda') return r3 === 'parda' ? mano : r3;
+  // La 1ª y la 2ª las ganó cada uno: define la 3ª; si es parda, gana el que ganó la 1ª.
+  return r3 === 'parda' ? (r1 as PlayerId) : r3;
+}
+
+/** Variante A: ¿puede pagar esta carta al tirarla? Hay que guardar 1 ficha por cada carta que falte tirar. */
+export function canAffordPlay(s: GameState, p: PlayerId, card: CardId): boolean {
+  if (!s.config.budget) return true;
+  const f = s.fichas[p];
+  const remainingAfter = 3 - s.hand.played[p].length - 1;
+  if (f - cost(card) >= remainingAfter) return true;
+  // Si no le alcanza para ninguna, puede tirar la más barata disponible.
+  if (s.pool.some((id) => f - cost(id) >= remainingAfter)) return false;
+  const minCost = Math.min(...s.pool.map(cost));
+  return cost(card) === minCost;
+}
+
+export function canAffordCompletion(s: GameState, p: PlayerId, card: CardId): boolean {
+  return !s.config.budget || s.fichas[p] >= cost(card);
+}
+
+export function canPlay(s: GameState, p: PlayerId, card: CardId): boolean {
+  const h = s.hand;
+  return s.winner === null && h.phase === 'play' && h.turn === p && s.pool.includes(card) && canAffordPlay(s, p, card);
+}
+
+/** Siguiente canto de truco que puede hacer p (1 truco, 2 retruco, 3 vale cuatro), o null. */
+export function nextTrucoCall(s: GameState, p: PlayerId): 1 | 2 | 3 | null {
+  const h = s.hand;
+  if (s.winner !== null) return null;
+  if (h.phase === 'play' && h.turn === p && h.trucoLevel < 3 && (h.trucoHolder === null || h.trucoHolder === p)) {
+    return (h.trucoLevel + 1) as 1 | 2 | 3;
+  }
+  if (h.phase === 'respondTruco' && actor(s) === p && h.pendingTruco!.level < 3) {
+    return (h.pendingTruco!.level + 1) as 2 | 3;
+  }
+  return null;
+}
+
+function envidoRaiseAllowed(calls: readonly EnvidoCall[], call: EnvidoCall): boolean {
+  if (calls.includes('falta')) return false;
+  if (call === 'falta') return true;
+  if (call === 'real') return !calls.includes('real');
+  return !calls.includes('real') && calls.filter((c) => c === 'envido').length < 2;
+}
+
+export function canCallEnvido(s: GameState, p: PlayerId, call: EnvidoCall): boolean {
+  const h = s.hand;
+  const e = h.envido;
+  if (s.winner !== null) return false;
+  if (call === 'falta' && s.config.exact) return false;
+  if (h.phase === 'respondEnvido') return actor(s) === p && envidoRaiseAllowed(e.calls, call);
+  const opening =
+    (h.phase === 'play' && h.turn === p) ||
+    // "El envido está primero": responder un truco con envido.
+    (h.phase === 'respondTruco' && actor(s) === p && h.pendingTruco!.level === 1);
+  return opening && e.status === 'none' && h.bazas.length === 0 && h.played[p].length === 0 && h.trucoLevel === 0;
+}
+
+function envidoCallPoints(c: EnvidoCall): number {
+  return c === 'envido' ? 2 : c === 'real' ? 3 : 0;
+}
+
+export function faltaPoints(s: GameState): number {
+  return s.config.target - Math.max(s.scores[0], s.scores[1]);
+}
+
+/** Puntos en juego si se quiere el envido cantado hasta ahora. */
+export function envidoQuieroPoints(s: GameState): number {
+  const calls = s.hand.envido.calls;
+  if (calls.includes('falta')) return faltaPoints(s);
+  return calls.reduce((t, c) => t + envidoCallPoints(c), 0);
+}
+
+/** Puntos que gana el que cantó si le dicen no quiero. */
+export function envidoNoQuieroPoints(calls: readonly EnvidoCall[]): number {
+  const prev = calls.slice(0, -1).reduce((t, c) => t + envidoCallPoints(c), 0);
+  return Math.max(1, prev);
+}
+
+/** Opciones válidas de declaración para p en este momento. */
+export function declareOptions(s: GameState, p: PlayerId): number[] {
+  const h = s.hand;
+  if (h.phase !== 'declare' || actor(s) !== p) return [];
+  if (p === h.mano) return [...ENVIDO_VALUES];
+  const manoDecl = h.envido.declarations[h.mano] as number;
+  return ENVIDO_VALUES.filter((n) => n > manoDecl);
+}
+
+/** Tantos actuales de p con las cartas que tiró (y las completadas, si es el ganador del envido). */
+export function currentTantos(s: GameState, p: PlayerId): number {
+  const h = s.hand;
+  const extra = h.envido.winner === p ? h.envido.completion : [];
+  return envidoOf([...h.played[p], ...extra]);
+}
+
+export interface Available {
+  playableCards: CardId[];
+  truco: 1 | 2 | 3 | null;
+  envido: EnvidoCall[];
+  quiero: boolean;
+  noQuiero: boolean;
+  declareOptions: number[];
+  sonBuenas: boolean;
+  completableCards: CardId[];
+  noLlego: boolean;
+  mazo: boolean;
+  nextHand: boolean;
+}
+
+export function available(s: GameState, p: PlayerId): Available {
+  const h = s.hand;
+  const isActor = actor(s) === p;
+  const responding = isActor && (h.phase === 'respondTruco' || h.phase === 'respondEnvido');
+  return {
+    playableCards: s.pool.filter((c) => canPlay(s, p, c)),
+    truco: nextTrucoCall(s, p),
+    envido: (['envido', 'real', 'falta'] as const).filter((c) => canCallEnvido(s, p, c)),
+    quiero: responding,
+    noQuiero: responding,
+    declareOptions: declareOptions(s, p),
+    sonBuenas: isActor && h.phase === 'declare' && p !== h.mano,
+    completableCards:
+      isActor && h.phase === 'complete' ? s.pool.filter((c) => canAffordCompletion(s, p, c)) : [],
+    noLlego: isActor && h.phase === 'complete',
+    mazo: isActor && (h.phase === 'play' || h.phase === 'respondTruco'),
+    nextHand: h.phase === 'over' && s.winner === null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Acciones
+// ---------------------------------------------------------------------------
+
+function log(s: GameState, msg: string): void {
+  s.log.push(msg);
+}
+
+function fail(msg: string): never {
+  throw new IllegalAction(msg);
+}
+
+function returnPhase(h: HandState): HandPhase {
+  return h.pendingTruco ? 'respondTruco' : 'play';
+}
+
+/** Aplica una acción del jugador p y devuelve el nuevo estado (no modifica el original). */
+export function applyAction(state: GameState, p: PlayerId, action: Action): GameState {
+  const s = structuredClone(state);
+  const h = s.hand;
+  const e = h.envido;
+  const name = nameOf(s, p);
+
+  if (action.type === 'nextHand') {
+    if (h.phase !== 'over' || s.winner !== null) fail('La mano no terminó');
+    startNextHand(s);
+    return s;
+  }
+  if (s.winner !== null) fail('La partida terminó');
+  if (actor(s) !== p) fail('No es tu turno');
+
+  switch (action.type) {
+    case 'play': {
+      if (!canPlay(s, p, action.card)) fail('No podés tirar esa carta');
+      playCard(s, p, action.card);
+      break;
+    }
+
+    case 'truco': {
+      const level = nextTrucoCall(s, p);
+      if (level === null) fail('No podés cantar truco ahora');
+      // Subir la apuesta al responder implica aceptar la anterior.
+      if (h.phase === 'respondTruco') h.trucoLevel = h.pendingTruco!.level;
+      h.pendingTruco = { caller: p, level };
+      h.phase = 'respondTruco';
+      log(s, `${name} canta ${TRUCO_NAMES[level]}`);
+      break;
+    }
+
+    case 'envido': {
+      if (!canCallEnvido(s, p, action.call)) fail('No podés cantar eso ahora');
+      e.calls.push(action.call);
+      e.lastCaller = p;
+      e.status = 'pending';
+      h.phase = 'respondEnvido';
+      log(s, `${name} canta ${ENVIDO_NAMES[action.call]}`);
+      break;
+    }
+
+    case 'quiero': {
+      if (h.phase === 'respondTruco') {
+        h.trucoLevel = h.pendingTruco!.level;
+        h.trucoHolder = p;
+        h.pendingTruco = null;
+        h.phase = 'play';
+        log(s, `${name}: quiero (${TRUCO_NAMES[h.trucoLevel]})`);
+      } else if (h.phase === 'respondEnvido') {
+        e.points = envidoQuieroPoints(s);
+        e.status = 'declaring';
+        h.phase = 'declare';
+        log(s, `${name}: quiero (envido por ${e.points})`);
+      } else fail('No hay nada que querer');
+      break;
+    }
+
+    case 'noQuiero': {
+      if (h.phase === 'respondTruco') {
+        const { caller, level } = h.pendingTruco!;
+        log(s, `${name}: no quiero`);
+        endHand(s, caller, 'noquiero', level);
+      } else if (h.phase === 'respondEnvido') {
+        const pts = envidoNoQuieroPoints(e.calls);
+        e.status = 'rejected';
+        h.envidoAward = { player: e.lastCaller!, points: pts, reason: 'envido no querido' };
+        h.phase = returnPhase(h);
+        log(s, `${name}: no quiero (envido)`);
+      } else fail('No hay nada que rechazar');
+      break;
+    }
+
+    case 'declare': {
+      if (!declareOptions(s, p).includes(action.points) || !isValidEnvido(action.points)) fail('Número inválido');
+      e.declarations[p] = action.points;
+      log(s, `${name}: tengo ${action.points}`);
+      if (p !== h.mano) {
+        e.winner = p;
+        e.declared = action.points;
+        e.status = 'accepted';
+        h.phase = returnPhase(h);
+        log(s, `${name} gana el envido si al final demuestra ${action.points}`);
+      }
+      break;
+    }
+
+    case 'sonBuenas': {
+      if (h.phase !== 'declare' || p === h.mano) fail('No podés decir son buenas ahora');
+      e.declarations[p] = 'buenas';
+      e.winner = h.mano;
+      e.declared = e.declarations[h.mano] as number;
+      e.status = 'accepted';
+      h.phase = returnPhase(h);
+      log(s, `${name}: son buenas`);
+      log(s, `${nameOf(s, h.mano)} gana el envido si al final demuestra ${e.declared}`);
+      break;
+    }
+
+    case 'complete': {
+      if (h.phase !== 'complete') fail('No hay que completar');
+      if (!s.pool.includes(action.card) || !canAffordCompletion(s, p, action.card)) fail('No podés usar esa carta');
+      s.pool = s.pool.filter((c) => c !== action.card);
+      if (s.config.budget) s.fichas[p] -= cost(action.card);
+      e.completion.push(action.card);
+      log(s, `${name} completa con el ${cardName(action.card)}`);
+      const tantos = currentTantos(s, p);
+      if (tantos >= e.declared) {
+        awardEnvido(s, p, `envido (demostró ${tantos})`);
+        finalizeHand(s);
+      } else if (h.played[p].length + e.completion.length >= 3) {
+        awardEnvido(s, other(p), `envido (${name} no llegó a ${e.declared})`);
+        finalizeHand(s);
+      }
+      break;
+    }
+
+    case 'noLlego': {
+      if (h.phase !== 'complete') fail('No hay que completar');
+      log(s, `${name}: no llego`);
+      awardEnvido(s, other(p), `envido (${name} no llegó a ${e.declared})`);
+      finalizeHand(s);
+      break;
+    }
+
+    case 'mazo': {
+      if (!(h.phase === 'play' || h.phase === 'respondTruco')) fail('No te podés ir al mazo ahora');
+      log(s, `${name} se va al mazo`);
+      endHand(s, other(p), 'mazo', trucoValue(h.trucoLevel));
+      break;
+    }
+  }
+  return s;
+}
+
+function playCard(s: GameState, p: PlayerId, card: CardId): void {
+  const h = s.hand;
+  s.pool = s.pool.filter((c) => c !== card);
+  if (s.config.budget) s.fichas[p] = Math.max(0, s.fichas[p] - cost(card));
+  h.played[p].push(card);
+  log(s, `${nameOf(s, p)} tira el ${cardName(card)}`);
+
+  const q = other(p);
+  if (h.played[q].length < h.played[p].length) {
+    h.turn = q;
+    return;
+  }
+  // Los dos tiraron: se define la baza.
+  const i = h.bazas.length;
+  const a = power(h.played[0][i]);
+  const b = power(h.played[1][i]);
+  const result: BazaResult = a > b ? 0 : b > a ? 1 : 'parda';
+  h.bazas.push(result);
+  log(s, `Baza ${i + 1}: ${result === 'parda' ? 'parda' : `gana ${nameOf(s, result)}`}`);
+
+  const winner = handWinner(h.bazas, h.mano);
+  if (winner !== null) {
+    endHand(s, winner, 'bazas', trucoValue(h.trucoLevel));
+    return;
+  }
+  h.turn = result === 'parda' ? h.mano : result;
+}
+
+function awardEnvido(s: GameState, player: PlayerId, reason: string): void {
+  s.hand.envidoAward = { player, points: s.hand.envido.points, reason };
+}
+
+function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 'mazo', points: number): void {
+  const h = s.hand;
+  const e = h.envido;
+  h.winner = winner;
+  h.endReason = reason;
+  h.pendingTruco = null;
+  const why = reason === 'bazas' ? 'mano' : reason === 'noquiero' ? 'truco no querido' : 'se fueron al mazo';
+  h.trucoAward = { player: winner, points, reason: why };
+
+  if (e.status === 'accepted') {
+    if (reason === 'mazo') {
+      awardEnvido(s, winner, 'envido (el otro se fue al mazo)');
+    } else {
+      const w = e.winner!;
+      const tantos = currentTantos(s, w);
+      if (tantos >= e.declared) {
+        awardEnvido(s, w, `envido (demostró ${tantos})`);
+      } else if (h.played[w].length < 3) {
+        h.phase = 'complete';
+        log(s, `${nameOf(s, w)} tiene ${tantos}: tiene que completar del pozo para llegar a ${e.declared}`);
+        return;
+      } else {
+        awardEnvido(s, other(w), `envido (${nameOf(s, w)} no llegó a ${e.declared})`);
+      }
+    }
+  }
+  finalizeHand(s);
+}
+
+function finalizeHand(s: GameState): void {
+  const h = s.hand;
+  h.phase = 'over';
+  const awards: ['envido' | 'truco', Award | null][] = [
+    ['envido', h.envidoAward],
+    ['truco', h.trucoAward],
+  ];
+  const { target, exact } = s.config;
+  for (const [kind, a] of awards) {
+    if (!a) continue;
+    s.scores[a.player] += a.points;
+    h.scored.push(kind);
+    log(s, `${nameOf(s, a.player)} suma ${a.points} (${a.reason})`);
+    const score = s.scores[a.player];
+    if (exact && score > target) {
+      s.winner = other(a.player);
+      log(s, `${nameOf(s, a.player)} se pasó de ${target}. Gana ${nameOf(s, s.winner)}`);
+      return;
+    }
+    if (score >= target) {
+      s.winner = a.player;
+      log(s, `¡Gana ${nameOf(s, a.player)}!`);
+      return;
+    }
+  }
+}
+
+function startNextHand(s: GameState): void {
+  const mano = other(s.hand.mano);
+  const number = s.hand.number + 1;
+  if (!s.config.persistentDeck) {
+    s.pool = [...FULL_DECK];
+  } else if (s.pool.length < 6) {
+    s.pool = [...FULL_DECK];
+    log(s, 'Quedaban menos de 6 cartas: se rearma el mazo');
+  }
+  const b = s.config.budget;
+  if (b) {
+    s.fichas =
+      b.mode === 'fixed'
+        ? [b.perHand, b.perHand]
+        : [Math.min(b.cap, s.fichas[0] + b.recharge), Math.min(b.cap, s.fichas[1] + b.recharge)];
+  }
+  s.hand = newHand(number, mano);
+  log(s, `Mano ${number} · es mano ${nameOf(s, mano)}`);
+}

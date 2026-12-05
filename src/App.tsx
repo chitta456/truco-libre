@@ -1,0 +1,112 @@
+import { useEffect, useState } from 'react';
+import { IllegalAction, applyAction, createGame, type Action, type GameConfig, type GameState, type PlayerId } from './engine';
+import { GameView } from './ui/GameView';
+import { Rules } from './ui/Rules';
+import { Setup } from './ui/Setup';
+
+const GAME_KEY = 'truco-libre/v1/game';
+const CONFIG_KEY = 'truco-libre/v1/config';
+
+function load<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function App() {
+  const [game, setGame] = useState<GameState | null>(() => load<GameState>(GAME_KEY));
+  const [history, setHistory] = useState<GameState[]>([]);
+  const [lastConfig, setLastConfig] = useState<GameConfig | null>(() => load<GameConfig>(CONFIG_KEY));
+  const [showRules, setShowRules] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (game) localStorage.setItem(GAME_KEY, JSON.stringify(game));
+    else localStorage.removeItem(GAME_KEY);
+  }, [game]);
+
+  function start(config: GameConfig) {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    setLastConfig(config);
+    setHistory([]);
+    setGame(createGame(config));
+  }
+
+  function dispatch(p: PlayerId, a: Action) {
+    if (!game) return;
+    try {
+      const next = applyAction(game, p, a);
+      setHistory((h) => [...h.slice(-100), game]);
+      setGame(next);
+      setError(null);
+    } catch (e) {
+      if (e instanceof IllegalAction) setError(e.message);
+      else throw e;
+    }
+  }
+
+  function undo() {
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory(history.slice(0, -1));
+    setGame(prev);
+  }
+
+  function newGame() {
+    if (game && game.winner === null && !confirm('¿Abandonar la partida actual?')) return;
+    setGame(null);
+    setHistory([]);
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Truco Libre</h1>
+        <div className="topbar-actions">
+          {game && (
+            <button type="button" onClick={undo} disabled={history.length === 0} title="Deshacer la última jugada">
+              ↶<span className="label-long"> Deshacer</span>
+            </button>
+          )}
+          <button type="button" onClick={() => setShowRules(true)}>
+            Reglas
+          </button>
+          {game && (
+            <button type="button" onClick={newGame}>
+              Nueva<span className="label-long"> partida</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {error && (
+        <div className="error" onClick={() => setError(null)}>
+          {error}
+        </div>
+      )}
+
+      {game ? (
+        <>
+          <GameView s={game} dispatch={dispatch} />
+          {game.winner !== null && (
+            <div className="rematch">
+              <button type="button" className="primary big" onClick={() => start(game.config)}>
+                Revancha
+              </button>
+              <button type="button" onClick={() => setGame(null)}>
+                Cambiar opciones
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <Setup initial={lastConfig} onStart={start} />
+      )}
+
+      {showRules && <Rules onClose={() => setShowRules(false)} />}
+    </div>
+  );
+}
