@@ -73,6 +73,7 @@ export function GameView({ s, dispatch }: Props) {
 
   return (
     <div className="game">
+      <div className="side">
       <Scoreboard s={s} />
 
       <div className={`status ${a !== null ? `p${a}` : ''}`}>{statusText(s)}</div>
@@ -84,6 +85,7 @@ export function GameView({ s, dispatch }: Props) {
       {a !== null && av && <Actions s={s} p={a} dispatch={dispatch} />}
 
       {h.phase === 'over' && <HandSummary s={s} dispatch={dispatch} />}
+      </div>
 
       <section className="pool">
         <div className="pool-head">
