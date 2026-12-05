@@ -6,7 +6,7 @@
  * de decisiones (decide.ts) comparando valores de esta búsqueda.
  */
 import { FULL_DECK, SUITS, envidoValue, power, suitOf } from '../engine/cards';
-import { handWinner } from '../engine/game';
+import { exactResult, handWinner } from '../engine/game';
 import { other, type BazaResult, type GameState, type PlayerId } from '../engine/types';
 
 export const POW: readonly number[] = FULL_DECK.map(power);
@@ -156,11 +156,17 @@ type Award = [PlayerId, number] | null;
 /** Valor para ctx.me de sumar los premios (primero envido, después truco), con las reglas de fin de partida. */
 export function utility(ctx: Pick<Ctx, 'scores' | 'target' | 'exact' | 'me'>, env: Award, truco: Award): number {
   const s: [number, number] = [ctx.scores[0], ctx.scores[1]];
+  if (ctx.exact) {
+    for (const a of [env, truco]) if (a) s[a[0]] += a[1];
+    const r = exactResult(s, ctx.target);
+    if (r === 'coin') return 0;
+    if (r !== null) return r === ctx.me ? WIN : -WIN;
+    return s[ctx.me] - s[other(ctx.me)];
+  }
   for (const a of [env, truco]) {
     if (!a) continue;
     const [p, pts] = a;
     s[p] += pts;
-    if (ctx.exact && s[p] > ctx.target) return p === ctx.me ? -WIN : WIN;
     if (s[p] >= ctx.target) return p === ctx.me ? WIN : -WIN;
   }
   return s[ctx.me] - s[other(ctx.me)];

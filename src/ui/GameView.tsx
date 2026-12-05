@@ -328,6 +328,9 @@ function HandSummary({ s, dispatch }: { s: GameState; dispatch: Props['dispatch'
           </li>
         ))}
       </ul>
+      {h.coin != null && (
+        <p className="coin">🪙 Quedaron iguales: se tiró una moneda y salió {nameOf(s, h.coin)}.</p>
+      )}
       {s.winner === null && (
         <button className="primary" onClick={() => dispatch(h.mano, { type: 'nextHand' })}>
           Siguiente mano

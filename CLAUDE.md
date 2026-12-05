@@ -39,9 +39,11 @@ Diseño de cartas básico al principio.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado
-Reglas v0.4. A 6 exacto no hay mazo (pedido del usuario: se usaba para pasar al rival a propósito). Envido: solo el ganador por declaración demuestra; si no cumple, puntos al otro.
+Reglas v0.5. A 6 exacto: no hay mazo (se usaba para pasar al rival a propósito); se suma TODO (envido + truco) y recién
+ahí se decide (exactResult): justo 6 gana, pasado pierde; los dos a 6 o los dos pasados -> moneda (Math.random, HandState.coin).
+El usuario sabe y acepta que el mano casi no puede perder la mano a propósito (pardas al mano). Envido: solo el ganador por declaración demuestra; si no cumple, puntos al otro.
 Si la mano termina antes de 3 cartas, SOLO el ganador del envido completa del pozo y SOLO si le faltan tantos (cuesta fichas en A, se gasta en C).
-Todo se anota al final de la mano (envido primero); en modo 6, si el envido solo define, no se suma el truco.
+Todo se anota al final de la mano (envido primero); a 15/30, si el envido solo define, no se suma el truco.
 Fichas: fijas 30, recarga 30/+20/tope 50 (configurables).
 Fase 1 (hot-seat web) + modo contra la computadora (adelantado de la fase 3) implementados y publicados. Diseño PC: mesa izq / pozo der.
 Próximo: feedback de pruebas con conocidos, luego fase 2 (online con salas).

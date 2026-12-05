@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CardId } from './cards';
 import {
   DEFAULT_BUDGET,
@@ -8,6 +8,7 @@ import {
   available,
   createGame,
   envidoNoQuieroPoints,
+  exactResult,
   handWinner,
 } from './game';
 import type { Action, GameConfig, GameState, PlayerId } from './types';
@@ -251,7 +252,7 @@ describe('modo a 6 exacto', () => {
     expect(available(s, 0).envido).toEqual(['envido', 'real']);
   });
 
-  it('el que se pasa pierde, y si el envido define no se suma el truco', () => {
+  it('el que se pasa pierde (se suma todo: envido y truco)', () => {
     let s = game({ target: 6, exact: true });
     s = { ...s, scores: [4, 4] };
     s = run(s, [
@@ -264,8 +265,53 @@ describe('modo a 6 exacto', () => {
       [0, play('6-copa')],
       [1, play('4-basto')],
     ]);
-    expect(s.scores).toEqual([7, 4]);
+    expect(s.scores).toEqual([8, 4]);
     expect(s.winner).toBe(1);
+  });
+
+  it('llegar a 6 con el envido y ganar la mano = te pasás', () => {
+    let s = game({ target: 6, exact: true });
+    s = { ...s, scores: [3, 0] };
+    s = run(s, [
+      [0, { type: 'envido', call: 'real' }],
+      [1, { type: 'quiero' }],
+      [0, { type: 'declare', points: 33 }],
+      [1, { type: 'sonBuenas' }],
+      [0, play('7-copa')],
+      [1, play('4-oro')],
+      [0, play('6-copa')],
+      [1, play('4-basto')],
+    ]);
+    expect(s.scores).toEqual([7, 0]);
+    expect(s.winner).toBe(1);
+  });
+
+  it('si los dos llegan a 6 se tira una moneda', () => {
+    const spy = vi.spyOn(Math, 'random').mockReturnValue(0.7);
+    let s = game({ target: 6, exact: true });
+    s = { ...s, scores: [3, 5] };
+    s = run(s, [
+      [0, { type: 'envido', call: 'real' }],
+      [1, { type: 'quiero' }],
+      [0, { type: 'declare', points: 33 }],
+      [1, { type: 'sonBuenas' }],
+      [0, play('7-copa')],
+      [1, play('1-espada')],
+      [1, play('1-basto')],
+      [0, play('6-copa')],
+    ]);
+    spy.mockRestore();
+    expect(s.scores).toEqual([6, 6]);
+    expect(s.hand.coin).toBe(1);
+    expect(s.winner).toBe(1);
+  });
+
+  it('exactResult', () => {
+    expect(exactResult([6, 7], 6)).toBe(0);
+    expect(exactResult([7, 3], 6)).toBe(1);
+    expect(exactResult([6, 6], 6)).toBe('coin');
+    expect(exactResult([7, 8], 6)).toBe('coin');
+    expect(exactResult([5, 4], 6)).toBeNull();
   });
 
   it('llegar justo a 6 gana', () => {

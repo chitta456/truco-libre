@@ -470,6 +470,21 @@ function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 
   finalizeHand(s);
 }
 
+/**
+ * A 6 exacto, con los puntos ya sumados: gana el que quedó justo; si no, pierde el que se pasó.
+ * 'coin' = los dos justo o los dos pasados (se tira una moneda). null = sigue la partida.
+ */
+export function exactResult(scores: readonly number[], target: number): PlayerId | 'coin' | null {
+  const at = (p: PlayerId) => scores[p] === target;
+  const over = (p: PlayerId) => scores[p] > target;
+  if ((at(0) && at(1)) || (over(0) && over(1))) return 'coin';
+  if (at(0)) return 0;
+  if (at(1)) return 1;
+  if (over(0)) return 1;
+  if (over(1)) return 0;
+  return null;
+}
+
 function finalizeHand(s: GameState): void {
   const h = s.hand;
   h.phase = 'over';
@@ -478,18 +493,36 @@ function finalizeHand(s: GameState): void {
     ['truco', h.trucoAward],
   ];
   const { target, exact } = s.config;
+  if (exact) {
+    // A 6 exacto se suma todo (envido y truco) y recién ahí se mira quién quedó justo y quién se pasó.
+    for (const [kind, a] of awards) {
+      if (!a) continue;
+      s.scores[a.player] += a.points;
+      h.scored.push(kind);
+      log(s, `${nameOf(s, a.player)} suma ${a.points} (${a.reason})`);
+    }
+    const r = exactResult(s.scores, target);
+    if (r === null) return;
+    if (r === 'coin') {
+      const w: PlayerId = Math.random() < 0.5 ? 0 : 1;
+      h.coin = w;
+      const why = s.scores[0] === target ? `Los dos llegaron a ${target}` : `Los dos se pasaron de ${target}`;
+      log(s, `${why}: se tira una moneda y sale ${nameOf(s, w)}`);
+      s.winner = w;
+    } else {
+      s.winner = r;
+      if (s.scores[other(r)] > target && s.scores[r] !== target)
+        log(s, `${nameOf(s, other(r))} se pasó de ${target}`);
+    }
+    log(s, `¡Gana ${nameOf(s, s.winner)}!`);
+    return;
+  }
   for (const [kind, a] of awards) {
     if (!a) continue;
     s.scores[a.player] += a.points;
     h.scored.push(kind);
     log(s, `${nameOf(s, a.player)} suma ${a.points} (${a.reason})`);
-    const score = s.scores[a.player];
-    if (exact && score > target) {
-      s.winner = other(a.player);
-      log(s, `${nameOf(s, a.player)} se pasó de ${target}. Gana ${nameOf(s, s.winner)}`);
-      return;
-    }
-    if (score >= target) {
+    if (s.scores[a.player] >= target) {
       s.winner = a.player;
       log(s, `¡Gana ${nameOf(s, a.player)}!`);
       return;

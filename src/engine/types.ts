@@ -86,6 +86,8 @@ export interface HandState {
   envidoAward: Award | null;
   /** Premios que efectivamente se sumaron (si el envido define la partida, el truco no se suma). */
   scored: ('envido' | 'truco')[];
+  /** A 6 exacto: si los dos quedan a 6 (o los dos pasados), se tira una moneda; acá queda quién la ganó. */
+  coin?: PlayerId | null;
 }
 
 export interface GameState {

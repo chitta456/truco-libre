@@ -23,7 +23,7 @@ const VARIANTS: { id: Variant; title: string; text: string }[] = [
 const POINTS: { id: Points; title: string; text: string }[] = [
   { id: '15', title: 'A 15', text: '' },
   { id: '30', title: 'A 30', text: '' },
-  { id: '6', title: 'A 6 exacto', text: 'Si te pasás, perdés. Sin falta envido.' },
+  { id: '6', title: 'A 6 exacto', text: 'Se suma todo al final de la mano; si te pasás, perdés. Sin mazo ni falta envido.' },
 ];
 
 function variantOf(c: GameConfig): Variant {
