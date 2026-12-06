@@ -121,6 +121,12 @@ button:disabled {
   font-weight: 700;
 }
 
+.primary:disabled {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #78716c;
+}
+
 .big {
   width: 100%;
   padding: 14px;
@@ -171,7 +177,7 @@ input {
 }
 
 .options-row {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .options-row.options-2 {
@@ -747,6 +753,72 @@ input {
   box-shadow: 0 0 0 2px #2563eb;
 }
 
+/* --- En red --- */
+.join-row {
+  display: flex;
+  gap: 8px;
+}
+
+.join-row input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+}
+
+.join-row input::placeholder {
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 400;
+}
+
+.join-row button {
+  flex: none;
+}
+
+.room-code {
+  margin: 4px 0 8px;
+  font-size: clamp(2.4rem, 12vw, 4rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+.lobby .panel .primary.big {
+  width: 100%;
+}
+
+.waiting {
+  margin: 12px 0 0;
+  text-align: center;
+  color: var(--muted);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.net-banner {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 0.85rem;
+  text-align: center;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+.ready-hint {
+  margin: 4px 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
 /* --- Cartas --- */
 
 .card {
@@ -953,7 +1025,7 @@ input {
 
 @media (max-width: 480px) {
   .options-row {
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .options-row.options-2 {

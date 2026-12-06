@@ -1,17 +1,19 @@
 import { useState } from 'react';
+import { parseCode } from '../net/protocol';
 import { DEFAULT_BUDGET, DEFAULT_CONFIG, type AiStyle, type BudgetConfig, type GameConfig, type GameMode } from '../engine';
 
 type Variant = 'original' | 'A' | 'C' | 'AC';
-type Rival = 'human' | 'calculadora' | 'picara';
+type Rival = 'human' | 'net' | 'calculadora' | 'picara';
 
 const RIVALS: { id: Rival; title: string; text: string }[] = [
   { id: 'human', title: 'Otra persona', text: 'Los dos en este dispositivo.' },
   { id: 'calculadora', title: 'Computadora calculadora', text: 'Juega con todo calculado. No miente.' },
   { id: 'picara', title: 'Computadora pícara', text: 'Calcula, pero a veces miente: canta o declara sin tener.' },
+  { id: 'net', title: 'En red', text: 'Otra persona, cada uno en su celular o compu. Se entra con un código.' },
 ];
 
 const MODES: { id: GameMode; title: string; text: string }[] = [
-  { id: 'normal', title: 'Truco normal', text: 'Cartas repartidas al azar. Contra la computadora.' },
+  { id: 'normal', title: 'Truco normal', text: 'Cartas repartidas al azar. Contra la compu o en red.' },
   { id: 'libre', title: 'Elección libre', text: 'Las 40 cartas a la vista: elegís cuál tirar.' },
 ];
 
@@ -46,9 +48,12 @@ function pointsOf(c: GameConfig): Points {
 interface Props {
   initial: GameConfig | null;
   onStart: (config: GameConfig) => void;
+  /** Crear una sala para jugar en red. */
+  onHost: (config: GameConfig) => void;
+  onJoin: (code: string, name: string) => void;
 }
 
-export function Setup({ initial, onStart }: Props) {
+export function Setup({ initial, onStart, onHost, onJoin }: Props) {
   const base = initial ?? DEFAULT_CONFIG;
   const [names, setNames] = useState<[string, string]>(
     base.ai ? [base.playerNames[0], 'Jugador 2'] : base.playerNames,
@@ -62,9 +67,13 @@ export function Setup({ initial, onStart }: Props) {
   const [deck, setDeck] = useState(initial?.mode === 'normal' ? initial.persistentDeck : true);
   const [flor, setFlor] = useState(!!initial?.flor);
   const normal = mode === 'normal';
-  // El truco normal es solo contra la computadora (las cartas son secretas).
-  const effRival: Rival = normal && rival === 'human' ? 'calculadora' : rival;
-  const vsAi = effRival !== 'human';
+  const [code, setCode] = useState('');
+  // Con cartas secretas no se puede jugar en el mismo dispositivo; en red, por ahora solo el truco normal.
+  const effRival: Rival = normal && rival === 'human' ? 'calculadora' : !normal && rival === 'net' ? 'human' : rival;
+  const onNet = effRival === 'net';
+  const vsAi = effRival === 'calculadora' || effRival === 'picara';
+  const single = vsAi || onNet;
+  const parsedCode = parseCode(code);
 
   const usesBudget = !normal && (variant === 'A' || variant === 'AC');
 
@@ -74,8 +83,8 @@ export function Setup({ initial, onStart }: Props) {
   }
 
   function start() {
-    onStart({
-      playerNames: [names[0].trim() || 'Jugador 1', vsAi ? AI_NAME : names[1].trim() || 'Jugador 2'],
+    const config: GameConfig = {
+      playerNames: [names[0].trim() || 'Jugador 1', vsAi ? AI_NAME : onNet ? 'Invitado' : names[1].trim() || 'Jugador 2'],
       ai: vsAi ? { player: 1, style: effRival as AiStyle } : null,
       mode,
       flor: normal && flor,
@@ -83,7 +92,9 @@ export function Setup({ initial, onStart }: Props) {
       persistentDeck: normal ? deck : variant === 'C' || variant === 'AC',
       target: points === '6' ? 6 : Number(points),
       exact: points === '6',
-    });
+    };
+    if (onNet) onHost(config);
+    else onStart(config);
   }
 
   return (
@@ -107,8 +118,8 @@ export function Setup({ initial, onStart }: Props) {
 
       <section className="panel">
         <h2>Rival</h2>
-        <div className={`options options-row ${normal ? 'options-2' : ''}`}>
-          {RIVALS.filter((r) => !normal || r.id !== 'human').map((r) => (
+        <div className="options options-row">
+          {RIVALS.filter((r) => (normal ? r.id !== 'human' : r.id !== 'net')).map((r) => (
             <button
               key={r.id}
               type="button"
@@ -123,11 +134,11 @@ export function Setup({ initial, onStart }: Props) {
       </section>
 
       <section className="panel">
-        <h2>{vsAi ? 'Tu nombre' : 'Jugadores'}</h2>
+        <h2>{single ? 'Tu nombre' : 'Jugadores'}</h2>
         <div className="names">
-          {(vsAi ? [0] : [0, 1]).map((i) => (
+          {(single ? [0] : [0, 1]).map((i) => (
             <label key={i} className={`name-input p${i}`}>
-              <span>{vsAi ? 'Vos' : `Jugador ${i + 1}`}</span>
+              <span>{single ? 'Vos' : `Jugador ${i + 1}`}</span>
               <input
                 value={names[i]}
                 maxLength={16}
@@ -261,8 +272,33 @@ export function Setup({ initial, onStart }: Props) {
       </section>
 
       <button type="button" className="primary big" onClick={start}>
-        Empezar partida
+        {onNet ? 'Crear sala' : 'Empezar partida'}
       </button>
+
+      <section className="panel join">
+        <h2>¿Te pasaron un código?</h2>
+        <form
+          className="join-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (parsedCode) onJoin(parsedCode, names[0].trim() === 'Jugador 1' ? 'Jugador 2' : names[0].trim() || 'Jugador 2');
+          }}
+        >
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder="Código de sala"
+            aria-label="Código de sala"
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={8}
+          />
+          <button type="submit" className="primary" disabled={!parsedCode}>
+            Unirme
+          </button>
+        </form>
+        <p className="hint">Entrás con el nombre de arriba. Las opciones de la partida las elige el que crea la sala.</p>
+      </section>
     </div>
   );
 }

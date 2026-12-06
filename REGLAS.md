@@ -86,7 +86,9 @@ Las cartas tiradas no vuelven en las manos siguientes. Si al empezar una mano qu
 
 ## Truco normal
 
-Truco de siempre, 1 contra 1 contra la computadora (que no ve tus cartas: juega con lo que se sabe).
+Truco de siempre, 1 contra 1: contra la computadora (que no ve tus cartas: juega con lo que se sabe) o en red,
+cada uno en su dispositivo (uno crea la sala y el otro entra con el código o el link; para la siguiente mano tocan
+los dos).
 
 - **Reparto**: 3 cartas a cada uno, al azar. Mano, bazas, truco y puntos (15, 30 o 6 exacto) como arriba.
 - **Mazo que se gasta** (opción, viene activada): las cartas que se **tiran** o se **muestran** salen del mazo y no

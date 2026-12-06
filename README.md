@@ -15,7 +15,9 @@ Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, bot�
 
 - 2 jugadores en el mismo celular o compu (como todo es público, no hace falta esconder nada), o **contra la computadora**
   (estilo *calculadora*, que no miente, o *pícara*, que a veces miente). La IA corre en el navegador, sin servidor.
-- Truco normal: solo contra la computadora (las cartas son secretas).
+- Truco normal: contra la computadora o **en red** (cada uno en su celular o compu: uno crea la sala y le pasa el
+  código o el link al otro; anda en la misma WiFi y por internet). Conexión directa entre los dos (WebRTC con
+  [PeerJS](https://peerjs.com/); su servidor público solo se usa para que se encuentren).
 - Elección libre, variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
 - Puntos: a 15, a 30 o a 6 exacto.
 - Botón **Deshacer** para corregir toques equivocados. La partida se guarda si se recarga la página.

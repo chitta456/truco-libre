@@ -19,7 +19,7 @@ Reglas completas y vigentes: ver REGLAS.md (fuente de verdad; actualizarla con c
 3) IA offline  4) perfiles, amigos, matchmaking aleatorio, rangos  5) app (Capacitor; Play USD 25 único, Apple USD 99/año)
 
 ## Stack
-TypeScript; motor de reglas puro compartido (cliente/servidor/IA) con tests (Vitest); React + Vite; Node + WebSockets en fase 2.
+TypeScript; motor de reglas puro compartido (cliente/servidor/IA) con tests (Vitest); React + Vite; fase 2 resuelta P2P (WebRTC/PeerJS), sin servidor propio.
 Diseño de cartas básico al principio.
 
 ## Código
@@ -32,7 +32,17 @@ Diseño de cartas básico al principio.
   y declaró el rival; minimax exacto por mundo; decide.ts lo deriva si mode==='normal'). Gana 30/30 a un jugador al
   azar, decide en <0,1 s. UI: GameView HandPanel (tus 3 cartas grandes + "Mazo" con lo que ya salió, tus cartas con
   borde azul), Mesa con columna "mostró", botón "Tengo N" (solo tus tantos reales: mentir siempre pierde al mostrar).
-  Setup: "Juego" (normal por defecto si no hay partida previa), rival solo compu, opciones mazo que se gasta / flor.
+  Setup: "Juego" (normal por defecto si no hay partida previa), rival compu o "En red", opciones mazo que se gasta / flor.
+- `src/net/`: juego en red P2P. protocol.ts (NET_VERSION: subirlo si cambia GameState o los mensajes; códigos de 5
+  letras sin I/O/0/1; peer id 'truco-libre-CODE'; redact() saca al invitado las cartas del anfitrión y la semilla;
+  parse* validan lo que llega). session.ts: HostSession (anfitrión = jugador 0, corre el motor, valida jugadas del
+  invitado, rechaza a un tercero 'full' por token) y GuestSession (jugador 1, manda acciones/ready, reintenta al
+  cortarse, al volver a la pestaña reconecta). PeerJS se carga con import() solo al jugar en red. App.tsx: estado
+  `net` + refs sincrónicas (commit/setNet/setReady); siguiente mano y revancha cuando tocan los dos (ready); se guarda
+  en 'truco-libre/v1/net' y se retoma al recargar (el anfitrión reabre el mismo código; reintenta si el servidor no
+  lo liberó). Invitación: ?sala=CODE. Sin deshacer en red. Pruebas e2e: servidor local `npx peer --port 9000
+  --host 127.0.0.1` y build con VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 (el servidor público 0.peerjs.com no
+  se alcanza desde el contenedor). PeerJS trae STUN de Google y TURN propios por defecto.
 - `src/ai/`: IA local (sin servidor ni LLM). search.ts = minimax alfa-beta exacto de la parte de cartas (info pública);
   decide.ts = cantos/respuestas/declaraciones comparando valores; estilos 'calculadora' (no miente) y 'picara' (BLUFF=0.3).
   Corre en Web Worker (worker.ts). Tests de partidas IA vs IA en todas las variantes. Decisiones hasta ~1 s desde el
@@ -69,6 +79,12 @@ gana el mano. Idea nueva: truco NORMAL (manos ocultas, reparto al azar) con mazo
 llegan a mostrar salen del mazo; cuando quedan pocas se rearma. Decidido: se rearma con menos de 6; solo contra la
 compu (IA sin ver tus cartas); los modos libres quedan como opción; flor se elige al crear la partida.
 Implementado (dic 2026). Pendiente: feedback del usuario jugándolo.
+Juego en red (pedido dic 2026): decidido "código de sala" P2P (WebRTC con PeerJS; su servidor público gratis solo
+para encontrarse), sin servidor propio; anda en LAN y por internet desde el mismo link. El que crea la sala es el
+árbitro (corre el motor; el usuario aceptó que tiene las cartas del otro en memoria). Primero solo truco normal con
+mazo que se gasta; después "metemos todos" (elección libre también). Implementado (dic 2026), solo truco normal;
+en Setup el rival "En red" solo aparece con truco normal. Pendiente: probarlo el usuario en celulares reales;
+elección libre en red.
 
 ## Ideas de monetización (brainstorm, nada decidido)
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.

@@ -12,7 +12,10 @@ import {
 import { eventsBetween } from './audio/events';
 import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
+import { GUEST, HOST, parseCode, redact, type Ready } from './net/protocol';
+import { GuestSession, HostSession, type GuestStatus } from './net/session';
 import { GameView } from './ui/GameView';
+import { Lobby, type LobbyView } from './ui/Lobby';
 import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Rules } from './ui/Rules';
@@ -20,8 +23,29 @@ import { Setup } from './ui/Setup';
 
 const GAME_KEY = 'truco-libre/v1/game';
 const CONFIG_KEY = 'truco-libre/v1/config';
+/** Partida en red en curso (para retomarla si se recarga la página). */
+const NET_KEY = 'truco-libre/v1/net';
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
 const AI_DELAY = 700;
+
+/** Partida en red: el anfitrión (jugador 1) corre el motor; el invitado (jugador 2) manda jugadas. */
+type Net =
+  | {
+      role: 'host';
+      code: string | null;
+      config: GameConfig;
+      guestName: string | null;
+      guestToken: string | null;
+      /** Se cortó la conexión con el invitado. */
+      away: boolean;
+    }
+  | { role: 'guest'; code: string; name: string; token: string; status: GuestStatus };
+
+interface SavedNet {
+  net: Net;
+  game: GameState | null;
+  ready: Ready;
+}
 
 function load<T>(key: string): T | null {
   try {
@@ -32,8 +56,27 @@ function load<T>(key: string): T | null {
   }
 }
 
+function newToken(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Código de una invitación (?sala=XXXXX); se saca de la dirección para no reusarlo al recargar. */
+function takeInvite(): string | null {
+  const params = new URLSearchParams(location.search);
+  const raw = params.get('sala');
+  if (raw === null) return null;
+  history.replaceState(null, '', location.pathname);
+  return parseCode(raw);
+}
+
+const linkInvite = takeInvite();
+// Una invitación a otra sala gana sobre la partida en red guardada; si es la misma sala, se retoma.
+const savedAny = load<SavedNet>(NET_KEY);
+const savedNet = savedAny && (!linkInvite || savedAny.net.code === linkInvite) ? savedAny : null;
+const initialInvite = savedNet ? null : linkInvite;
+
 export function App() {
-  const [game, setGame] = useState<GameState | null>(() => load<GameState>(GAME_KEY));
+  const [game, setGame] = useState<GameState | null>(() => (savedNet ? savedNet.game : load<GameState>(GAME_KEY)));
   const [history, setHistory] = useState<GameState[]>([]);
   const [lastConfig, setLastConfig] = useState<GameConfig | null>(() => load<GameConfig>(CONFIG_KEY));
   const [showRules, setShowRules] = useState(false);
@@ -43,8 +86,36 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [prefs, setPrefs] = useState<UiPrefs>(loadPrefs);
+  const [net, setNetState] = useState<Net | null>(() => savedNet?.net ?? null);
+  const [ready, setReadyState] = useState<Ready>(() => savedNet?.ready ?? [false, false]);
+  const [invite, setInvite] = useState<string | null>(initialInvite);
   const workerRef = useRef<Worker | null>(null);
   const requestRef = useRef(0);
+
+  // Copias sincrónicas del estado, para los mensajes que llegan por la red entre un render y otro.
+  const gameRef = useRef(game);
+  const netRef = useRef(net);
+  const readyRef = useRef(ready);
+  const hostRef = useRef<HostSession | null>(null);
+  const guestRef = useRef<GuestSession | null>(null);
+  /** El invitado mandó una jugada y espera la respuesta (evita mandar dos por un doble toque). */
+  const pendingRef = useRef(false);
+
+  function commit(next: GameState | null) {
+    gameRef.current = next;
+    setGame(next);
+  }
+  function setNet(next: Net | null) {
+    netRef.current = next;
+    setNetState(next);
+  }
+  function updateNet(f: (n: Net) => Net) {
+    if (netRef.current) setNet(f(netRef.current));
+  }
+  function setReady(next: Ready) {
+    readyRef.current = next;
+    setReadyState(next);
+  }
 
   // Audio: se aplica cada vez que cambian los ajustes; arranca con el primer toque (regla de los navegadores).
   useEffect(() => {
@@ -57,7 +128,7 @@ export function App() {
   // Los errores se borran solos.
   useEffect(() => {
     if (!error) return;
-    const t = window.setTimeout(() => setError(null), 3500);
+    const t = window.setTimeout(() => setError(null), 4000);
     return () => clearTimeout(t);
   }, [error]);
 
@@ -109,28 +180,200 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
 
-  const isHuman = (p: PlayerId) => !game?.config.ai || game.config.ai.player !== p;
+  /** El jugador de este dispositivo, si hay uno solo. */
+  const me: PlayerId | null = net
+    ? net.role === 'host'
+      ? HOST
+      : GUEST
+    : game?.config.ai
+      ? ((1 - game.config.ai.player) as PlayerId)
+      : null;
+  const isHuman = (p: PlayerId) => (net ? p === me : !game?.config.ai || game.config.ai.player !== p);
 
+  // Guardado: la partida local y la de red van separadas.
   useEffect(() => {
+    if (net) {
+      // El invitado se guarda recién cuando entró (si el código estaba mal, no hay nada que retomar).
+      if (net.role === 'host' || game) localStorage.setItem(NET_KEY, JSON.stringify({ net, game, ready } satisfies SavedNet));
+      return;
+    }
+    localStorage.removeItem(NET_KEY);
     if (game) localStorage.setItem(GAME_KEY, JSON.stringify(game));
     else localStorage.removeItem(GAME_KEY);
-  }, [game]);
+  }, [game, net, ready]);
+
+  // El anfitrión le manda al invitado todo lo que cambia (sin tus cartas).
+  useEffect(() => {
+    if (net?.role === 'host' && game) hostRef.current?.sendState(redact(game, GUEST), ready);
+  }, [game, ready, net?.role]);
+
+  // Si se recargó la página en medio de una partida en red, se retoma.
+  const resumedRef = useRef(false);
+  useEffect(() => {
+    if (resumedRef.current) return;
+    resumedRef.current = true;
+    const n = netRef.current;
+    if (!n) return;
+    if (n.role === 'host') openHost(n);
+    else openGuest(n, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function playEvents(prev: GameState, next: GameState, p: PlayerId) {
+    const local = me;
+    audio.play(eventsBetween(prev, next, p), (q) => (local === null ? true : q === local));
+  }
+
+  // --- Red: anfitrión ---
+
+  function openHost(n: Extract<Net, { role: 'host' }>) {
+    setNet(n);
+    hostRef.current = new HostSession(
+      {
+        onOpen: (code) => updateNet((x) => (x.role === 'host' ? { ...x, code } : x)),
+        onGuest: (name, token) => {
+          const x = netRef.current;
+          if (x?.role !== 'host') return;
+          const g = gameRef.current;
+          // Si se llaman igual, se los distingue.
+          const guestName = g ? g.config.playerNames[GUEST] : name === x.config.playerNames[HOST] ? `${name} (2)` : name;
+          setNet({ ...x, guestName, guestToken: token, away: false });
+          if (!g) commit(createGame({ ...x.config, playerNames: [x.config.playerNames[HOST], guestName] }));
+          // Volvió: no cambió nada, así que hay que mandarle el estado.
+          else hostRef.current?.sendState(redact(g, GUEST), readyRef.current);
+        },
+        onGuestAway: () => updateNet((x) => (x.role === 'host' ? { ...x, away: true } : x)),
+        onAction: (a) => {
+          const g = gameRef.current;
+          if (!g) return;
+          if (a.type === 'nextHand') return markReady(GUEST);
+          try {
+            const next = applyAction(g, GUEST, a);
+            audio.play(eventsBetween(g, next, GUEST), (q) => q === HOST);
+            commit(next);
+          } catch (e) {
+            hostRef.current?.sendError(e instanceof IllegalAction ? e.message : 'Jugada inválida');
+          }
+        },
+        onReady: () => markReady(GUEST),
+        onBye: () => {
+          const x = netRef.current;
+          leave(`${(x?.role === 'host' && x.guestName) || 'El otro jugador'} se fue de la sala`);
+        },
+        onFail: (msg) => leave(msg),
+      },
+      { code: n.code ?? undefined, guestToken: n.guestToken },
+    );
+  }
+
+  /** Con los dos listos se pasa a la siguiente mano (o arranca la revancha). */
+  function markReady(p: PlayerId) {
+    const g = gameRef.current;
+    if (!g || g.hand.phase !== 'over') return;
+    const r: Ready = [...readyRef.current];
+    r[p] = true;
+    if (!(r[0] && r[1])) return setReady(r);
+    setReady([false, false]);
+    if (g.winner !== null) {
+      commit(createGame(g.config));
+    } else {
+      const next = applyAction(g, HOST, { type: 'nextHand' });
+      audio.play(eventsBetween(g, next, HOST), (q) => q === HOST);
+      commit(next);
+    }
+  }
+
+  function hostRoom(config: GameConfig) {
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    setLastConfig(config);
+    setHistory([]);
+    commit(null);
+    setReady([false, false]);
+    openHost({ role: 'host', code: null, config, guestName: null, guestToken: null, away: false });
+  }
+
+  // --- Red: invitado ---
+
+  function openGuest(n: Extract<Net, { role: 'guest' }>, resuming: boolean) {
+    setNet(n);
+    guestRef.current = new GuestSession(
+      {
+        onState: (state, r) => {
+          const prev = gameRef.current;
+          if (prev) audio.play(eventsBetween(prev, state, actor(prev) ?? HOST), (q) => q === GUEST);
+          pendingRef.current = false;
+          commit(state);
+          setReady(r);
+        },
+        onStatus: (status) => updateNet((x) => (x.role === 'guest' ? { ...x, status } : x)),
+        onError: (msg) => {
+          pendingRef.current = false;
+          setError(msg);
+        },
+        onFail: (msg) => leave(msg),
+        onBye: () => leave(`${gameRef.current ? gameRef.current.config.playerNames[HOST] : 'El otro jugador'} cerró la sala`),
+      },
+      n.code,
+      n.name,
+      n.token,
+      resuming,
+    );
+  }
+
+  function joinRoom(code: string, name: string) {
+    setInvite(null);
+    setHistory([]);
+    commit(null);
+    setReady([false, false]);
+    pendingRef.current = false;
+    openGuest({ role: 'guest', code, name, token: newToken(), status: 'connecting' }, false);
+  }
+
+  /** Sale de la sala (avisándole al otro). */
+  function leave(message?: string) {
+    hostRef.current?.close();
+    guestRef.current?.close();
+    hostRef.current = null;
+    guestRef.current = null;
+    pendingRef.current = false;
+    setNet(null);
+    setReady([false, false]);
+    commit(null);
+    if (message) setError(message);
+  }
+
+  // --- Jugadas ---
 
   function start(config: GameConfig) {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
     setLastConfig(config);
     setHistory([]);
-    setGame(createGame(config));
+    commit(createGame(config));
   }
 
   function dispatch(p: PlayerId, a: Action) {
-    if (!game) return;
+    const n = netRef.current;
+    if (n?.role === 'guest') {
+      if (pendingRef.current) return;
+      const guest = guestRef.current;
+      const sent = a.type === 'nextHand' ? guest?.sendReady() : guest?.sendAction(a);
+      if (!sent) return setError('Sin conexión: esperá a que se reconecte');
+      if (a.type === 'nextHand') {
+        const r: Ready = [...readyRef.current];
+        r[GUEST] = true;
+        setReady(r);
+      } else pendingRef.current = true;
+      return;
+    }
+    if (n?.role === 'host' && a.type === 'nextHand') return markReady(HOST);
+
+    const g = gameRef.current;
+    if (!g) return;
     try {
-      const next = applyAction(game, p, a);
-      const ai = game.config.ai;
-      audio.play(eventsBetween(game, next, p), (q) => !ai || q !== ai.player);
-      setHistory((h) => [...h.slice(-100), game]);
-      setGame(next);
+      const next = applyAction(g, p, a);
+      playEvents(g, next, p);
+      if (!n) setHistory((h) => [...h.slice(-100), g]);
+      commit(next);
       setError(null);
     } catch (e) {
       if (e instanceof IllegalAction) setError(e.message);
@@ -146,21 +389,40 @@ export function App() {
     while (prev && ai && actor(prev) === ai.player && rest.length > 0) prev = rest.pop();
     if (!prev) return;
     setHistory(rest);
-    setGame(prev);
+    commit(prev);
   }
 
   function newGame() {
+    if (net) {
+      if (confirm('¿Salir de la sala? La partida se termina para los dos.')) leave();
+      return;
+    }
     if (game && game.winner === null && !confirm('¿Abandonar la partida actual?')) return;
-    setGame(null);
+    commit(null);
     setHistory([]);
   }
 
+  const lobby: LobbyView | null = invite
+    ? { kind: 'invited', code: invite }
+    : net && !game
+      ? net.role === 'host'
+        ? { kind: 'hosting', code: net.code }
+        : { kind: 'joining', code: net.code }
+      : null;
+
+  const disconnected =
+    net && game
+      ? net.role === 'host'
+        ? net.away && `Se cortó la conexión con ${net.guestName ?? 'el otro jugador'}. Esperando que vuelva…`
+        : net.status !== 'connected' && 'Reconectando con la sala…'
+      : null;
+
   return (
-    <div className={`app ${game ? 'in-game' : ''}`}>
+    <div className={`app ${game && !lobby ? 'in-game' : ''}`}>
       <header className="topbar">
         <h1>Truco Libre</h1>
         <div className="topbar-actions">
-          {game && (
+          {game && !net && (
             <button type="button" onClick={undo} disabled={history.length === 0} title="Deshacer la última jugada">
               ↶<span className="label-long"> Deshacer</span>
             </button>
@@ -186,7 +448,13 @@ export function App() {
           </button>
           {game && (
             <button type="button" onClick={newGame}>
-              Nueva<span className="label-long"> partida</span>
+              {net ? (
+                'Salir'
+              ) : (
+                <>
+                  Nueva<span className="label-long"> partida</span>
+                </>
+              )}
             </button>
           )}
         </div>
@@ -198,7 +466,20 @@ export function App() {
         </div>
       )}
 
-      {game ? (
+      {disconnected && (
+        <div className="net-banner" role="status">
+          {disconnected}
+        </div>
+      )}
+
+      {lobby ? (
+        <Lobby
+          view={lobby}
+          defaultName={lastConfig?.playerNames[0] ?? 'Jugador 2'}
+          onJoin={(name) => invite && joinRoom(invite, name)}
+          onCancel={() => (invite ? setInvite(null) : leave())}
+        />
+      ) : game ? (
         <GameView
           s={game}
           dispatch={dispatch}
@@ -206,11 +487,13 @@ export function App() {
           thinking={thinking}
           prefs={prefs}
           onPrefs={setPrefs}
-          onRematch={() => start(game.config)}
-          onSetup={() => setGame(null)}
+          me={me}
+          ready={net ? ready : null}
+          onRematch={() => (net ? dispatch(me ?? HOST, { type: 'nextHand' }) : start(game.config))}
+          onSetup={() => (net ? leave() : commit(null))}
         />
       ) : (
-        <Setup initial={lastConfig} onStart={start} />
+        <Setup initial={lastConfig} onStart={start} onHost={hostRoom} onJoin={joinRoom} />
       )}
 
       {showRules && <Rules onClose={() => setShowRules(false)} />}

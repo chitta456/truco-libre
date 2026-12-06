@@ -35,6 +35,10 @@ interface Props {
   onPrefs: (p: UiPrefs) => void;
   onRematch: () => void;
   onSetup: () => void;
+  /** El jugador de este dispositivo cuando hay uno solo (contra la compu o en red); null = los dos en el mismo. */
+  me: PlayerId | null;
+  /** En red: quién ya tocó "Siguiente mano" / "Revancha". */
+  ready?: [boolean, boolean] | null;
 }
 
 const PLAYERS: PlayerId[] = [0, 1];
@@ -63,7 +67,7 @@ function shortVariant(s: GameState): string {
   return `${v} · a ${c.target}${c.exact ? ' exacto' : ''}`;
 }
 
-function statusText(s: GameState, isHuman: (p: PlayerId) => boolean): string {
+function statusText(s: GameState, isHuman: (p: PlayerId) => boolean, single: boolean): string {
   const h = s.hand;
   const a = actor(s);
   if (s.winner !== null) return `¡Ganó ${nameOf(s, s.winner)}!`;
@@ -87,8 +91,8 @@ function statusText(s: GameState, isHuman: (p: PlayerId) => boolean): string {
         return `${n} está pensando…`;
     }
   }
-  // Contra la computadora no hace falta decir a quién le toca.
-  const vsAi = !!s.config.ai;
+  // Si hay una sola persona en el dispositivo no hace falta decir a quién le toca.
+  const vsAi = single;
   const you = vsAi ? '' : `${n}: `;
   const normal = isNormal(s);
   switch (h.phase) {
@@ -110,16 +114,16 @@ function statusText(s: GameState, isHuman: (p: PlayerId) => boolean): string {
   }
 }
 
-export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSetup }: Props) {
+export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSetup, me: local, ready }: Props) {
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
   const av = canAct ? available(s, a) : null;
   const [selected, setSelected] = useState<CardId | null>(null);
-  // Contra la computadora, el jugador de este dispositivo.
-  const me: PlayerId = s.config.ai ? ((1 - s.config.ai.player) as PlayerId) : 0;
+  const me: PlayerId = local ?? 0;
 
   // Cualquier cambio en la partida borra la carta marcada.
-  useEffect(() => setSelected(null), [s]);
+  // (En red puede llegar el mismo estado otra vez al reconectar: eso no la borra.)
+  useEffect(() => setSelected(null), [s.log.length, s.hand.number, s.hand.phase, s.winner]);
 
   function act(id: CardId) {
     if (a === null || !av) return;
@@ -146,15 +150,25 @@ export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSe
 
   return (
     <div className="game">
-      <Scoreboard s={s} />
-      <Mesa s={s} />
-      <TurnPanel s={s} isHuman={isHuman} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
+      <Scoreboard s={s} me={me} />
+      <Mesa s={s} me={me} />
+      <TurnPanel
+        s={s}
+        isHuman={isHuman}
+        single={local !== null}
+        me={me}
+        ready={ready ?? null}
+        dispatch={dispatch}
+        onRematch={onRematch}
+        onSetup={onSetup}
+      />
       {isNormal(s) ? <HandPanel {...cards} /> : <Pool {...cards} />}
     </div>
   );
 }
 
-function Scoreboard({ s }: { s: GameState }) {
+/** Vos siempre a la izquierda. */
+function Scoreboard({ s, me }: { s: GameState; me: PlayerId }) {
   const h = s.hand;
   const b = s.config.budget;
   const player = (p: PlayerId) => (
@@ -176,18 +190,19 @@ function Scoreboard({ s }: { s: GameState }) {
   );
   return (
     <section className="scoreboard">
-      {player(0)}
+      {player(me)}
       <div className="meta" title={variantLabel(s)}>
         <strong>Mano {h.number}</strong>
         <span>{shortVariant(s)}</span>
       </div>
-      {player(1)}
+      {player((1 - me) as PlayerId)}
     </section>
   );
 }
 
-/** La mesa: arriba el rival (jugador 2 o la computadora), abajo el jugador 1. */
-function Mesa({ s }: { s: GameState }) {
+/** La mesa: abajo vos (o el jugador 1 si juegan los dos en el mismo dispositivo), arriba el rival. */
+function Mesa({ s, me }: { s: GameState; me: PlayerId }) {
+  const rival = (1 - me) as PlayerId;
   const h = s.hand;
   const comp = h.envido.completion;
   // Columna extra: lo que completó del pozo (elección libre) o lo que mostró al final (normal).
@@ -200,7 +215,7 @@ function Mesa({ s }: { s: GameState }) {
     if (r === 'parda') return <div key={i} className="baza-result">parda</div>;
     return (
       <div key={i} className={`baza-result p${r}`}>
-        {r === 0 ? '▼' : '▲'}
+        {r === me ? '▼' : '▲'}
       </div>
     );
   };
@@ -227,11 +242,11 @@ function Mesa({ s }: { s: GameState }) {
   return (
     <section className="mesa">
       <div className="mesa-grid" style={{ '--cols': hasComp ? 4 : 3 } as CSSProperties}>
-        {row(1)}
+        {row(rival)}
         <div />
         {[0, 1, 2].map(result)}
         {hasComp && <div className="baza-result">{isNormal(s) ? 'mostró' : 'completó'}</div>}
-        {row(0)}
+        {row(me)}
       </div>
       <Bets s={s} />
     </section>
@@ -298,13 +313,16 @@ function Bets({ s }: { s: GameState }) {
 interface PanelProps {
   s: GameState;
   isHuman: (p: PlayerId) => boolean;
+  single: boolean;
+  me: PlayerId;
+  ready: [boolean, boolean] | null;
   dispatch: Props['dispatch'];
   onRematch: () => void;
   onSetup: () => void;
 }
 
 /** Qué pasa y qué podés hacer, todo junto. */
-function TurnPanel({ s, isHuman, dispatch, onRematch, onSetup }: PanelProps) {
+function TurnPanel({ s, isHuman, single, me, ready, dispatch, onRematch, onSetup }: PanelProps) {
   const h = s.hand;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
@@ -314,10 +332,10 @@ function TurnPanel({ s, isHuman, dispatch, onRematch, onSetup }: PanelProps) {
   const showLast = (h.phase === 'play' || h.phase === 'complete') && s.log.length > 1 && !last.startsWith('Mano ');
   return (
     <section className={`turn ${who !== null ? `p${who}` : ''} ${canAct || h.phase === 'over' ? 'mine' : 'waiting'}`}>
-      <div className="prompt">{statusText(s, isHuman)}</div>
+      <div className="prompt">{statusText(s, isHuman, single)}</div>
       {showLast && <div className="last-action">{last}</div>}
       {h.phase === 'over' ? (
-        <HandSummary s={s} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
+        <HandSummary s={s} me={me} ready={ready} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
       ) : (
         canAct && <Actions s={s} p={a} dispatch={dispatch} />
       )}
@@ -383,13 +401,19 @@ function Actions({ s, p, dispatch }: { s: GameState; p: PlayerId; dispatch: Prop
 
 interface SummaryProps {
   s: GameState;
+  me: PlayerId;
+  ready: [boolean, boolean] | null;
   dispatch: Props['dispatch'];
   onRematch: () => void;
   onSetup: () => void;
 }
 
-function HandSummary({ s, dispatch, onRematch, onSetup }: SummaryProps) {
+function HandSummary({ s, me, ready, dispatch, onRematch, onSetup }: SummaryProps) {
   const h = s.hand;
+  const rival = nameOf(s, (1 - me) as PlayerId);
+  // En red pasan a la siguiente mano cuando tocaron los dos.
+  const waiting = !!ready?.[me];
+  const rivalReady = !!ready && ready[1 - me] && !waiting;
   const awards = (
     [
       ['flor', h.florAward ?? null],
@@ -408,19 +432,22 @@ function HandSummary({ s, dispatch, onRematch, onSetup }: SummaryProps) {
         ))}
       </ul>
       {h.coin != null && <p className="coin">🪙 Quedaron iguales: se tiró una moneda y salió {nameOf(s, h.coin)}.</p>}
+      {rivalReady && <p className="ready-hint">{rival} ya está listo.</p>}
       <div className="buttons">
-        {s.winner === null ? (
+        {waiting ? (
+          <button className="primary" disabled>
+            Esperando a {rival}…
+          </button>
+        ) : s.winner === null ? (
           <button className="primary" onClick={() => dispatch(h.mano, { type: 'nextHand' })}>
             Siguiente mano
           </button>
         ) : (
-          <>
-            <button className="primary" onClick={onRematch}>
-              Revancha
-            </button>
-            <button onClick={onSetup}>Cambiar opciones</button>
-          </>
+          <button className="primary" onClick={onRematch}>
+            Revancha
+          </button>
         )}
+        {s.winner !== null && <button onClick={onSetup}>{ready ? 'Salir de la sala' : 'Cambiar opciones'}</button>}
       </div>
     </div>
   );
