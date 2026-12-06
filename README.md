@@ -1,7 +1,11 @@
 # Truco Libre
 
-Variante del truco argentino 1 contra 1: no se reparten cartas. Las 40 cartas están a la vista y cada jugador
-elige qué carta tirar en el momento de jugar. Una carta tirada ya no la puede usar nadie.
+Truco argentino 1 contra 1 en el navegador, con dos juegos:
+
+- **Truco normal** contra la computadora, con **mazo que se gasta**: las cartas que se tiran o se muestran no vuelven
+  hasta que quedan menos de 6 (flor opcional).
+- **Elección libre**: no se reparten cartas. Las 40 están a la vista y cada jugador elige qué carta tirar en el
+  momento de jugar. Una carta tirada ya no la puede usar nadie.
 
 Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, botón **Reglas**).
 
@@ -11,7 +15,8 @@ Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, bot�
 
 - 2 jugadores en el mismo celular o compu (como todo es público, no hace falta esconder nada), o **contra la computadora**
   (estilo *calculadora*, que no miente, o *pícara*, que a veces miente). La IA corre en el navegador, sin servidor.
-- Variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
+- Truco normal: solo contra la computadora (las cartas son secretas).
+- Elección libre, variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
 - Puntos: a 15, a 30 o a 6 exacto.
 - Botón **Deshacer** para corregir toques equivocados. La partida se guarda si se recarga la página.
 

@@ -1,6 +1,7 @@
 # Truco Libre (nombre provisorio)
 
-Variante del truco argentino 1v1: las 40 cartas a la vista, cada jugador elige qué carta tirar al momento de jugar.
+Truco argentino 1v1 con dos juegos: **truco normal** (reparto al azar, contra la compu, mazo que se gasta; v0.7) y
+**elección libre** (las 40 cartas a la vista, cada jugador elige qué carta tirar; el concepto original).
 Reglas completas y vigentes: ver REGLAS.md (fuente de verdad; actualizarla con cada cambio de reglas).
 
 ## Decisiones clave (cerradas)
@@ -24,6 +25,14 @@ Diseño de cartas básico al principio.
 ## Código
 - `src/engine/`: motor puro (cards.ts, types.ts, game.ts). `applyAction(state, player, action)` devuelve estado nuevo; tira IllegalAction.
   Cualquier cambio de reglas: actualizar REGLAS.md + motor + tests (`npm test`).
+- Truco normal (GameConfig.mode 'normal'; sin mode = 'libre'): engine/game.ts deal() con semilla (GameState.seed,
+  mulberry32), HandState.dealt/hands/shown/florSung/florAward. Envido: el ganador muestra al final (reveal) y tiene que
+  dar exacto; mazo no pierde un envido ganado. Flor (config.flor): 3, anula envido, flor contra flor 6. Tests en
+  engine/normal.test.ts. IA: ai/normal.ts (Monte Carlo: 300 mundos con las cartas que no ve, pesados por lo que cantó
+  y declaró el rival; minimax exacto por mundo; decide.ts lo deriva si mode==='normal'). Gana 30/30 a un jugador al
+  azar, decide en <0,1 s. UI: GameView HandPanel (tus 3 cartas grandes + "Mazo" con lo que ya salió, tus cartas con
+  borde azul), Mesa con columna "mostró", botón "Tengo N" (solo tus tantos reales: mentir siempre pierde al mostrar).
+  Setup: "Juego" (normal por defecto si no hay partida previa), rival solo compu, opciones mazo que se gasta / flor.
 - `src/ai/`: IA local (sin servidor ni LLM). search.ts = minimax alfa-beta exacto de la parte de cartas (info pública);
   decide.ts = cantos/respuestas/declaraciones comparando valores; estilos 'calculadora' (no miente) y 'picara' (BLUFF=0.3).
   Corre en Web Worker (worker.ts). Tests de partidas IA vs IA en todas las variantes. Decisiones hasta ~1 s desde el
@@ -46,7 +55,7 @@ Diseño de cartas básico al principio.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado
-Reglas v0.6. Envido EXACTO: el ganador tiene que mostrar exactamente lo declarado (más o menos = pierde; al completar
+Reglas v0.7 (agrega el truco normal; lo de abajo es de elección libre). Envido EXACTO: el ganador tiene que mostrar exactamente lo declarado (más o menos = pierde; al completar
 no se ofrecen cartas que lo pasen). A 6 exacto: no hay mazo (se usaba para pasar al rival a propósito); se suma TODO (envido + truco) y recién
 ahí se decide (exactResult): justo 6 gana, pasado pierde; los dos a 6 o los dos pasados -> moneda (Math.random, HandState.coin).
 El usuario sabe y acepta que el mano casi no puede perder la mano a propósito (pardas al mano). Envido: solo el ganador por declaración demuestra; si no cumple, puntos al otro.
@@ -57,7 +66,9 @@ Fase 1 (hot-seat web) + modo contra la computadora (adelantado de la fase 3) imp
 Próximo: feedback de pruebas con conocidos, luego fase 2 (online con salas).
 Feedback del usuario (dic 2026): los modos de elección libre (Original/A/C) le parecen complicados, repetitivos o que
 gana el mano. Idea nueva: truco NORMAL (manos ocultas, reparto al azar) con mazo que se gasta: las cartas que se
-llegan a mostrar salen del mazo; cuando quedan pocas se rearma. Pendiente de definir detalles antes de programar.
+llegan a mostrar salen del mazo; cuando quedan pocas se rearma. Decidido: se rearma con menos de 6; solo contra la
+compu (IA sin ver tus cartas); los modos libres quedan como opción; flor se elige al crear la partida.
+Implementado (dic 2026). Pendiente: feedback del usuario jugándolo.
 
 ## Ideas de monetización (brainstorm, nada decidido)
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.

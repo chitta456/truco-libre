@@ -72,3 +72,36 @@ export function cardName(id: CardId): string {
   const r = rank === 1 ? 'ancho' : String(rank);
   return `${r} de ${suit}`;
 }
+
+/** Flor: las tres cartas del mismo palo. */
+export function hasFlor(ids: readonly CardId[]): boolean {
+  return ids.length === 3 && ids.every((id) => suitOf(id) === suitOf(ids[0]));
+}
+
+/** Valor de la flor para compararla con otra: 20 + los valores de las tres cartas. */
+export function florValue(ids: readonly CardId[]): number {
+  return 20 + ids.reduce((t, id) => t + envidoValue(id), 0);
+}
+
+/** Las cartas que forman los tantos (las que hay que mostrar para demostrarlos). */
+export function envidoCards(ids: readonly CardId[]): CardId[] {
+  let best: CardId[] = [];
+  let bestValue = -1;
+  for (const id of ids) {
+    if (envidoValue(id) > bestValue) {
+      bestValue = envidoValue(id);
+      best = [id];
+    }
+  }
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      if (suitOf(ids[i]) !== suitOf(ids[j])) continue;
+      const v = 20 + envidoValue(ids[i]) + envidoValue(ids[j]);
+      if (v > bestValue) {
+        bestValue = v;
+        best = [ids[i], ids[j]];
+      }
+    }
+  }
+  return best;
+}

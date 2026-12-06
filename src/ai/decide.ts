@@ -12,6 +12,7 @@ import {
   trucoValue,
 } from '../engine/game';
 import { other, type Action, type AiStyle, type EnvidoCall, type GameState, type PlayerId } from '../engine/types';
+import { decideNormal } from './normal';
 import { INDEX, bestCard, findCompletion, finalValue, makeCtx, search, utility, type EnvCtx } from './search';
 
 export interface AiOptions {
@@ -152,6 +153,7 @@ function openingEnvido(b: Brain, s: GameState, me: PlayerId, level: number): Env
 export function chooseAction(s: GameState, me: PlayerId, options: AiOptions): Action | null {
   if (actor(s) !== me) return null;
   const opts: Required<AiOptions> = { rng: Math.random, nodeLimit: 60000, ...options };
+  if (s.config.mode === 'normal') return decideNormal(s, me, opts);
   const b = new Brain(s, me, opts);
   const h = s.hand;
   const env = currentEnv(s);

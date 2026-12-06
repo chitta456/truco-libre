@@ -30,7 +30,7 @@ export function SuitIcon({ suit }: { suit: Suit }) {
 
 interface Props {
   id: CardId;
-  size?: 'pool' | 'table';
+  size?: 'pool' | 'table' | 'hand';
   showCost?: boolean;
   /** Muestra la fuerza (1 a 14) en la esquina. */
   showPower?: boolean;
@@ -39,17 +39,20 @@ interface Props {
   chosen?: boolean;
   selectable?: boolean;
   dimmed?: boolean;
+  /** Carta que tenés en la mano (en el mazo del truco normal). */
+  mine?: boolean;
   tag?: string;
   onClick?: () => void;
 }
 
-export function CardView({ id, size = 'pool', showCost, showPower, used, chosen, selectable, dimmed, tag, onClick }: Props) {
+export function CardView({ id, size = 'pool', showCost, showPower, used, chosen, selectable, dimmed, mine, tag, onClick }: Props) {
   const suit = suitOf(id);
   const classes = ['card', `card-${size}`, `suit-${suit}`];
   if (used) classes.push('used');
   if (selectable) classes.push('selectable');
   if (dimmed) classes.push('dimmed');
   if (chosen) classes.push('chosen');
+  if (mine) classes.push('mine');
   const corner = showCost ? cost(id) : showPower ? power(id) : null;
   return (
     <button
@@ -70,6 +73,6 @@ export function CardView({ id, size = 'pool', showCost, showPower, used, chosen,
   );
 }
 
-export function EmptySlot({ size = 'table' }: { size?: 'pool' | 'table' }) {
+export function EmptySlot({ size = 'table' }: { size?: 'pool' | 'table' | 'hand' }) {
   return <div className={`card card-${size} card-empty`} />;
 }

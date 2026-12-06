@@ -1,4 +1,16 @@
-import { FULL_DECK, ENVIDO_VALUES, cardName, cost, envidoOf, isValidEnvido, power, type CardId } from './cards';
+import {
+  FULL_DECK,
+  ENVIDO_VALUES,
+  cardName,
+  cost,
+  envidoCards,
+  envidoOf,
+  florValue,
+  hasFlor,
+  isValidEnvido,
+  power,
+  type CardId,
+} from './cards';
 import {
   other,
   type Action,
@@ -74,7 +86,7 @@ function initialFichas(config: GameConfig): [number, number] {
   return [n, n];
 }
 
-export function createGame(config: GameConfig): GameState {
+export function createGame(config: GameConfig, seed = Math.floor(Math.random() * 2 ** 31)): GameState {
   const s: GameState = {
     config: structuredClone(config),
     scores: [0, 0],
@@ -83,9 +95,41 @@ export function createGame(config: GameConfig): GameState {
     hand: newHand(1, 0),
     winner: null,
     log: [],
+    seed,
   };
   log(s, `Mano 1 · es mano ${nameOf(s, 0)}`);
+  if (isNormal(s)) deal(s);
   return s;
+}
+
+export function isNormal(s: GameState): boolean {
+  return s.config.mode === 'normal';
+}
+
+/** Número al azar entre 0 y 1 a partir de s.seed (mulberry32): el reparto es reproducible. */
+function random(s: GameState): number {
+  let t = (s.seed = ((s.seed ?? 1) + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+/** Modo normal: reparte 3 cartas a cada uno del mazo (las que todavía no se mostraron). */
+function deal(s: GameState): void {
+  const deck = [...s.pool];
+  for (let i = 0; i < 6; i++) {
+    const j = i + Math.floor(random(s) * (deck.length - i));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  const h = s.hand;
+  const mano = h.mano;
+  const first = deck.slice(0, 3);
+  const second = deck.slice(3, 6);
+  h.dealt = mano === 0 ? [first, second] : [second, first];
+  h.hands = [[...h.dealt[0]], [...h.dealt[1]]];
+  h.shown = [[], []];
+  h.florSung = [false, false];
+  h.florAward = null;
 }
 
 // ---------------------------------------------------------------------------
@@ -155,7 +199,19 @@ function completionFits(s: GameState, p: PlayerId, card: CardId): boolean {
 
 export function canPlay(s: GameState, p: PlayerId, card: CardId): boolean {
   const h = s.hand;
-  return s.winner === null && h.phase === 'play' && h.turn === p && s.pool.includes(card) && canAffordPlay(s, p, card);
+  if (s.winner !== null || h.phase !== 'play' || h.turn !== p) return false;
+  if (isNormal(s)) return h.hands![p].includes(card);
+  return s.pool.includes(card) && canAffordPlay(s, p, card);
+}
+
+/** Modo normal con flor: p puede cantar flor (la tiene, no tiró todavía y no se resolvió el envido). */
+export function canSingFlor(s: GameState, p: PlayerId): boolean {
+  const h = s.hand;
+  if (!isNormal(s) || !s.config.flor || s.winner !== null || !h.dealt || !h.florSung) return false;
+  if (h.florSung[p] || !hasFlor(h.dealt[p]) || h.played[p].length > 0 || h.bazas.length > 0) return false;
+  if (!(h.envido.status === 'none' || h.envido.status === 'pending')) return false;
+  if (actor(s) !== p) return false;
+  return h.phase === 'play' || h.phase === 'respondEnvido' || (h.phase === 'respondTruco' && h.trucoLevel === 0);
 }
 
 /** Siguiente canto de truco que puede hacer p (1 truco, 2 retruco, 3 vale cuatro), o null. */
@@ -183,6 +239,7 @@ export function canCallEnvido(s: GameState, p: PlayerId, call: EnvidoCall): bool
   const e = h.envido;
   if (s.winner !== null) return false;
   if (call === 'falta' && s.config.exact) return false;
+  if (h.florSung && (h.florSung[0] || h.florSung[1])) return false;
   if (h.phase === 'respondEnvido') return actor(s) === p && envidoRaiseAllowed(e.calls, call);
   const opening =
     (h.phase === 'play' && h.turn === p) ||
@@ -239,6 +296,7 @@ export interface Available {
   completableCards: CardId[];
   noLlego: boolean;
   mazo: boolean;
+  flor: boolean;
   nextHand: boolean;
 }
 
@@ -247,7 +305,7 @@ export function available(s: GameState, p: PlayerId): Available {
   const isActor = actor(s) === p;
   const responding = isActor && (h.phase === 'respondTruco' || h.phase === 'respondEnvido');
   return {
-    playableCards: s.pool.filter((c) => canPlay(s, p, c)),
+    playableCards: (isNormal(s) ? h.hands![p] : s.pool).filter((c) => canPlay(s, p, c)),
     truco: nextTrucoCall(s, p),
     envido: (['envido', 'real', 'falta'] as const).filter((c) => canCallEnvido(s, p, c)),
     quiero: responding,
@@ -260,6 +318,7 @@ export function available(s: GameState, p: PlayerId): Available {
         : [],
     noLlego: isActor && h.phase === 'complete',
     mazo: isActor && !s.config.exact && (h.phase === 'play' || h.phase === 'respondTruco'),
+    flor: canSingFlor(s, p),
     nextHand: h.phase === 'over' && s.winner === null,
   };
 }
@@ -407,6 +466,19 @@ export function applyAction(state: GameState, p: PlayerId, action: Action): Game
       break;
     }
 
+    case 'flor': {
+      if (!canSingFlor(s, p)) fail('No podés cantar flor');
+      h.florSung![p] = true;
+      log(s, `${name} canta flor`);
+      // La flor anula el envido (si estaba cantado, se cae).
+      if (e.status === 'pending') log(s, 'Se cae el envido');
+      e.calls = [];
+      e.lastCaller = null;
+      e.status = 'none';
+      h.phase = returnPhase(h);
+      break;
+    }
+
     case 'mazo': {
       if (s.config.exact) fail('A 6 exacto no hay mazo');
       if (!(h.phase === 'play' || h.phase === 'respondTruco')) fail('No te podés ir al mazo ahora');
@@ -422,6 +494,7 @@ function playCard(s: GameState, p: PlayerId, card: CardId): void {
   const h = s.hand;
   s.pool = s.pool.filter((c) => c !== card);
   if (s.config.budget) s.fichas[p] = Math.max(0, s.fichas[p] - cost(card));
+  if (h.hands) h.hands[p] = h.hands[p].filter((c) => c !== card);
   h.played[p].push(card);
   log(s, `${nameOf(s, p)} tira el ${cardName(card)}`);
 
@@ -459,6 +532,13 @@ function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 
   const why = reason === 'bazas' ? 'mano' : reason === 'noquiero' ? 'truco no querido' : 'se fueron al mazo';
   h.trucoAward = { player: winner, points, reason: why };
 
+  if (isNormal(s)) {
+    resolveFlor(s);
+    resolveEnvidoNormal(s);
+    finalizeHand(s);
+    return;
+  }
+
   if (e.status === 'accepted') {
     if (reason === 'mazo') {
       awardEnvido(s, winner, 'envido (el otro se fue al mazo)');
@@ -482,6 +562,46 @@ function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 
   finalizeHand(s);
 }
 
+/** Modo normal: muestra cartas de la mano de p (salen del mazo). */
+function reveal(s: GameState, p: PlayerId, cards: readonly CardId[]): void {
+  const h = s.hand;
+  const fresh = cards.filter((c) => !h.played[p].includes(c) && !h.shown![p].includes(c));
+  if (fresh.length === 0) return;
+  h.shown![p].push(...fresh);
+  s.pool = s.pool.filter((c) => !fresh.includes(c));
+  log(s, `${nameOf(s, p)} muestra ${fresh.map((c) => `el ${cardName(c)}`).join(' y ')}`);
+}
+
+function resolveFlor(s: GameState): void {
+  const h = s.hand;
+  const sung = ([0, 1] as PlayerId[]).filter((p) => h.florSung?.[p]);
+  if (sung.length === 0) return;
+  for (const p of sung) reveal(s, p, h.dealt![p]);
+  if (sung.length === 1) {
+    h.florAward = { player: sung[0], points: 3, reason: 'flor' };
+    return;
+  }
+  const v = [florValue(h.dealt![0]), florValue(h.dealt![1])];
+  const w: PlayerId = v[0] > v[1] ? 0 : v[1] > v[0] ? 1 : h.mano;
+  h.florAward = { player: w, points: 6, reason: `flor contra flor (${v[w]} a ${v[other(w)]})` };
+}
+
+/** Modo normal: el ganador del envido muestra sus cartas; tienen que dar exactamente lo que dijo. */
+function resolveEnvidoNormal(s: GameState): void {
+  const h = s.hand;
+  const e = h.envido;
+  if (e.status !== 'accepted') return;
+  const w = e.winner!;
+  const real = envidoOf(h.dealt![w]);
+  if (real === e.declared) {
+    reveal(s, w, envidoCards(h.dealt![w]));
+    awardEnvido(s, w, `envido (mostró ${real})`);
+  } else {
+    log(s, `${nameOf(s, w)} no puede mostrar ${e.declared}`);
+    awardEnvido(s, other(w), `envido (${nameOf(s, w)} no tenía ${e.declared})`);
+  }
+}
+
 /**
  * A 6 exacto, con los puntos ya sumados: gana el que quedó justo; si no, pierde el que se pasó.
  * 'coin' = los dos justo o los dos pasados (se tira una moneda). null = sigue la partida.
@@ -500,7 +620,8 @@ export function exactResult(scores: readonly number[], target: number): PlayerId
 function finalizeHand(s: GameState): void {
   const h = s.hand;
   h.phase = 'over';
-  const awards: ['envido' | 'truco', Award | null][] = [
+  const awards: ['flor' | 'envido' | 'truco', Award | null][] = [
+    ['flor', h.florAward ?? null],
     ['envido', h.envidoAward],
     ['truco', h.trucoAward],
   ];
@@ -560,4 +681,5 @@ function startNextHand(s: GameState): void {
   }
   s.hand = newHand(number, mano);
   log(s, `Mano ${number} · es mano ${nameOf(s, mano)}`);
+  if (isNormal(s)) deal(s);
 }

@@ -21,12 +21,16 @@ const CONFIGS: [string, Partial<GameConfig>][] = [
   ['C', { persistentDeck: true }],
   ['A+C', { budget: { ...DEFAULT_BUDGET }, persistentDeck: true }],
   ['a 6 exacto', { target: 6, exact: true }],
+  ['normal', { mode: 'normal', persistentDeck: true }],
+  ['normal con flor', { mode: 'normal', persistentDeck: true, flor: true }],
+  ['normal a 6 exacto', { mode: 'normal', persistentDeck: true, flor: true, target: 6, exact: true }],
+  ['normal sin gastar mazo a 30', { mode: 'normal', persistentDeck: false, target: 30 }],
 ];
 
 /** Juega una partida completa IA contra IA. Falla si alguna acción es inválida. */
 function selfPlay(overrides: Partial<GameConfig>, styles: [AiStyle, AiStyle], seed: number) {
   const rng = seeded(seed);
-  let s: GameState = createGame({ ...DEFAULT_CONFIG, ...overrides });
+  let s: GameState = createGame({ ...DEFAULT_CONFIG, ...overrides }, seed);
   let actions = 0;
   let slowest = 0;
   while (s.winner === null && actions < 2000) {

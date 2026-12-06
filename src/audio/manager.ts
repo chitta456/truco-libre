@@ -75,6 +75,10 @@ class AudioManager {
           if (sfx) tones(ctx, out, t, [72, 79], { type: 'triangle', gain: 0.22, gap: 0.12, last: 0.35 });
           if (voice) speak(`¡${ENVIDO_NAMES[e.call][0].toUpperCase()}${ENVIDO_NAMES[e.call].slice(1)}!`, e.player, s.sfxVolume);
           break;
+        case 'flor':
+          if (sfx) tones(ctx, out, t, [72, 76, 79, 84], { type: 'triangle', gain: 0.22, gap: 0.1, last: 0.45 });
+          if (voice) speak('¡Flor!', e.player, s.sfxVolume);
+          break;
         case 'answer':
           if (sfx) {
             if (e.yes) [76, 81].forEach((m, i) => pluck(ctx, out, m, t + i * 0.08, 0.35));

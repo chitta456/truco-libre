@@ -7,7 +7,11 @@ import {
   available,
   cardName,
   currentTantos,
+  envidoOf,
   faltaPoints,
+  florValue,
+  hasFlor,
+  isNormal,
   nameOf,
   power,
   suitOf,
@@ -44,15 +48,17 @@ const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 export function variantLabel(s: GameState): string {
   const c = s.config;
   const parts: string[] = [];
+  if (isNormal(s)) parts.push('Truco normal', c.flor ? 'con flor' : 'sin flor');
   if (c.budget) parts.push(c.budget.mode === 'fixed' ? `Fichas (${c.budget.perHand} por mano)` : `Fichas con recarga (+${c.budget.recharge}, tope ${c.budget.cap})`);
   if (c.persistentDeck) parts.push('Mazo que se gasta');
-  if (parts.length === 0) parts.push('Original');
+  if (parts.length === 0) parts.push('Elección libre');
   parts.push(c.exact ? `a ${c.target} exacto` : `a ${c.target}`);
   return parts.join(' · ');
 }
 
 function shortVariant(s: GameState): string {
   const c = s.config;
+  if (isNormal(s)) return `Normal${c.flor ? ' con flor' : ''} · a ${c.target}${c.exact ? ' exacto' : ''}`;
   const v = c.budget && c.persistentDeck ? 'A+C' : c.budget ? 'A' : c.persistentDeck ? 'C' : 'Original';
   return `${v} · a ${c.target}${c.exact ? ' exacto' : ''}`;
 }
@@ -84,15 +90,18 @@ function statusText(s: GameState, isHuman: (p: PlayerId) => boolean): string {
   // Contra la computadora no hace falta decir a quién le toca.
   const vsAi = !!s.config.ai;
   const you = vsAi ? '' : `${n}: `;
+  const normal = isNormal(s);
   switch (h.phase) {
     case 'play':
+      if (normal) return 'Te toca: tirá una carta';
       return vsAi ? 'Te toca: elegí una carta del pozo' : `${n}: elegí una carta del pozo`;
     case 'respondTruco':
       return `${truco}. ${you}¿Querés?`;
     case 'respondEnvido':
       return `${envido}. ${you}¿Querés?`;
     case 'declare':
-      if (a === h.mano) return `${you}Declará tus tantos (después los tenés que demostrar)`;
+      if (a === h.mano)
+        return normal ? 'Decí tus tantos (se muestran al final)' : `${you}Declará tus tantos (después los tenés que demostrar)`;
       return `${nameOf(s, h.mano)} dice ${h.envido.declarations[h.mano]}. ${you}¿Más o son buenas?`;
     case 'complete':
       return `${you}Tenés ${currentTantos(s, a)} y dijiste ${h.envido.declared}: completá con cartas del pozo`;
@@ -106,6 +115,8 @@ export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSe
   const canAct = a !== null && isHuman(a);
   const av = canAct ? available(s, a) : null;
   const [selected, setSelected] = useState<CardId | null>(null);
+  // Contra la computadora, el jugador de este dispositivo.
+  const me: PlayerId = s.config.ai ? ((1 - s.config.ai.player) as PlayerId) : 0;
 
   // Cualquier cambio en la partida borra la carta marcada.
   useEffect(() => setSelected(null), [s]);
@@ -121,21 +132,24 @@ export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSe
     else setSelected(id);
   }
 
+  const cards: PoolProps = {
+    s,
+    me,
+    prefs,
+    onPrefs,
+    av,
+    selected,
+    onCard,
+    onConfirm: () => selected && act(selected),
+    onCancel: () => setSelected(null),
+  };
+
   return (
     <div className="game">
       <Scoreboard s={s} />
       <Mesa s={s} />
       <TurnPanel s={s} isHuman={isHuman} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
-      <Pool
-        s={s}
-        prefs={prefs}
-        onPrefs={onPrefs}
-        av={av}
-        selected={selected}
-        onCard={onCard}
-        onConfirm={() => selected && act(selected)}
-        onCancel={() => setSelected(null)}
-      />
+      {isNormal(s) ? <HandPanel {...cards} /> : <Pool {...cards} />}
     </div>
   );
 }
@@ -176,7 +190,10 @@ function Scoreboard({ s }: { s: GameState }) {
 function Mesa({ s }: { s: GameState }) {
   const h = s.hand;
   const comp = h.envido.completion;
-  const hasComp = comp.length > 0;
+  // Columna extra: lo que completó del pozo (elección libre) o lo que mostró al final (normal).
+  const shown = h.shown ?? [[], []];
+  const extra = (p: PlayerId) => (isNormal(s) ? shown[p] : h.envido.winner === p ? comp : []);
+  const hasComp = comp.length > 0 || shown[0].length > 0 || shown[1].length > 0;
   const result = (i: number) => {
     const r = h.bazas[i];
     if (r === undefined) return <div key={i} className="baza-result" />;
@@ -202,7 +219,7 @@ function Mesa({ s }: { s: GameState }) {
       })}
       {hasComp && (
         <div className="slot completion">
-          {h.envido.winner === p && comp.map((id) => <CardView key={id} id={id} size="table" />)}
+          {extra(p).map((id) => <CardView key={id} id={id} size="table" />)}
         </div>
       )}
     </>
@@ -213,7 +230,7 @@ function Mesa({ s }: { s: GameState }) {
         {row(1)}
         <div />
         {[0, 1, 2].map(result)}
-        {hasComp && <div className="baza-result">completó</div>}
+        {hasComp && <div className="baza-result">{isNormal(s) ? 'mostró' : 'completó'}</div>}
         {row(0)}
       </div>
       <Bets s={s} />
@@ -241,7 +258,12 @@ function Bets({ s }: { s: GameState }) {
         const d = e.declarations[p];
         if (d !== null) lines.push(`${nameOf(s, p)}: ${d === 'buenas' ? 'son buenas' : d}`);
       }
-      if (e.winner !== null) lines.push(`${nameOf(s, e.winner)} tiene que llegar a ${e.declared}`);
+      if (e.winner !== null)
+        lines.push(
+          isNormal(s)
+            ? `${nameOf(s, e.winner)} lo muestra al final`
+            : `${nameOf(s, e.winner)} tiene que llegar a ${e.declared}`,
+        );
     }
   }
 
@@ -255,7 +277,15 @@ function Bets({ s }: { s: GameState }) {
         <span className="bet-kind">Envido</span>
         {lines.length === 0 ? 'Sin cantar' : lines.map((l) => <div key={l}>{l}</div>)}
       </div>
-      {(e.status === 'accepted' || e.status === 'declaring') && (
+      {s.config.flor && isNormal(s) && (
+        <div className="bet">
+          <span className="bet-kind">Flor</span>
+          {PLAYERS.filter((p) => h.florSung?.[p])
+            .map((p) => `${nameOf(s, p)} cantó flor`)
+            .join(' · ') || 'Nadie cantó'}
+        </div>
+      )}
+      {!isNormal(s) && (e.status === 'accepted' || e.status === 'declaring') && (
         <div className="bet">
           <span className="bet-kind">Tantos con lo tirado</span>
           {PLAYERS.map((p) => `${nameOf(s, p)} ${currentTantos(s, p)}`).join(' · ')}
@@ -299,6 +329,22 @@ function Actions({ s, p, dispatch }: { s: GameState; p: PlayerId; dispatch: Prop
   const av = available(s, p);
   const go = (a: Action) => () => dispatch(p, a);
   const buttons: ReactElement[] = [];
+  const normal = isNormal(s);
+  // En el truco normal se dice lo que se tiene (si no, al mostrar se pierde el envido).
+  const mine = normal ? envidoOf(s.hand.dealt![p]) : null;
+  const declare = normal ? av.declareOptions.filter((n) => n === mine) : av.declareOptions;
+  if (av.flor)
+    buttons.push(
+      <button key="f" className="call flor" onClick={go({ type: 'flor' })}>
+        Flor
+      </button>,
+    );
+  for (const n of normal ? declare : [])
+    buttons.push(
+      <button key="d" className="yes" onClick={go({ type: 'declare', points: n })}>
+        Tengo {n}
+      </button>,
+    );
   if (av.quiero) buttons.push(<button key="q" className="yes" onClick={go({ type: 'quiero' })}>Quiero</button>);
   if (av.noQuiero) buttons.push(<button key="nq" className="no" onClick={go({ type: 'noQuiero' })}>No quiero</button>);
   if (av.truco)
@@ -321,9 +367,9 @@ function Actions({ s, p, dispatch }: { s: GameState; p: PlayerId; dispatch: Prop
 
   return (
     <div className="actions">
-      {av.declareOptions.length > 0 && (
+      {!normal && declare.length > 0 && (
         <div className="declare-grid">
-          {av.declareOptions.map((n) => (
+          {declare.map((n) => (
             <button key={n} onClick={go({ type: 'declare', points: n })}>
               {n}
             </button>
@@ -346,10 +392,11 @@ function HandSummary({ s, dispatch, onRematch, onSetup }: SummaryProps) {
   const h = s.hand;
   const awards = (
     [
+      ['flor', h.florAward ?? null],
       ['envido', h.envidoAward],
       ['truco', h.trucoAward],
     ] as const
-  ).filter(([, x]) => x !== null) as unknown as ['envido' | 'truco', NonNullable<typeof h.trucoAward>][];
+  ).filter(([, x]) => x !== null) as unknown as ['flor' | 'envido' | 'truco', NonNullable<typeof h.trucoAward>][];
   return (
     <div className="summary">
       <ul>
@@ -381,6 +428,7 @@ function HandSummary({ s, dispatch, onRematch, onSetup }: SummaryProps) {
 
 interface PoolProps {
   s: GameState;
+  me: PlayerId;
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
   av: ReturnType<typeof available> | null;
@@ -440,6 +488,83 @@ function Pool({ s, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel }: 
               />
             );
           })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Truco normal: tus cartas grandes arriba y, abajo, el mazo para ver qué cartas ya salieron. */
+function HandPanel({ s, me, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel }: PoolProps) {
+  const h = s.hand;
+  const hand = h.hands?.[me] ?? [];
+  const dealt = h.dealt?.[me] ?? [];
+  const playable = new Set(av?.playableCards ?? []);
+  const byPower = prefs.poolOrder === 'fuerza';
+  const inPool = new Set(s.pool);
+  const mine = new Set(hand);
+  const flor = s.config.flor && hasFlor(dealt);
+  return (
+    <section className="pool normal">
+      {selected ? (
+        <div className="pool-head confirm-bar">
+          <button className="primary" onClick={onConfirm}>
+            Tirar el {cardName(selected)}
+          </button>
+          <button onClick={onCancel} aria-label="Cancelar">
+            ✕
+          </button>
+        </div>
+      ) : (
+        <div className="pool-head">
+          <h3>
+            Tus cartas{' '}
+            {dealt.length > 0 && (
+              <small>
+                envido {envidoOf(dealt)}
+                {flor && ` · flor ${florValue(dealt)}`}
+              </small>
+            )}
+          </h3>
+        </div>
+      )}
+      <div className="hand-body">
+        <div className="hand-cards">
+          {hand.map((id) => (
+            <CardView
+              key={id}
+              id={id}
+              size="hand"
+              showPower={byPower}
+              selectable={playable.has(id)}
+              chosen={selected === id}
+              onClick={() => onCard(id)}
+            />
+          ))}
+          {hand.length === 0 && <span className="hand-empty">Ya tiraste todas</span>}
+        </div>
+      </div>
+      <div className="pool-head tracker-head">
+        <h3>
+          Mazo{' '}
+          <small>
+            {s.config.persistentDeck ? `quedan ${s.pool.length}` : `salieron ${40 - s.pool.length} esta mano`}
+          </small>
+        </h3>
+        <div className="seg" role="group" aria-label="Orden del mazo">
+          <button className={byPower ? '' : 'on'} onClick={() => onPrefs({ ...prefs, poolOrder: 'palo' })}>
+            Por palo
+          </button>
+          <button className={byPower ? 'on' : ''} onClick={() => onPrefs({ ...prefs, poolOrder: 'fuerza' })}>
+            Por fuerza
+          </button>
+        </div>
+      </div>
+      <div className="pool-body tracker">
+        <div className="pool-grid">
+          {(byPower ? BY_POWER : BY_SUIT).map((id) => (
+            <CardView key={id} id={id} showPower={byPower} used={!inPool.has(id)} mine={mine.has(id)} />
+          ))}
         </div>
       </div>
     </section>

@@ -7,6 +7,7 @@ export type GameEvent =
   | { type: 'baza'; winner: BazaResult }
   | { type: 'truco'; player: PlayerId; level: 1 | 2 | 3 }
   | { type: 'envido'; player: PlayerId; call: EnvidoCall }
+  | { type: 'flor'; player: PlayerId }
   | { type: 'answer'; player: PlayerId; yes: boolean }
   | { type: 'declare'; player: PlayerId; points: number | 'buenas' }
   | { type: 'mazo'; player: PlayerId }
@@ -26,6 +27,10 @@ export function eventsBetween(prev: GameState, next: GameState, p: PlayerId): Ga
   }
   if (nh.envido.calls.length > ph.envido.calls.length) {
     ev.push({ type: 'envido', player: p, call: nh.envido.calls[nh.envido.calls.length - 1] });
+  }
+
+  for (const q of [0, 1] as const) {
+    if (nh.florSung?.[q] && !ph.florSung?.[q]) ev.push({ type: 'flor', player: q });
   }
 
   // Respuestas

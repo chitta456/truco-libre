@@ -21,13 +21,26 @@ export interface BudgetConfig {
 /** Estilo de la IA: calculadora (no miente) o pícara (a veces miente). */
 export type AiStyle = 'calculadora' | 'picara';
 
+/**
+ * libre: las 40 cartas a la vista y cada uno elige cuál tirar (modos Original, A y C).
+ * normal: truco de siempre, con cartas repartidas y ocultas (contra la computadora).
+ */
+export type GameMode = 'libre' | 'normal';
+
 export interface GameConfig {
+  /** Ausente = 'libre' (partidas guardadas antes del modo normal). */
+  mode?: GameMode;
+  /** Modo normal: se juega con flor. */
+  flor?: boolean;
   playerNames: [string, string];
   /** Rival computadora (null o ausente = dos personas en el mismo dispositivo). */
   ai?: { player: PlayerId; style: AiStyle } | null;
   /** Variante A (null = sin fichas). */
   budget: BudgetConfig | null;
-  /** Variante C: las cartas tiradas no vuelven en las manos siguientes. */
+  /**
+   * Mazo que se gasta. Libre (variante C): las cartas tiradas no vuelven. Normal: salen las cartas que se mostraron
+   * (tiradas o mostradas para el envido o la flor); las que nadie vio vuelven. Con menos de 6 se rearma.
+   */
   persistentDeck: boolean;
   /** Puntos para ganar (15, 30) o el número exacto (6). */
   target: number;
@@ -85,16 +98,27 @@ export interface HandState {
   trucoAward: Award | null;
   envidoAward: Award | null;
   /** Premios que efectivamente se sumaron (si el envido define la partida, el truco no se suma). */
-  scored: ('envido' | 'truco')[];
+  scored: ('flor' | 'envido' | 'truco')[];
   /** A 6 exacto: si los dos quedan a 6 (o los dos pasados), se tira una moneda; acá queda quién la ganó. */
   coin?: PlayerId | null;
+  /** Modo normal: las 3 cartas que le tocaron a cada uno. */
+  dealt?: [CardId[], CardId[]];
+  /** Modo normal: las cartas que cada uno todavía tiene en la mano. */
+  hands?: [CardId[], CardId[]];
+  /** Modo normal: cartas mostradas al final (para demostrar el envido o la flor). */
+  shown?: [CardId[], CardId[]];
+  /** Modo normal con flor: quién cantó flor. */
+  florSung?: [boolean, boolean];
+  florAward?: Award | null;
 }
 
 export interface GameState {
   config: GameConfig;
   scores: [number, number];
-  /** Cartas disponibles para elegir. */
+  /** Libre: cartas disponibles para elegir. Normal: el mazo (todas las que todavía no se mostraron). */
   pool: CardId[];
+  /** Estado del generador al azar del reparto (modo normal). */
+  seed?: number;
   fichas: [number, number];
   hand: HandState;
   winner: PlayerId | null;
@@ -112,4 +136,5 @@ export type Action =
   | { type: 'complete'; card: CardId }
   | { type: 'noLlego' }
   | { type: 'mazo' }
+  | { type: 'flor' }
   | { type: 'nextHand' };

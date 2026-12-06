@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DEFAULT_BUDGET, DEFAULT_CONFIG, type AiStyle, type BudgetConfig, type GameConfig } from '../engine';
+import { DEFAULT_BUDGET, DEFAULT_CONFIG, type AiStyle, type BudgetConfig, type GameConfig, type GameMode } from '../engine';
 
 type Variant = 'original' | 'A' | 'C' | 'AC';
 type Rival = 'human' | 'calculadora' | 'picara';
@@ -8,6 +8,11 @@ const RIVALS: { id: Rival; title: string; text: string }[] = [
   { id: 'human', title: 'Otra persona', text: 'Los dos en este dispositivo.' },
   { id: 'calculadora', title: 'Computadora calculadora', text: 'Juega con todo calculado. No miente.' },
   { id: 'picara', title: 'Computadora pícara', text: 'Calcula, pero a veces miente: canta o declara sin tener.' },
+];
+
+const MODES: { id: GameMode; title: string; text: string }[] = [
+  { id: 'normal', title: 'Truco normal', text: 'Cartas repartidas al azar. Contra la computadora.' },
+  { id: 'libre', title: 'Elección libre', text: 'Las 40 cartas a la vista: elegís cuál tirar.' },
 ];
 
 const AI_NAME = 'Computadora';
@@ -52,9 +57,16 @@ export function Setup({ initial, onStart }: Props) {
   const [budget, setBudget] = useState<BudgetConfig>(base.budget ?? DEFAULT_BUDGET);
   const [points, setPoints] = useState<Points>(pointsOf(base));
   const [rival, setRival] = useState<Rival>(base.ai ? base.ai.style : 'human');
-  const vsAi = rival !== 'human';
+  // Sin partida anterior arranca en el truco normal.
+  const [mode, setMode] = useState<GameMode>(initial ? (initial.mode ?? 'libre') : 'normal');
+  const [deck, setDeck] = useState(initial?.mode === 'normal' ? initial.persistentDeck : true);
+  const [flor, setFlor] = useState(!!initial?.flor);
+  const normal = mode === 'normal';
+  // El truco normal es solo contra la computadora (las cartas son secretas).
+  const effRival: Rival = normal && rival === 'human' ? 'calculadora' : rival;
+  const vsAi = effRival !== 'human';
 
-  const usesBudget = variant === 'A' || variant === 'AC';
+  const usesBudget = !normal && (variant === 'A' || variant === 'AC');
 
   function num(key: keyof Omit<BudgetConfig, 'mode'>, value: string) {
     const n = Math.max(3, Math.min(200, Math.round(Number(value) || 0)));
@@ -64,9 +76,11 @@ export function Setup({ initial, onStart }: Props) {
   function start() {
     onStart({
       playerNames: [names[0].trim() || 'Jugador 1', vsAi ? AI_NAME : names[1].trim() || 'Jugador 2'],
-      ai: vsAi ? { player: 1, style: rival as AiStyle } : null,
+      ai: vsAi ? { player: 1, style: effRival as AiStyle } : null,
+      mode,
+      flor: normal && flor,
       budget: usesBudget ? budget : null,
-      persistentDeck: variant === 'C' || variant === 'AC',
+      persistentDeck: normal ? deck : variant === 'C' || variant === 'AC',
       target: points === '6' ? 6 : Number(points),
       exact: points === '6',
     });
@@ -75,13 +89,30 @@ export function Setup({ initial, onStart }: Props) {
   return (
     <div className="setup">
       <section className="panel">
+        <h2>Juego</h2>
+        <div className="options options-row options-2">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`option ${mode === m.id ? 'selected' : ''}`}
+              onClick={() => setMode(m.id)}
+            >
+              <strong>{m.title}</strong>
+              <span>{m.text}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="panel">
         <h2>Rival</h2>
-        <div className="options options-row">
-          {RIVALS.map((r) => (
+        <div className={`options options-row ${normal ? 'options-2' : ''}`}>
+          {RIVALS.filter((r) => !normal || r.id !== 'human').map((r) => (
             <button
               key={r.id}
               type="button"
-              className={`option ${rival === r.id ? 'selected' : ''}`}
+              className={`option ${effRival === r.id ? 'selected' : ''}`}
               onClick={() => setRival(r.id)}
             >
               <strong>{r.title}</strong>
@@ -111,6 +142,41 @@ export function Setup({ initial, onStart }: Props) {
         </div>
       </section>
 
+      {normal ? (
+        <section className="panel">
+          <h2>Opciones</h2>
+          <div className="toggles">
+            <div className="toggle-row">
+              <div>
+                <strong>Mazo que se gasta</strong>
+                <span>Las cartas que se tiran o se muestran no vuelven hasta que quedan menos de 6.</span>
+              </div>
+              <div className="seg">
+                <button type="button" className={deck ? 'on' : ''} onClick={() => setDeck(true)}>
+                  Sí
+                </button>
+                <button type="button" className={deck ? '' : 'on'} onClick={() => setDeck(false)}>
+                  No
+                </button>
+              </div>
+            </div>
+            <div className="toggle-row">
+              <div>
+                <strong>Flor</strong>
+                <span>Tres del mismo palo: vale 3 y anula el envido.</span>
+              </div>
+              <div className="seg">
+                <button type="button" className={flor ? 'on' : ''} onClick={() => setFlor(true)}>
+                  Sí
+                </button>
+                <button type="button" className={flor ? '' : 'on'} onClick={() => setFlor(false)}>
+                  No
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
       <section className="panel">
         <h2>Variante</h2>
         <div className="options">
@@ -175,6 +241,7 @@ export function Setup({ initial, onStart }: Props) {
           </div>
         )}
       </section>
+      )}
 
       <section className="panel">
         <h2>Puntos</h2>
