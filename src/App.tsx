@@ -14,7 +14,7 @@ import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
 import { GUEST, HOST, parseCode, redact, type Ready } from './net/protocol';
 import { GuestSession, HostSession, type GuestStatus } from './net/session';
-import { GameView } from './ui/GameView';
+import { GameView, configLabel } from './ui/GameView';
 import { Lobby, type LobbyView } from './ui/Lobby';
 import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
@@ -406,7 +406,7 @@ export function App() {
     ? { kind: 'invited', code: invite }
     : net && !game
       ? net.role === 'host'
-        ? { kind: 'hosting', code: net.code }
+        ? { kind: 'hosting', code: net.code, summary: configLabel(net.config) }
         : { kind: 'joining', code: net.code }
       : null;
 

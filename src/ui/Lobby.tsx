@@ -3,7 +3,7 @@ import { inviteLink } from '../net/protocol';
 
 /** Pantallas de la sala antes de que arranque la partida. */
 export type LobbyView =
-  | { kind: 'hosting'; code: string | null }
+  | { kind: 'hosting'; code: string | null; summary: string }
   | { kind: 'joining'; code: string }
   /** Entraste con un link de invitación: falta tu nombre. */
   | { kind: 'invited'; code: string };
@@ -42,6 +42,7 @@ export function Lobby({ view, defaultName, onJoin, onCancel }: Props) {
       {view.kind === 'hosting' && (
         <section className="panel">
           <h2>Sala</h2>
+          <p className="hint">{view.summary}</p>
           {view.code ? (
             <>
               <p className="room-code" aria-label={`Código de sala ${view.code}`}>

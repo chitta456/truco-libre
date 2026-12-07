@@ -754,6 +754,15 @@ input {
 }
 
 /* --- En red --- */
+.join .big {
+  margin-bottom: 4px;
+}
+
+.join-title {
+  margin: 14px 0 6px;
+  font-size: 0.95rem;
+}
+
 .join-row {
   display: flex;
   gap: 8px;

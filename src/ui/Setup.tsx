@@ -9,7 +9,7 @@ const RIVALS: { id: Rival; title: string; text: string }[] = [
   { id: 'human', title: 'Otra persona', text: 'Los dos en este dispositivo.' },
   { id: 'calculadora', title: 'Computadora calculadora', text: 'Juega con todo calculado. No miente.' },
   { id: 'picara', title: 'Computadora pícara', text: 'Calcula, pero a veces miente: canta o declara sin tener.' },
-  { id: 'net', title: 'En red', text: 'Otra persona, cada uno en su celular o compu. Se entra con un código.' },
+  { id: 'net', title: 'En red', text: 'Otra persona, cada uno en su celular o compu (truco normal).' },
 ];
 
 const MODES: { id: GameMode; title: string; text: string }[] = [
@@ -97,6 +97,28 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
     else onStart(config);
   }
 
+  /** Crear sala directo (en red, por ahora, solo truco normal: con las opciones de mazo, flor y puntos elegidas). */
+  function hostNow() {
+    onHost({
+      playerNames: [names[0].trim() || 'Jugador 1', 'Invitado'],
+      ai: null,
+      mode: 'normal',
+      flor,
+      budget: null,
+      persistentDeck: deck,
+      target: points === '6' ? 6 : Number(points),
+      exact: points === '6',
+    });
+  }
+
+  function pickRival(r: Rival) {
+    // En red solo se juega el truco normal por ahora.
+    if (r === 'net') setMode('normal');
+    setRival(r);
+  }
+
+  const rivals = RIVALS.filter((r) => !normal || r.id !== 'human');
+
   return (
     <div className="setup">
       <section className="panel">
@@ -118,13 +140,13 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
 
       <section className="panel">
         <h2>Rival</h2>
-        <div className="options options-row">
-          {RIVALS.filter((r) => (normal ? r.id !== 'human' : r.id !== 'net')).map((r) => (
+        <div className={`options options-row ${rivals.length === 4 ? 'options-2' : ''}`}>
+          {rivals.map((r) => (
             <button
               key={r.id}
               type="button"
               className={`option ${effRival === r.id ? 'selected' : ''}`}
-              onClick={() => setRival(r.id)}
+              onClick={() => pickRival(r.id)}
             >
               <strong>{r.title}</strong>
               <span>{r.text}</span>
@@ -276,7 +298,19 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
       </button>
 
       <section className="panel join">
-        <h2>¿Te pasaron un código?</h2>
+        <h2>Jugar en red</h2>
+        {!onNet && (
+          <>
+            <button type="button" className="big" onClick={hostNow}>
+              Crear sala
+            </button>
+            <p className="hint">
+              Truco normal con mazo que se gasta {deck ? 'sí' : 'no'}, flor {flor ? 'sí' : 'no'}, a {points}
+              {points === '6' ? ' exacto' : ''}. Para cambiarlo, elegí «En red» en Rival.
+            </p>
+          </>
+        )}
+        <h3 className="join-title">¿Te pasaron un código?</h3>
         <form
           className="join-row"
           onSubmit={(e) => {

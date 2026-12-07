@@ -83,7 +83,9 @@ Juego en red (pedido dic 2026): decidido "código de sala" P2P (WebRTC con PeerJ
 para encontrarse), sin servidor propio; anda en LAN y por internet desde el mismo link. El que crea la sala es el
 árbitro (corre el motor; el usuario aceptó que tiene las cartas del otro en memoria). Primero solo truco normal con
 mazo que se gasta; después "metemos todos" (elección libre también). Implementado (dic 2026), solo truco normal;
-en Setup el rival "En red" solo aparece con truco normal. Pendiente: probarlo el usuario en celulares reales;
+en Setup el rival "En red" aparece siempre (elegirlo pasa a truco normal) y abajo el panel "Jugar en red" tiene
+"Crear sala" directo + unirse con código (el usuario no encontraba cómo crear sala: la opción estaba oculta si la
+última partida era de elección libre). Pendiente: probarlo el usuario en celulares reales;
 elección libre en red.
 
 ## Ideas de monetización (brainstorm, nada decidido)

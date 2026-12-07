@@ -50,9 +50,12 @@ const BY_POWER: CardId[] = [...FULL_DECK].sort(
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 export function variantLabel(s: GameState): string {
-  const c = s.config;
+  return configLabel(s.config);
+}
+
+export function configLabel(c: GameState['config']): string {
   const parts: string[] = [];
-  if (isNormal(s)) parts.push('Truco normal', c.flor ? 'con flor' : 'sin flor');
+  if (c.mode === 'normal') parts.push('Truco normal', c.flor ? 'con flor' : 'sin flor');
   if (c.budget) parts.push(c.budget.mode === 'fixed' ? `Fichas (${c.budget.perHand} por mano)` : `Fichas con recarga (+${c.budget.recharge}, tope ${c.budget.cap})`);
   if (c.persistentDeck) parts.push('Mazo que se gasta');
   if (parts.length === 0) parts.push('Elección libre');
