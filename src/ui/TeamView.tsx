@@ -194,7 +194,7 @@ export function TeamView(props: Props) {
   }
 
   return (
-    <div className="game mode-normal mode-team">
+    <div className={`game mode-normal mode-team ${prefs.deckView === 'visible' ? 'deck-on' : ''}`}>
       <TeamMesa s={s} me={me} isHuman={props.isHuman} bubbles={bubbles} />
       <TeamTurn {...props} />
       <CardsPanel

@@ -196,7 +196,7 @@ export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSe
   };
 
   return (
-    <div className={`game ${isNormal(s) ? 'mode-normal' : 'mode-libre'}`}>
+    <div className={`game ${isNormal(s) ? 'mode-normal' : 'mode-libre'} ${prefs.deckView === 'visible' ? 'deck-on' : ''}`}>
       <Mesa s={s} me={me} isHuman={isHuman} bubbles={bubbles} />
       <TurnPanel
         s={s}

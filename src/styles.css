@@ -2505,6 +2505,237 @@ input {
   }
 }
 
+/*
+ * PC (truco normal): a la derecha tus cartas, abajo los botones y abajo de todo el mazo; a la izquierda la mesa y
+ * el anotador ocupan todo el alto (antes quedaba un hueco grande abajo a la izquierda).
+ */
+@media (min-width: 900px) and (min-height: 600px) {
+  .game.mode-normal {
+    --t-max: 190px;
+    /* Dos filas de cartas (1,5 de alto cada una) + el anotador abajo. */
+    --t-max-h: calc((100dvh - 270px) / 3);
+    --score-w: 168px;
+    grid-template-columns: minmax(400px, 5fr) minmax(0, 6fr);
+    grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 0.35fr);
+    grid-template-areas: 'mesa hand' 'mesa foot' 'mesa turn' 'mesa .';
+  }
+
+  .game.mode-normal.deck-on {
+    grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 1.25fr);
+    grid-template-areas: 'mesa hand' 'mesa foot' 'mesa turn' 'mesa deck';
+  }
+
+  .game.mode-normal .hand-panel {
+    display: contents;
+  }
+
+  .game.mode-normal .hand-body {
+    grid-area: hand;
+  }
+
+  .game.mode-normal .hand-foot,
+  .game.mode-normal .confirm-bar {
+    grid-area: foot;
+  }
+
+  .game.mode-normal > .hand-panel > .tracker {
+    grid-area: deck;
+  }
+
+  .game.mode-normal .hand-cards {
+    --hw: min(calc((100cqw - 2 * var(--gap)) / 3), calc(100cqh * 2 / 3 - 12px), 250px);
+    align-items: flex-end;
+    padding-bottom: 4px;
+  }
+
+  /* El anotador abajo de la mesa, a lo ancho: vos a la izquierda, el rival a la derecha y lo cantado en el medio. */
+  .game.mode-normal:not(.mode-team) {
+    --score-w: 0px;
+  }
+
+  .game.mode-normal:not(.mode-team) .mesa {
+    flex-direction: column;
+  }
+
+  .game.mode-normal:not(.mode-team) .score {
+    width: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: 'me chips rival';
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-player {
+    padding: 8px 12px 10px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-player.bottom {
+    grid-area: me;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-player.top {
+    grid-area: rival;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-chips {
+    grid-area: chips;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-chips:empty {
+    display: none;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-chips .chip {
+    font-size: 0.8rem;
+    padding: 3px 10px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-name {
+    font-size: 1rem;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-name .badge {
+    font-size: 0.68rem;
+    padding: 1px 7px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-main {
+    gap: 14px;
+    margin-top: 2px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-pts {
+    font-size: 3rem;
+  }
+
+  .game.mode-normal:not(.mode-team) .fosforo-sq {
+    width: 30px;
+    height: 30px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-tags {
+    min-height: 20px;
+    margin-top: 6px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-tags .tag {
+    font-size: 0.74rem;
+    padding: 2px 8px;
+  }
+}
+
+/* PC (equipos): la mesa ocupa todo el alto, con asientos más grandes, y el tanteador abajo, como en el mano a mano. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .game.mode-team .team-mesa {
+    gap: 8px;
+  }
+
+  .game.mode-team .team-table {
+    flex: 1;
+    align-content: space-evenly;
+  }
+
+  .game.mode-team .team-table.seats-4 {
+    --t: min(calc((100cqw - 2 * 8px - 2 * 14px) / 2 / 3.2), 120px, calc((100dvh - 290px) / 4.5));
+  }
+
+  /* 3 contra 3: en hexágono alargado (cuatro filas de a dos), así las cartas son más grandes que en dos filas de a tres. */
+  .game.mode-team .team-table.seats-6 {
+    --t: min(calc((100cqw - 2 * 8px - 2 * 14px) / 2 / 3.2), 120px, calc((100dvh - 340px) / 6));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: 'top top' 'left-high right-high' 'left-low right-low' 'bottom bottom';
+  }
+
+  .game.mode-team .team-table.seats-6 .seat-top,
+  .game.mode-team .team-table.seats-6 .seat-bottom {
+    justify-self: center;
+  }
+
+  .game.mode-team .seat-name {
+    font-size: 0.85rem;
+  }
+
+  .game.mode-team .team-score {
+    order: 1;
+    gap: 24px;
+    padding: 10px 16px;
+  }
+
+  .game.mode-team .team-score-side {
+    gap: 12px;
+  }
+
+  .game.mode-team .team-score-name {
+    font-size: 1rem;
+  }
+
+  .game.mode-team .team-score .score-pts {
+    font-size: 2.6rem;
+  }
+
+  .game.mode-team .team-score .fosforo-sq {
+    width: 26px;
+    height: 26px;
+  }
+
+  .game.mode-team .team-score .score-chips {
+    justify-content: center;
+  }
+
+  .game.mode-team .team-score .score-chips .chip {
+    font-size: 0.8rem;
+    padding: 3px 10px;
+  }
+}
+
+/* PC angosta: lo cantado pasa a un renglón abajo de los dos. */
+@media (min-width: 900px) and (min-height: 600px) and (max-width: 1199px) {
+  .game.mode-team .team-score {
+    gap: 16px;
+    padding: 8px 12px;
+  }
+
+  .game.mode-team .team-score-side {
+    gap: 8px;
+  }
+
+  .game.mode-team .team-score-name {
+    font-size: 0.85rem;
+  }
+
+  .game.mode-team .team-score .score-pts {
+    font-size: 2rem;
+  }
+
+  .game.mode-team .team-score .fosforo-sq {
+    width: 20px;
+    height: 20px;
+  }
+
+  .game.mode-normal:not(.mode-team) .score {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'me rival' 'chips chips';
+  }
+
+  .game.mode-normal:not(.mode-team) .score-chips {
+    flex-direction: row;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-pts {
+    font-size: 2.5rem;
+  }
+
+  .game.mode-normal:not(.mode-team) .fosforo-sq {
+    width: 25px;
+    height: 25px;
+  }
+}
+
 @media (min-width: 900px) {
   .setup {
     max-width: 760px;

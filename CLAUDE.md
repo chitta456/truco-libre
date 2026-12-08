@@ -177,6 +177,13 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   interruptores (Switch, role=switch), la explicación solo de la opción elegida debajo (.field-hint), botón dorado
   (.gold-btn; en Setup además .start-btn, sticky abajo). Sala: código en recuadro oscuro (.room-code-box), equipos
   con los colores de la mesa. Título "Truco Libre" dorado en itálica.
+- Diseño PC del truco normal (dic 2026, el usuario: "los botones podrían estar debajo de las 3 cartas" y el hueco de
+  abajo a la izquierda para el anotador o la mesa): @media (min-width: 900px) and (min-height: 600px), 1v1 y
+  equipos. Izquierda: la mesa a todo el alto; derecha: tus cartas (abajo de todo), el pie, los botones y el mazo
+  (clase .deck-on en .game cuando deckView = 'visible' agrega una fila). 1v1 (.game.mode-normal:not(.mode-team)):
+  anotador ABAJO de la mesa, a lo ancho (vos | cantos | rival; ≤1199px los cantos en otro renglón), cartas de la
+  mesa hasta 190px. Equipos: tanteador abajo (order: 1) y más grande, asientos más grandes (--t por dvh), 3v3 en
+  hexágono alargado de 4 filas de a 2. Elección libre (mode-libre) no cambia.
 - IA: ai/team.ts (500 mundos con las cartas que no ve, pesados por cantos/declaraciones; en cada mundo juega el resto
   de la mano con una política simple —la más baja si gana mi equipo, la más baja que gane, jugarse si es crítica—).
   Carta: la de mayor probabilidad de ganar la mano (entre casi iguales, la más baja). Truco: modelo de aceptación del
