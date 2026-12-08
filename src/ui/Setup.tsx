@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { parseCode } from '../net/protocol';
 import {
   DEFAULT_BUDGET,
@@ -14,15 +14,15 @@ type Variant = 'original' | 'A' | 'C' | 'AC';
 type Rival = 'human' | 'net' | 'calculadora' | 'picara';
 
 const RIVALS: { id: Rival; title: string; text: string }[] = [
-  { id: 'human', title: 'Otra persona', text: 'Los dos en este dispositivo.' },
+  { id: 'human', title: 'Otra persona', text: 'Los dos en este dispositivo, pasándose el celular.' },
   { id: 'calculadora', title: 'Calculadora', text: 'La compu juega con todo calculado. No miente.' },
   { id: 'picara', title: 'Pícara', text: 'La compu calcula, pero a veces miente: canta o declara sin tener.' },
-  { id: 'net', title: 'En red', text: 'Otra persona, cada uno en su celular o compu (truco normal).' },
+  { id: 'net', title: 'En red', text: 'Otra persona, cada uno en su celular con el código de sala (truco normal).' },
 ];
 
 const MODES: { id: GameMode; title: string; text: string }[] = [
-  { id: 'normal', title: 'Truco normal', text: 'Cartas repartidas al azar. Contra la compu o en red.' },
-  { id: 'libre', title: 'Elección libre', text: 'Las 40 cartas a la vista: elegís cuál tirar.' },
+  { id: 'normal', title: 'Truco normal', text: 'Cartas repartidas al azar.' },
+  { id: 'libre', title: 'Elección libre', text: 'Las 40 a la vista: elegís cuál tirar.' },
 ];
 
 const AI_NAME = 'Computadora';
@@ -175,239 +175,143 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onHo
       : r,
   );
   const points_ = teams ? POINTS.filter((p) => p.id !== '6') : POINTS;
+  const rivalText = rivals.find((r) => r.id === effRival)?.text;
+  const sizeText = teams && !onNet ? `Vos con ${size === 2 ? 'un compañero' : 'dos compañeros'} de la compu contra la compu.` : '';
 
   return (
     <div className="setup">
-      <section className="panel">
-        <h2>Juego</h2>
-        <div className="options options-row options-2">
-          {MODES.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className={`option ${mode === m.id ? 'selected' : ''}`}
-              onClick={() => setMode(m.id)}
-            >
-              <strong>{m.title}</strong>
-              <span>{m.text}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <section className="setup-felt">
+        <Field label="Juego">
+          <Chips
+            options={MODES}
+            value={mode}
+            onChange={setMode}
+            className="picks-cards"
+          />
+        </Field>
 
-      {normal && (
-        <section className="panel">
-          <h2>Jugadores</h2>
-          <div className="options options-row">
-            {SIZES.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                className={`option ${size === x.id ? 'selected' : ''}`}
-                onClick={() => {
-                  setSize(x.id);
-                  if (x.id > 1 && points === '6') setPoints('30');
-                }}
-              >
-                <strong>{x.title}</strong>
-              </button>
-            ))}
-          </div>
-          {teams && !onNet && (
-            <p className="hint">Vos con {size === 2 ? 'un compañero' : 'dos compañeros'} de la compu contra la compu.</p>
-          )}
-        </section>
-      )}
+        {normal && (
+          <Field label="Jugadores" hint={sizeText}>
+            <Chips
+              options={SIZES}
+              value={size}
+              onChange={(x) => {
+                setSize(x);
+                if (x > 1 && points === '6') setPoints('30');
+              }}
+            />
+          </Field>
+        )}
 
-      <section className="panel">
-        <h2>{teams ? 'Con quién' : 'Rival'}</h2>
-        <div className={`options options-row ${rivals.length % 2 === 0 ? 'options-2' : ''}`}>
-          {rivals.map((r) => (
-            <button
-              key={r.id}
-              type="button"
-              className={`option ${effRival === r.id ? 'selected' : ''}`}
-              onClick={() => pickRival(r.id)}
-            >
-              <strong>{r.title}</strong>
-              <span>{r.text}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+        <Field label={teams ? 'Con quién' : 'Rival'} hint={rivalText}>
+          <Chips options={rivals} value={effRival} onChange={pickRival} cols={rivals.length === 4 ? 2 : undefined} />
+        </Field>
 
-      <section className="panel">
-        <h2>{single ? 'Tu nombre' : 'Jugadores'}</h2>
-        <div className="names">
-          {(single ? [0] : [0, 1]).map((i) => (
-            <label key={i} className={`name-input p${i}`}>
-              <span>{single ? 'Vos' : `Jugador ${i + 1}`}</span>
+        <Field label={single ? 'Tu nombre' : 'Nombres'}>
+          <div className={`names ${single ? 'single' : ''}`}>
+            {(single ? [0] : [0, 1]).map((i) => (
               <input
+                key={i}
+                className="setup-name"
                 value={names[i]}
                 maxLength={16}
+                aria-label={single ? 'Tu nombre' : `Jugador ${i + 1}`}
+                placeholder={single ? 'Tu nombre' : `Jugador ${i + 1}`}
                 onChange={(e) => {
                   const next: [string, string] = [...names];
                   next[i] = e.target.value;
                   setNames(next);
                 }}
               />
-            </label>
-          ))}
-        </div>
-      </section>
+            ))}
+          </div>
+        </Field>
 
-      {normal ? (
-        <section className="panel">
-          <h2>Opciones</h2>
-          <div className="toggles">
-            {teams && size === 3 && (
-              <div className="toggle-row">
-                <div>
-                  <strong>Pica-pica</strong>
-                  <span>
-                    Entre 5 y {points === '15' ? 10 : 25} puntos, una mano de cada dos se juega de a uno contra el de
-                    enfrente.
-                  </span>
-                </div>
-                <div className="seg">
-                  <button type="button" className={pica ? 'on' : ''} onClick={() => setPica(true)}>
-                    Sí
-                  </button>
-                  <button type="button" className={pica ? '' : 'on'} onClick={() => setPica(false)}>
-                    No
-                  </button>
-                </div>
+        {normal ? (
+          <Field label="Opciones">
+            <div className="switches">
+              {teams && size === 3 && (
+                <Switch
+                  title="Pica-pica"
+                  text={`Entre 5 y ${points === '15' ? 10 : 25} puntos, una mano de cada dos es de a uno contra el de enfrente.`}
+                  on={pica}
+                  onChange={setPica}
+                />
+              )}
+              <Switch
+                title="Mazo que se gasta"
+                text={`Lo que se tira o se muestra no vuelve hasta que quedan menos de ${teams ? size * 6 : 6} cartas.`}
+                on={deck}
+                onChange={setDeck}
+              />
+              <Switch title="Flor" text="Tres del mismo palo: vale 3 y anula el envido." on={flor} onChange={setFlor} />
+            </div>
+          </Field>
+        ) : (
+          <Field label="Variante">
+            <Chips options={VARIANTS} value={variant} onChange={setVariant} cols={2} />
+            <p className="field-hint">{VARIANTS.find((v) => v.id === variant)?.text}</p>
+            {usesBudget && (
+              <div className="budget">
+                <Chips
+                  options={[
+                    { id: 'fixed', title: 'Fijas por mano' },
+                    { id: 'recharge', title: 'Con recarga' },
+                  ]}
+                  value={budget.mode}
+                  onChange={(m) => setBudget({ ...budget, mode: m as BudgetConfig['mode'] })}
+                  small
+                />
+                {budget.mode === 'fixed' ? (
+                  <div className="fields">
+                    <label>
+                      Fichas por mano
+                      <input type="number" min={3} value={budget.perHand} onChange={(e) => num('perHand', e.target.value)} />
+                    </label>
+                  </div>
+                ) : (
+                  <div className="fields">
+                    <label>
+                      Iniciales
+                      <input type="number" min={3} value={budget.start} onChange={(e) => num('start', e.target.value)} />
+                    </label>
+                    <label>
+                      Recarga por mano
+                      <input type="number" min={3} value={budget.recharge} onChange={(e) => num('recharge', e.target.value)} />
+                    </label>
+                    <label>
+                      Tope
+                      <input type="number" min={3} value={budget.cap} onChange={(e) => num('cap', e.target.value)} />
+                    </label>
+                  </div>
+                )}
+                <p className="field-hint">
+                  Costos: ancho de espada 14 · ancho de basto 13 · 7 de espada 12 · 7 de oro 11 · 3 = 10 · 2 = 9 · ancho
+                  de copa/oro 8 · 12 = 7 · 11 = 6 · 10 = 5 · 7 de copa/basto 4 · 6 = 3 · 5 = 2 · 4 = 1.
+                </p>
               </div>
             )}
-            <div className="toggle-row">
-              <div>
-                <strong>Mazo que se gasta</strong>
-                <span>
-                  Las cartas que se tiran o se muestran no vuelven hasta que quedan menos de {teams ? size * 6 : 6}.
-                </span>
-              </div>
-              <div className="seg">
-                <button type="button" className={deck ? 'on' : ''} onClick={() => setDeck(true)}>
-                  Sí
-                </button>
-                <button type="button" className={deck ? '' : 'on'} onClick={() => setDeck(false)}>
-                  No
-                </button>
-              </div>
-            </div>
-            <div className="toggle-row">
-              <div>
-                <strong>Flor</strong>
-                <span>Tres del mismo palo: vale 3 y anula el envido.</span>
-              </div>
-              <div className="seg">
-                <button type="button" className={flor ? 'on' : ''} onClick={() => setFlor(true)}>
-                  Sí
-                </button>
-                <button type="button" className={flor ? '' : 'on'} onClick={() => setFlor(false)}>
-                  No
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-      ) : (
-      <section className="panel">
-        <h2>Variante</h2>
-        <div className="options">
-          {VARIANTS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              className={`option ${variant === v.id ? 'selected' : ''}`}
-              onClick={() => setVariant(v.id)}
-            >
-              <strong>{v.title}</strong>
-              <span>{v.text}</span>
-            </button>
-          ))}
-        </div>
-
-        {usesBudget && (
-          <div className="budget">
-            <div className="segmented">
-              <button
-                type="button"
-                className={budget.mode === 'fixed' ? 'selected' : ''}
-                onClick={() => setBudget({ ...budget, mode: 'fixed' })}
-              >
-                Fijas por mano
-              </button>
-              <button
-                type="button"
-                className={budget.mode === 'recharge' ? 'selected' : ''}
-                onClick={() => setBudget({ ...budget, mode: 'recharge' })}
-              >
-                Con recarga
-              </button>
-            </div>
-            {budget.mode === 'fixed' ? (
-              <div className="fields">
-                <label>
-                  Fichas por mano
-                  <input type="number" min={3} value={budget.perHand} onChange={(e) => num('perHand', e.target.value)} />
-                </label>
-              </div>
-            ) : (
-              <div className="fields">
-                <label>
-                  Iniciales
-                  <input type="number" min={3} value={budget.start} onChange={(e) => num('start', e.target.value)} />
-                </label>
-                <label>
-                  Recarga por mano
-                  <input type="number" min={3} value={budget.recharge} onChange={(e) => num('recharge', e.target.value)} />
-                </label>
-                <label>
-                  Tope
-                  <input type="number" min={3} value={budget.cap} onChange={(e) => num('cap', e.target.value)} />
-                </label>
-              </div>
-            )}
-            <p className="hint">
-              Costos: ancho de espada 14 · ancho de basto 13 · 7 de espada 12 · 7 de oro 11 · 3 = 10 · 2 = 9 · ancho
-              de copa/oro 8 · 12 = 7 · 11 = 6 · 10 = 5 · 7 de copa/basto 4 · 6 = 3 · 5 = 2 · 4 = 1.
-            </p>
-          </div>
+          </Field>
         )}
-      </section>
-      )}
 
-      <section className="panel">
-        <h2>Puntos</h2>
-        <div className={`options options-row ${points_.length === 2 ? 'options-2' : ''}`}>
-          {points_.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`option ${points === p.id ? 'selected' : ''}`}
-              onClick={() => setPoints(p.id)}
-            >
-              <strong>{p.title}</strong>
-              {p.text && <span>{p.text}</span>}
-            </button>
-          ))}
-        </div>
+        <Field label="Puntos" hint={POINTS.find((p) => p.id === points)?.text}>
+          <Chips options={points_} value={points} onChange={setPoints} />
+        </Field>
+
+        <button type="button" className="primary big start-btn" onClick={start}>
+          {onNet ? 'Crear sala' : 'Empezar partida'}
+        </button>
       </section>
 
-      <button type="button" className="primary big" onClick={start}>
-        {onNet ? 'Crear sala' : 'Empezar partida'}
-      </button>
-
-      <section className="panel join">
-        <h2>Jugar en red</h2>
+      <section className="setup-felt setup-net">
+        <h2 className="field-label">Jugar en red</h2>
         {!onNet && (
           <>
-            <button type="button" className="big" onClick={hostNow}>
+            <button type="button" className="ghost-btn" onClick={hostNow}>
               Crear sala
             </button>
-            <p className="hint">
-              Truco normal{teams ? ` ${size} contra ${size}` : ''} con mazo que se gasta {deck ? 'sí' : 'no'}, flor{' '}
+            <p className="field-hint">
+              Truco normal{teams ? ` ${size} contra ${size}` : ''}, mazo que se gasta {deck ? 'sí' : 'no'}, flor{' '}
               {flor ? 'sí' : 'no'}, a {points}
               {points === '6' ? ' exacto' : ''}. Para cambiarlo, elegí «En red» en {teams ? 'Con quién' : 'Rival'}.
             </p>
@@ -434,8 +338,72 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onHo
             Unirme
           </button>
         </form>
-        <p className="hint">Entrás con el nombre de arriba. Las opciones de la partida las elige el que crea la sala.</p>
+        <p className="field-hint">Entrás con tu nombre de arriba. Las opciones las elige el que crea la sala.</p>
       </section>
     </div>
+  );
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <h2 className="field-label">{label}</h2>
+      {children}
+      {hint && <p className="field-hint">{hint}</p>}
+    </div>
+  );
+}
+
+/** Opciones excluyentes: fichas en una fila (o en `cols` columnas). La elegida se ve clara sobre el paño. */
+function Chips<T extends string | number>({
+  options,
+  value,
+  onChange,
+  cols,
+  className = '',
+  small = false,
+}: {
+  options: readonly { id: T; title: string; text?: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  cols?: number;
+  className?: string;
+  small?: boolean;
+}) {
+  const cards = className.includes('picks-cards');
+  return (
+    <div
+      className={`picks ${small ? 'small' : ''} ${className}`}
+      style={{ gridTemplateColumns: `repeat(${cols ?? options.length}, minmax(0, 1fr))` }}
+      role="radiogroup"
+    >
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          role="radio"
+          aria-checked={value === o.id}
+          className={`pick ${value === o.id ? 'on' : ''}`}
+          onClick={() => onChange(o.id)}
+        >
+          <strong>{o.title}</strong>
+          {cards && o.text && <span>{o.text}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Switch({ title, text, on, onChange }: { title: string; text: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} className="switch-row" onClick={() => onChange(!on)}>
+      <span className="switch-text">
+        <strong>{title}</strong>
+        <span>{text}</span>
+      </span>
+      <span className={`switch ${on ? 'on' : ''}`} aria-hidden="true">
+        <i />
+      </span>
+    </button>
   );
 }
