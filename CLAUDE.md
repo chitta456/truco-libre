@@ -106,6 +106,38 @@ en Setup el rival "En red" aparece siempre (elegirlo pasa a truco normal) y abaj
 última partida era de elección libre). Pendiente: probarlo el usuario en celulares reales;
 elección libre en red.
 
+Equipos 2v2/3v3 (pedido dic 2026). Respuestas del usuario: jugadores "red + compu" (cada uno en su celular con
+código de sala, la compu completa los lugares vacíos; también solo vos con compañeros IA); en "normal y elección
+libre" (la libre por equipos necesita reglas nuevas: proponérselas ANTES de implementar); pica-pica "que se elija" al
+crear 3v3; señas con botones, pero eligiendo entre TODAS las señas (no sugerir la seña que corresponde a tus cartas:
+hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-pica [HECHO]; 2) señas; 3) en red
+con IA en lugares vacíos; 4) elección libre por equipos (proponer reglas primero).
+- Motor: engine/team.ts (TeamState con `team: true`; isTeamState). Asientos 0..n-1 en orden de juego, equipo =
+  asiento % 2, enfrente = asiento+3. teamApply/teamActor/teamAvailable (misma forma Available que 1v1).
+  Bazas: gana la más alta; tope de los dos equipos = parda; empieza la siguiente el ganador (parda: el mano).
+  Truco: contesta asiento+1; si sube, el que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes de tirar;
+  contesta asiento+1 (o el que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
+  se saltean los del equipo que va ganando, hay que decir más o son buenas. Flor: un equipo 3 c/u; los dos: 6 a la
+  más alta (empate: más cerca del mano). Mazo = pierde el equipo. Mazo que se gasta: rearma con < 3n.
+  Pica-pica (config.picaPica, solo 3v3): entre 5 y target-5 (máximo de los dos) se alternan redonda/pica; la de pica
+  son 3 duelos seguidos con el motor 1v1 (createGame con reparto/mano/pool/puntos del equipo; fase 'duelOver' entre
+  duelos, nextHand pasa al siguiente). redactTeam(s, viewer) para la red (señas solo del equipo). SENAS/SENA_TEXT
+  definidos (lista provisoria, se usa en la etapa 2).
+  Reglas que elegí yo (avisarle al usuario, dudosas): quién empieza después de una parda (el mano), el orden de los
+  duelos del pica-pica (empieza el del mano), mazo = pierde todo el equipo, la lista de señas.
+- IA: ai/team.ts (500 mundos con las cartas que no ve, pesados por cantos/declaraciones; en cada mundo juega el resto
+  de la mano con una política simple —la más baja si gana mi equipo, la más baja que gane, jugarse si es crítica—).
+  Carta: la de mayor probabilidad de ganar la mano (entre casi iguales, la más baja). Truco: modelo de aceptación del
+  rival (ACCEPT_LOSING por nivel / ACCEPT_WINNING). Envido: el rival quiere si sus tantos pasan un umbral según lo que
+  está en juego (envidoThreshold). Declara siempre la verdad. Pica-pica: usa la IA 1v1 (decide) sobre el duelo.
+  worker.ts deriva por isTeamState. Gana 20/20 a jugadas al azar (~6 ms por decisión con 240 mundos; ahora 500).
+- UI: ui/TeamView.tsx (tanteador arriba "Nosotros/Ellos" con fósforos y fichas de cantos; mesa con asientos en
+  grilla de 3 columnas alrededor (vos abajo al medio; se juega hacia la derecha), cada asiento con sus cartas
+  superpuestas, "pensando…", dorsos, "dijo N"; globos por asiento; en pica-pica los que no juegan se ven apagados).
+  Reusa de GameView: ActionButtons, CardsPanel, chipsOf, bubbleOf. Sonido: teamEventsBetween (audio/events.ts).
+  App.tsx: estado `team` aparte ('truco-libre/v1/team', opciones en 'truco-libre/v1/teamconfig'), vos = asiento 0,
+  deshacer, IA con ids negativos en el worker. Setup: "Jugadores" 1/2/3 contra (solo truco normal), toggle pica-pica.
+
 ## Pendientes antes de lanzar la app
 - "Aprendé a jugar al truco" (pedido dic 2026): modo tutorial para gente que no sabe, jugando contra la IA
   (manos guiadas con explicaciones, sugerencias de qué tirar/cantar y por qué). Sin diseñar todavía.

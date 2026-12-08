@@ -1,5 +1,4 @@
 /** Cantos con la voz del dispositivo (Web Speech). La calidad depende del navegador y del sistema. */
-import type { PlayerId } from '../engine/types';
 
 let chosen: SpeechSynthesisVoice | null | undefined;
 
@@ -15,7 +14,9 @@ function pickVoice(): SpeechSynthesisVoice | null {
   return null;
 }
 
-export function speak(text: string, player: PlayerId, volume: number): void {
+const PITCH = [1.1, 0.8, 1.25, 0.95, 1.0, 0.7];
+
+export function speak(text: string, player: number, volume: number): void {
   const synth = window.speechSynthesis;
   if (!synth) return;
   const u = new SpeechSynthesisUtterance(text);
@@ -23,7 +24,7 @@ export function speak(text: string, player: PlayerId, volume: number): void {
   if (v) u.voice = v;
   u.lang = v?.lang ?? 'es-AR';
   u.rate = 1.05;
-  u.pitch = player === 0 ? 1.1 : 0.8;
+  u.pitch = PITCH[player % PITCH.length];
   u.volume = volume;
   synth.speak(u);
 }

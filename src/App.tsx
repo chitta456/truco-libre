@@ -4,12 +4,20 @@ import {
   actor,
   applyAction,
   createGame,
+  createTeamGame,
+  teamActor,
+  teamApply,
+  teamOf,
   type Action,
   type GameConfig,
   type GameState,
   type PlayerId,
+  type Seat,
+  type TeamAction,
+  type TeamConfig,
+  type TeamState,
 } from './engine';
-import { eventsBetween } from './audio/events';
+import { eventsBetween, teamEventsBetween } from './audio/events';
 import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
 import { GUEST, HOST, parseCode, redact, type Ready } from './net/protocol';
@@ -22,9 +30,15 @@ import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Rules } from './ui/Rules';
 import { Setup } from './ui/Setup';
+import { TeamView, teamConfigLabel } from './ui/TeamView';
 
 const GAME_KEY = 'truco-libre/v1/game';
 const CONFIG_KEY = 'truco-libre/v1/config';
+/** Partida por equipos contra la compu (vos en el asiento 0) y sus opciones. */
+const TEAM_KEY = 'truco-libre/v1/team';
+const TEAM_CONFIG_KEY = 'truco-libre/v1/teamconfig';
+/** En equipos, tu asiento. */
+const ME: Seat = 0;
 /** Partida en red en curso (para retomarla si se recarga la página). */
 const NET_KEY = 'truco-libre/v1/net';
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
@@ -81,6 +95,11 @@ export function App() {
   const [game, setGame] = useState<GameState | null>(() => (savedNet ? savedNet.game : load<GameState>(GAME_KEY)));
   const [history, setHistory] = useState<GameState[]>([]);
   const [lastConfig, setLastConfig] = useState<GameConfig | null>(() => load<GameConfig>(CONFIG_KEY));
+  const [team, setTeamState] = useState<TeamState | null>(() => (savedNet ? null : load<TeamState>(TEAM_KEY)));
+  const [teamHistory, setTeamHistory] = useState<TeamState[]>([]);
+  const [lastTeam, setLastTeam] = useState<TeamConfig | null>(() => load<TeamConfig>(TEAM_CONFIG_KEY));
+  const teamRef = useRef(team);
+  const teamRequestRef = useRef(0);
   const [showRules, setShowRules] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -107,6 +126,10 @@ export function App() {
   function commit(next: GameState | null) {
     gameRef.current = next;
     setGame(next);
+  }
+  function commitTeam(next: TeamState | null) {
+    teamRef.current = next;
+    setTeamState(next);
   }
   function setNet(next: Net | null) {
     netRef.current = next;
@@ -182,6 +205,43 @@ export function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
+
+  // Equipos: juegan los asientos de la compu.
+  useEffect(() => {
+    const id = ++teamRequestRef.current;
+    if (!team) return;
+    const a = teamActor(team);
+    const w = workerRef.current;
+    const style = a === null ? null : team.config.ai[a];
+    if (a === null || !style || !w) return;
+    setThinking(true);
+    const started = performance.now();
+    let timer = 0;
+    const onMessage = (e: MessageEvent<{ id: number; action: TeamAction | null }>) => {
+      if (e.data.id !== -id) return;
+      const wait = Math.max(0, AI_DELAY - (performance.now() - started));
+      timer = window.setTimeout(() => {
+        if (teamRequestRef.current !== id) return;
+        setThinking(false);
+        if (e.data.action) dispatchTeam(a, e.data.action);
+        else setError('La computadora no encontró jugada');
+      }, wait);
+    };
+    w.addEventListener('message', onMessage);
+    // Ids negativos: no se cruzan con los del 1 contra 1.
+    w.postMessage({ id: -id, state: team, me: a, style });
+    return () => {
+      w.removeEventListener('message', onMessage);
+      clearTimeout(timer);
+      setThinking(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [team]);
+
+  useEffect(() => {
+    if (team) localStorage.setItem(TEAM_KEY, JSON.stringify(team));
+    else localStorage.removeItem(TEAM_KEY);
+  }, [team]);
 
   /** El jugador de este dispositivo, si hay uno solo. */
   const me: PlayerId | null = net
@@ -349,9 +409,46 @@ export function App() {
 
   function start(config: GameConfig) {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+    localStorage.removeItem(TEAM_CONFIG_KEY);
     setLastConfig(config);
+    setLastTeam(null);
     setHistory([]);
+    commitTeam(null);
     commit(createGame(config));
+  }
+
+  function startTeam(config: TeamConfig) {
+    localStorage.setItem(TEAM_CONFIG_KEY, JSON.stringify(config));
+    setLastTeam(config);
+    setTeamHistory([]);
+    commit(null);
+    commitTeam(createTeamGame(config));
+  }
+
+  function dispatchTeam(seat: Seat, a: TeamAction) {
+    const t = teamRef.current;
+    if (!t) return;
+    try {
+      const next = teamApply(t, seat, a);
+      const us = teamOf(ME);
+      audio.play(teamEventsBetween(t, next, seat), (x) => x === us);
+      setTeamHistory((h) => [...h.slice(-150), t]);
+      commitTeam(next);
+      setError(null);
+    } catch (e) {
+      if (e instanceof IllegalAction) setError(e.message);
+      else throw e;
+    }
+  }
+
+  function undoTeam() {
+    // Vuelve hasta la última decisión tuya.
+    const rest = [...teamHistory];
+    let prev = rest.pop();
+    while (prev && teamActor(prev) !== ME && rest.length > 0) prev = rest.pop();
+    if (!prev) return;
+    setTeamHistory(rest);
+    commitTeam(prev);
   }
 
   function dispatch(p: PlayerId, a: Action) {
@@ -400,9 +497,12 @@ export function App() {
       if (confirm('¿Salir de la sala? La partida se termina para los dos.')) leave();
       return;
     }
-    if (game && game.winner === null && !confirm('¿Abandonar la partida actual?')) return;
+    const playing = (game && game.winner === null) || (team && team.winner === null);
+    if (playing && !confirm('¿Abandonar la partida actual?')) return;
     commit(null);
+    commitTeam(null);
     setHistory([]);
+    setTeamHistory([]);
   }
 
   const lobby: LobbyView | null = invite
@@ -420,7 +520,8 @@ export function App() {
         : net.status !== 'connected' && 'Reconectando con la sala…'
       : null;
 
-  const inGame = !!game && !lobby;
+  const inGame = (!!game || !!team) && !lobby;
+  const current = team ?? game;
 
   return (
     <CardStyleContext.Provider value={prefs.cardStyle}>
@@ -466,6 +567,20 @@ export function App() {
             onJoin={(name) => invite && joinRoom(invite, name)}
             onCancel={() => (invite ? setInvite(null) : leave())}
           />
+        ) : team ? (
+          <TeamView
+            s={team}
+            me={ME}
+            dispatch={dispatchTeam}
+            isHuman={(q) => team.config.ai[q] === null}
+            prefs={prefs}
+            onPrefs={setPrefs}
+            onMenu={() => setShowMenu(true)}
+            onUndo={undoTeam}
+            canUndo={teamHistory.length > 0}
+            onRematch={() => startTeam(team.config)}
+            onSetup={() => commitTeam(null)}
+          />
         ) : game ? (
           <GameView
             s={game}
@@ -483,13 +598,20 @@ export function App() {
             onSetup={() => (net ? leave() : commit(null))}
           />
         ) : (
-          <Setup initial={lastConfig} onStart={start} onHost={hostRoom} onJoin={joinRoom} />
+          <Setup
+            initial={lastConfig}
+            initialTeam={lastTeam}
+            onStart={start}
+            onStartTeam={startTeam}
+            onHost={hostRoom}
+            onJoin={joinRoom}
+          />
         )}
 
-        {showMenu && game && (
+        {showMenu && current && (
           <GameMenu
-            title={configLabel(game.config)}
-            subtitle={`Mano ${game.hand.number}${net?.code ? ` · Sala ${net.code}` : ''}`}
+            title={team ? teamConfigLabel(team.config) : configLabel(game!.config)}
+            subtitle={`Mano ${current.hand.number}${net?.code ? ` · Sala ${net.code}` : ''}`}
             muted={sound.muted}
             net={!!net}
             onSound={() => setSound({ ...sound, muted: !sound.muted })}
@@ -510,7 +632,7 @@ export function App() {
             onClose={() => setShowSettings(false)}
           />
         )}
-        {showLog && game && (
+        {showLog && current && (
           <div className="modal" role="dialog" aria-modal="true" onClick={() => setShowLog(false)}>
             <div className="modal-body log-modal" onClick={(e) => e.stopPropagation()}>
               <button type="button" className="modal-close" onClick={() => setShowLog(false)} aria-label="Cerrar">
@@ -518,8 +640,8 @@ export function App() {
               </button>
               <h2>Historial</h2>
               <ol>
-                {[...game.log].reverse().map((line, i) => (
-                  <li key={game.log.length - i}>{line}</li>
+                {[...current.log].reverse().map((line, i) => (
+                  <li key={current.log.length - i}>{line}</li>
                 ))}
               </ol>
             </div>

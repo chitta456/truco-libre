@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { parseCode } from '../net/protocol';
-import { DEFAULT_BUDGET, DEFAULT_CONFIG, type AiStyle, type BudgetConfig, type GameConfig, type GameMode } from '../engine';
+import {
+  DEFAULT_BUDGET,
+  DEFAULT_CONFIG,
+  type AiStyle,
+  type BudgetConfig,
+  type GameConfig,
+  type GameMode,
+  type TeamConfig,
+} from '../engine';
 
 type Variant = 'original' | 'A' | 'C' | 'AC';
 type Rival = 'human' | 'net' | 'calculadora' | 'picara';
@@ -18,6 +26,16 @@ const MODES: { id: GameMode; title: string; text: string }[] = [
 ];
 
 const AI_NAME = 'Computadora';
+/** Nombres de la compu en equipos: compañeros y rivales. */
+const PARTNER_NAMES = ['Tito', 'Mabel'];
+const RIVAL_NAMES = ['Pocho', 'Nelly', 'Cacho'];
+
+type Size = 1 | 2 | 3;
+const SIZES: { id: Size; title: string; text: string }[] = [
+  { id: 1, title: '1 contra 1', text: '' },
+  { id: 2, title: '2 contra 2', text: '' },
+  { id: 3, title: '3 contra 3', text: '' },
+];
 type Points = '15' | '30' | '6';
 
 const VARIANTS: { id: Variant; title: string; text: string }[] = [
@@ -47,13 +65,16 @@ function pointsOf(c: GameConfig): Points {
 
 interface Props {
   initial: GameConfig | null;
+  /** Última partida por equipos (si la última fue por equipos, arranca con eso elegido). */
+  initialTeam: TeamConfig | null;
   onStart: (config: GameConfig) => void;
+  onStartTeam: (config: TeamConfig) => void;
   /** Crear una sala para jugar en red. */
   onHost: (config: GameConfig) => void;
   onJoin: (code: string, name: string) => void;
 }
 
-export function Setup({ initial, onStart, onHost, onJoin }: Props) {
+export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJoin }: Props) {
   const base = initial ?? DEFAULT_CONFIG;
   const [names, setNames] = useState<[string, string]>(
     base.ai ? [base.playerNames[0], 'Jugador 2'] : base.playerNames,
@@ -66,10 +87,15 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
   const [mode, setMode] = useState<GameMode>(initial ? (initial.mode ?? 'libre') : 'normal');
   const [deck, setDeck] = useState(initial?.mode === 'normal' ? initial.persistentDeck : true);
   const [flor, setFlor] = useState(!!initial?.flor);
+  const [size, setSize] = useState<Size>(initialTeam ? initialTeam.size : 1);
+  const [pica, setPica] = useState(initialTeam?.picaPica ?? true);
   const normal = mode === 'normal';
+  // Por ahora los equipos son en el truco normal y contra la compu.
+  const teams = normal && size > 1;
   const [code, setCode] = useState('');
   // Con cartas secretas no se puede jugar en el mismo dispositivo; en red, por ahora solo el truco normal.
-  const effRival: Rival = normal && rival === 'human' ? 'calculadora' : !normal && rival === 'net' ? 'human' : rival;
+  const effRival: Rival =
+    (normal && rival === 'human') || (teams && rival === 'net') ? 'calculadora' : !normal && rival === 'net' ? 'human' : rival;
   const onNet = effRival === 'net';
   const vsAi = effRival === 'calculadora' || effRival === 'picara';
   const single = vsAi || onNet;
@@ -83,6 +109,24 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
   }
 
   function start() {
+    if (teams) {
+      const n = size * 2;
+      const style = effRival as AiStyle;
+      let partner = 0;
+      let rivalN = 0;
+      onStartTeam({
+        size: size as 2 | 3,
+        flor,
+        persistentDeck: deck,
+        target: points === '15' ? 15 : 30,
+        picaPica: size === 3 && pica,
+        names: Array.from({ length: n }, (_, q) =>
+          q === 0 ? names[0].trim() || 'Jugador 1' : q % 2 === 0 ? PARTNER_NAMES[partner++] : RIVAL_NAMES[rivalN++],
+        ),
+        ai: Array.from({ length: n }, (_, q) => (q === 0 ? null : style)),
+      });
+      return;
+    }
     const config: GameConfig = {
       playerNames: [names[0].trim() || 'Jugador 1', vsAi ? AI_NAME : onNet ? 'Invitado' : names[1].trim() || 'Jugador 2'],
       ai: vsAi ? { player: 1, style: effRival as AiStyle } : null,
@@ -117,7 +161,8 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
     setRival(r);
   }
 
-  const rivals = RIVALS.filter((r) => !normal || r.id !== 'human');
+  const rivals = RIVALS.filter((r) => (!normal || r.id !== 'human') && (!teams || r.id !== 'net'));
+  const points_ = teams ? POINTS.filter((p) => p.id !== '6') : POINTS;
 
   return (
     <div className="setup">
@@ -138,9 +183,31 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
         </div>
       </section>
 
+      {normal && (
+        <section className="panel">
+          <h2>Jugadores</h2>
+          <div className="options options-row">
+            {SIZES.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                className={`option ${size === x.id ? 'selected' : ''}`}
+                onClick={() => {
+                  setSize(x.id);
+                  if (x.id > 1 && points === '6') setPoints('30');
+                }}
+              >
+                <strong>{x.title}</strong>
+              </button>
+            ))}
+          </div>
+          {teams && <p className="hint">Vos con {size === 2 ? 'un compañero' : 'dos compañeros'} de la compu contra la compu.</p>}
+        </section>
+      )}
+
       <section className="panel">
-        <h2>Rival</h2>
-        <div className={`options options-row ${rivals.length === 4 ? 'options-2' : ''}`}>
+        <h2>{teams ? 'Computadora' : 'Rival'}</h2>
+        <div className={`options options-row ${rivals.length % 2 === 0 ? 'options-2' : ''}`}>
           {rivals.map((r) => (
             <button
               key={r.id}
@@ -179,10 +246,31 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
         <section className="panel">
           <h2>Opciones</h2>
           <div className="toggles">
+            {teams && size === 3 && (
+              <div className="toggle-row">
+                <div>
+                  <strong>Pica-pica</strong>
+                  <span>
+                    Entre 5 y {points === '15' ? 10 : 25} puntos, una mano de cada dos se juega de a uno contra el de
+                    enfrente.
+                  </span>
+                </div>
+                <div className="seg">
+                  <button type="button" className={pica ? 'on' : ''} onClick={() => setPica(true)}>
+                    Sí
+                  </button>
+                  <button type="button" className={pica ? '' : 'on'} onClick={() => setPica(false)}>
+                    No
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="toggle-row">
               <div>
                 <strong>Mazo que se gasta</strong>
-                <span>Las cartas que se tiran o se muestran no vuelven hasta que quedan menos de 6.</span>
+                <span>
+                  Las cartas que se tiran o se muestran no vuelven hasta que quedan menos de {teams ? size * 6 : 6}.
+                </span>
               </div>
               <div className="seg">
                 <button type="button" className={deck ? 'on' : ''} onClick={() => setDeck(true)}>
@@ -278,8 +366,8 @@ export function Setup({ initial, onStart, onHost, onJoin }: Props) {
 
       <section className="panel">
         <h2>Puntos</h2>
-        <div className="options options-row">
-          {POINTS.map((p) => (
+        <div className={`options options-row ${points_.length === 2 ? 'options-2' : ''}`}>
+          {points_.map((p) => (
             <button
               key={p.id}
               type="button"

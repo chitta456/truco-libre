@@ -17,10 +17,12 @@ import {
   suitOf,
   trucoValue,
   type Action,
+  type Available,
   type CardId,
   type EnvidoCall,
   type GameState,
   type PlayerId,
+  type TrucoLevel,
 } from '../engine';
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import { eventsBetween, type GameEvent } from '../audio/events';
@@ -54,10 +56,10 @@ const BY_POWER: CardId[] = [...FULL_DECK].sort(
   (a, b) => power(b) - power(a) || SUITS.indexOf(suitOf(a)) - SUITS.indexOf(suitOf(b)),
 );
 
-const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+export const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 /** Nombres cortos para botones y fichas. */
-const TRUCO_SHORT = ['', 'Truco', 'Retruco', 'Vale 4'] as const;
-const ENVIDO_SHORT: Record<EnvidoCall, string> = { envido: 'Envido', real: 'Real', falta: 'Falta' };
+export const TRUCO_SHORT = ['', 'Truco', 'Retruco', 'Vale 4'] as const;
+export const ENVIDO_SHORT: Record<EnvidoCall, string> = { envido: 'Envido', real: 'Real', falta: 'Falta' };
 
 export function variantLabel(s: GameState): string {
   return configLabel(s.config);
@@ -99,14 +101,14 @@ function statusText(s: GameState, isHuman: (p: PlayerId) => boolean, single: boo
 }
 
 /** Globos con lo que se canta, sobre la fila de cada jugador. */
-interface Bubble {
+export interface Bubble {
   id: number;
-  player: PlayerId;
+  player: number;
   text: string;
   kind: 'truco' | 'envido' | 'flor' | 'yes' | 'no' | 'tantos' | 'mazo';
 }
 
-function bubbleOf(e: GameEvent): Omit<Bubble, 'id'> | null {
+export function bubbleOf(e: GameEvent): Omit<Bubble, 'id'> | null {
   switch (e.type) {
     case 'truco':
       return { player: e.player, kind: 'truco', text: ['', '¡Truco!', '¡Quiero retruco!', '¡Quiero vale cuatro!'][e.level] };
@@ -277,13 +279,13 @@ function Mesa({ s, me, isHuman, bubbles }: { s: GameState; me: PlayerId; isHuman
 }
 
 /** Tanteador: puntos grandes, fósforos, quién es mano, a quién le toca y lo que se cantó. */
-function ScorePanel({ s, me, isHuman }: { s: GameState; me: PlayerId; isHuman: (p: PlayerId) => boolean }) {
-  const h = s.hand;
+/** Lo que está en juego: truco y envido cantados. */
+export function chipsOf(h: {
+  pendingTruco: { level: 1 | 2 | 3 } | null;
+  trucoLevel: TrucoLevel;
+  envido: { status: string; calls: EnvidoCall[]; points: number };
+}): ReactElement[] {
   const e = h.envido;
-  const a = actor(s);
-  const b = s.config.budget;
-  const normal = isNormal(s);
-
   const chips: ReactElement[] = [];
   if (h.pendingTruco)
     chips.push(
@@ -306,6 +308,16 @@ function ScorePanel({ s, me, isHuman }: { s: GameState; me: PlayerId; isHuman: (
       </span>,
     );
   }
+  return chips;
+}
+
+function ScorePanel({ s, me, isHuman }: { s: GameState; me: PlayerId; isHuman: (p: PlayerId) => boolean }) {
+  const h = s.hand;
+  const e = h.envido;
+  const a = actor(s);
+  const b = s.config.budget;
+  const normal = isNormal(s);
+  const chips = chipsOf(h);
 
   const block = (p: PlayerId, where: 'top' | 'bottom') => {
     const active = a === p && s.winner === null;
@@ -411,14 +423,36 @@ function TurnPanel({ s, isHuman, single, me, ready, dispatch, onRematch, onSetup
 }
 
 function Actions({ s, p, dispatch }: { s: GameState; p: PlayerId; dispatch: Props['dispatch'] }) {
-  const av = available(s, p);
-  const go = (a: Action) => () => dispatch(p, a);
-  const buttons: ReactElement[] = [];
   const normal = isNormal(s);
+  return (
+    <ActionButtons
+      av={available(s, p)}
+      mine={normal ? envidoOf(s.hand.dealt![p]) : null}
+      falta={faltaPoints(s)}
+      onAction={(a) => dispatch(p, a)}
+    />
+  );
+}
+
+/**
+ * Botones de lo que se puede hacer. Truco normal (mine = tus tantos): "Tengo N" dice la verdad; "Mentir" deja elegir
+ * otro número (si ganás con una mentira, al mostrar perdés el envido, pero le da información falsa al rival para el truco).
+ */
+export function ActionButtons({
+  av,
+  mine,
+  falta,
+  onAction,
+}: {
+  av: Available;
+  mine: number | null;
+  falta: number;
+  onAction: (a: Action) => void;
+}) {
+  const go = (a: Action) => () => onAction(a);
+  const buttons: ReactElement[] = [];
+  const normal = mine !== null;
   const [lying, setLying] = useState(false);
-  // Truco normal: "Tengo N" dice la verdad; "Mentir" deja elegir otro número (si ganás con una mentira, al mostrar
-  // perdés el envido, pero le da información falsa al rival para el truco).
-  const mine = normal ? envidoOf(s.hand.dealt![p]) : null;
   const declare = normal ? av.declareOptions.filter((n) => n === mine) : av.declareOptions;
   const lies = normal ? av.declareOptions.filter((n) => n !== mine) : [];
 
@@ -492,7 +526,7 @@ function Actions({ s, p, dispatch }: { s: GameState; p: PlayerId; dispatch: Prop
     buttons.push(
       <button key={c} className="btn btn-envido" onClick={go({ type: 'envido', call: c })}>
         {ENVIDO_SHORT[c]}
-        {c === 'falta' && <small> {faltaPoints(s)}</small>}
+        {c === 'falta' && <small> {falta}</small>}
       </button>,
     );
   }
@@ -611,11 +645,11 @@ function OrderSeg({ prefs, onPrefs, label }: { prefs: UiPrefs; onPrefs: (p: UiPr
   );
 }
 
-function ConfirmBar({ s, selected, onConfirm, onCancel }: { s: GameState; selected: CardId; onConfirm: () => void; onCancel: () => void }) {
+function ConfirmBar({ verb = 'Tirar', selected, onConfirm, onCancel }: { verb?: string; selected: CardId; onConfirm: () => void; onCancel: () => void }) {
   return (
     <div className="confirm-bar">
       <button type="button" className="btn btn-primary" onClick={onConfirm}>
-        {s.hand.phase === 'complete' ? 'Completar con' : 'Tirar'} el {cardName(selected)}
+        {verb} el {cardName(selected)}
       </button>
       <button type="button" className="btn btn-mazo" onClick={onCancel} aria-label="Cancelar">
         ✕
@@ -634,7 +668,12 @@ function Pool({ s, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel }: 
   return (
     <section className="pool">
       {selected ? (
-        <ConfirmBar s={s} selected={selected} onConfirm={onConfirm} onCancel={onCancel} />
+        <ConfirmBar
+          verb={h.phase === 'complete' ? 'Completar con' : 'Tirar'}
+          selected={selected}
+          onConfirm={onConfirm}
+          onCancel={onCancel}
+        />
       ) : (
         <div className="pool-head">
           <h3>
@@ -668,15 +707,24 @@ function Pool({ s, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel }: 
 }
 
 /** El mazo del truco normal: qué cartas ya salieron (las tuyas con borde). */
-function Tracker({ s, me, prefs, onPrefs, onClose }: Pick<PoolProps, 's' | 'me' | 'prefs' | 'onPrefs'> & { onClose?: () => void }) {
+interface TrackerProps {
+  pool: CardId[];
+  mine: CardId[];
+  persistent: boolean;
+  prefs: UiPrefs;
+  onPrefs: (p: UiPrefs) => void;
+  onClose?: () => void;
+}
+
+function Tracker({ pool, mine: mineList, persistent, prefs, onPrefs, onClose }: TrackerProps) {
   const byPower = prefs.poolOrder === 'fuerza';
-  const inPool = new Set(s.pool);
-  const mine = new Set(s.hand.hands?.[me] ?? []);
+  const inPool = new Set(pool);
+  const mine = new Set(mineList);
   return (
     <div className="tracker">
       <div className="pool-head tracker-head">
         <h3>
-          Mazo <small>{s.config.persistentDeck ? `quedan ${s.pool.length}` : `salieron ${40 - s.pool.length} esta mano`}</small>
+          Mazo <small>{persistent ? `quedan ${pool.length}` : `salieron ${40 - pool.length} esta mano`}</small>
         </h3>
         <OrderSeg prefs={prefs} onPrefs={onPrefs} label="Orden del mazo" />
         {onClose && (
@@ -698,14 +746,49 @@ function Tracker({ s, me, prefs, onPrefs, onClose }: Pick<PoolProps, 's' | 'me' 
 
 /** Truco normal: tus cartas grandes y el mazo (siempre visible o con un botón, según Ajustes). */
 function HandPanel(props: PoolProps) {
-  const { s, me, prefs, av, selected, onCard, onConfirm, onCancel } = props;
+  const { s, me, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel } = props;
+  return (
+    <CardsPanel
+      hand={s.hand.hands?.[me] ?? []}
+      dealt={s.hand.dealt?.[me] ?? []}
+      flor={!!s.config.flor}
+      pool={s.pool}
+      persistent={s.config.persistentDeck}
+      playable={av?.playableCards ?? []}
+      prefs={prefs}
+      onPrefs={onPrefs}
+      selected={selected}
+      onCard={onCard}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
+  );
+}
+
+export interface CardsPanelProps {
+  hand: CardId[];
+  dealt: CardId[];
+  flor: boolean;
+  pool: CardId[];
+  persistent: boolean;
+  playable: CardId[];
+  prefs: UiPrefs;
+  onPrefs: (p: UiPrefs) => void;
+  selected: CardId | null;
+  onCard: (id: CardId) => void;
+  onConfirm: () => void;
+  onCancel: () => void;
+  /** Botones extra al pie (señas). */
+  extra?: ReactElement | null;
+}
+
+export function CardsPanel(props: CardsPanelProps) {
+  const { hand, dealt, pool, persistent, prefs, onPrefs, selected, onCard, onConfirm, onCancel, extra } = props;
   const [deckOpen, setDeckOpen] = useState(false);
-  const h = s.hand;
-  const hand = h.hands?.[me] ?? [];
-  const dealt = h.dealt?.[me] ?? [];
-  const playable = new Set(av?.playableCards ?? []);
-  const flor = s.config.flor && hasFlor(dealt);
+  const playable = new Set(props.playable);
+  const flor = props.flor && hasFlor(dealt);
   const visible = prefs.deckView === 'visible';
+  const tracker = { pool, mine: hand, persistent, prefs, onPrefs };
   return (
     <section className={`hand-panel ${visible ? 'deck-visible' : ''}`}>
       <div className="hand-body">
@@ -727,7 +810,7 @@ function HandPanel(props: PoolProps) {
         </div>
       </div>
       {selected ? (
-        <ConfirmBar s={s} selected={selected} onConfirm={onConfirm} onCancel={onCancel} />
+        <ConfirmBar selected={selected} onConfirm={onConfirm} onCancel={onCancel} />
       ) : (
         <div className="hand-foot">
           {dealt.length > 0 && (
@@ -741,19 +824,20 @@ function HandPanel(props: PoolProps) {
               )}
             </span>
           )}
+          {extra}
           {!visible && (
             <button type="button" className="deck-btn" onClick={() => setDeckOpen(true)}>
               <CardBack />
-              Mazo <b>{s.pool.length}</b>
+              Mazo <b>{pool.length}</b>
             </button>
           )}
         </div>
       )}
-      {visible && <Tracker {...props} />}
+      {visible && <Tracker {...tracker} />}
       {!visible && deckOpen && (
         <div className="sheet-backdrop" onClick={() => setDeckOpen(false)}>
           <div className="sheet deck-sheet" onClick={(e) => e.stopPropagation()}>
-            <Tracker {...props} onClose={() => setDeckOpen(false)} />
+            <Tracker {...tracker} onClose={() => setDeckOpen(false)} />
           </div>
         </div>
       )}

@@ -1,0 +1,480 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import {
+  ENVIDO_NAMES,
+  TRUCO_NAMES,
+  currentDuel,
+  duelPlayer,
+  envidoOf,
+  seatName,
+  seats,
+  teamActor,
+  teamAvailable,
+  teamFaltaPoints,
+  teamOf,
+  type BazaResult,
+  type CardId,
+  type GameState,
+  type Seat,
+  type TeamAction,
+  type TeamAward,
+  type TeamId,
+  type TeamState,
+} from '../engine';
+import { teamEventsBetween } from '../audio/events';
+import { CardBack, CardView, EmptySlot } from './CardView';
+import { Fosforos } from './Fosforos';
+import { ActionButtons, CardsPanel, bubbleOf, chipsOf, type Bubble } from './GameView';
+import type { UiPrefs } from './prefs';
+
+interface Props {
+  s: TeamState;
+  /** Tu asiento. */
+  me: Seat;
+  dispatch: (seat: Seat, a: TeamAction) => void;
+  isHuman: (seat: Seat) => boolean;
+  prefs: UiPrefs;
+  onPrefs: (p: UiPrefs) => void;
+  onRematch: () => void;
+  onSetup: () => void;
+  onMenu: () => void;
+  onUndo: (() => void) | null;
+  canUndo: boolean;
+  /** En red: quién ya tocó "Siguiente mano". */
+  ready?: boolean[] | null;
+}
+
+export function teamConfigLabel(c: TeamState['config']): string {
+  const parts = [`${c.size} contra ${c.size}`, c.flor ? 'con flor' : 'sin flor'];
+  if (c.size === 3 && c.picaPica) parts.push('pica-pica');
+  if (c.persistentDeck) parts.push('mazo que se gasta');
+  parts.push(`a ${c.target}`);
+  return parts.join(' · ');
+}
+
+/** Posición en la mesa de cada asiento, mirando desde el tuyo (abajo). Se juega hacia la derecha. */
+const PLACES: Record<number, string[]> = {
+  4: ['bottom', 'right', 'top', 'left'],
+  6: ['bottom', 'right-low', 'right-high', 'top', 'left-high', 'left-low'],
+};
+
+type Mark = '' | 'won' | 'lost' | 'parda';
+
+/** Lo que muestra la mesa, igual para una mano redonda que para el pica-pica. */
+interface Table {
+  played: CardId[][];
+  marks: Mark[][];
+  shown: CardId[][];
+  mano: Seat;
+  declarations: (number | 'buenas' | null)[];
+  flor: boolean[];
+  /** Cartas que le quedan a cada uno (0 = no juega ahora). */
+  left: number[];
+  chips: ReactElement[];
+}
+
+function duelMarks(g: GameState, p: 0 | 1): Mark[] {
+  return g.hand.played[p].map((_, i) => {
+    const r: BazaResult | undefined = g.hand.bazas[i];
+    return r === undefined ? '' : r === 'parda' ? 'parda' : r === p ? 'won' : 'lost';
+  });
+}
+
+function tableOf(s: TeamState): Table {
+  const h = s.hand;
+  const n = seats(s);
+  const empty = () => Array.from({ length: n }, () => [] as CardId[]);
+  if (h.kind === 'pica') {
+    const t: Table = {
+      played: empty(),
+      marks: Array.from({ length: n }, () => []),
+      shown: empty(),
+      mano: h.mano,
+      declarations: Array(n).fill(null),
+      flor: Array(n).fill(false),
+      left: Array(n).fill(0),
+      chips: [],
+    };
+    h.duels.forEach((d, k) => {
+      const g = d.game;
+      if (!g) return;
+      const current = k === h.duel;
+      ([0, 1] as const).forEach((p) => {
+        const q = d.seats[p];
+        t.played[q] = g.hand.played[p];
+        t.marks[q] = duelMarks(g, p);
+        t.shown[q] = g.hand.shown?.[p] ?? [];
+        if (current) {
+          t.declarations[q] = g.hand.envido.declarations[p];
+          t.flor[q] = !!g.hand.florSung?.[p];
+          t.left[q] = g.hand.phase === 'over' ? 0 : 3 - g.hand.played[p].length;
+        }
+      });
+      if (current) {
+        t.mano = d.seats[g.hand.mano];
+        t.chips = chipsOf(g.hand);
+      }
+    });
+    return t;
+  }
+  return {
+    played: h.played,
+    marks: h.played.map((cards, q) =>
+      cards.map((_, i) => {
+        const r = h.bazas[i];
+        if (r === undefined) return '';
+        if (r === 'parda') return 'parda';
+        return h.bazaSeats[i] === q ? 'won' : 'lost';
+      }),
+    ),
+    shown: h.shown,
+    mano: h.mano,
+    declarations: h.envido.declarations,
+    flor: h.florSung,
+    left: h.played.map((p) => (h.phase === 'over' ? 0 : 3 - p.length)),
+    chips: chipsOf(h),
+  };
+}
+
+function useTeamBubbles(s: TeamState): Bubble[] {
+  const prev = useRef(s);
+  const next = useRef(1);
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const timers = useRef<number[]>([]);
+  useEffect(() => {
+    const p = prev.current;
+    prev.current = s;
+    if (p === s || s.log.length <= p.log.length || s.hand.number !== p.hand.number) return;
+    const who = teamActor(p);
+    if (who === null) return;
+    const add = teamEventsBetween(p, s, who)
+      .map(bubbleOf)
+      .filter((b): b is Omit<Bubble, 'id'> => b !== null)
+      .map((b) => ({ ...b, id: next.current++ }));
+    if (add.length === 0) return;
+    setBubbles((old) => [...old.filter((o) => !add.some((b) => b.player === o.player)), ...add]);
+    const ids = new Set(add.map((b) => b.id));
+    timers.current.push(window.setTimeout(() => setBubbles((old) => old.filter((b) => !ids.has(b.id))), 1900));
+  }, [s]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  return bubbles;
+}
+
+export function TeamView(props: Props) {
+  const { s, me, dispatch, prefs, onPrefs } = props;
+  const h = s.hand;
+  const a = teamActor(s);
+  const av = a === me ? teamAvailable(s, me) : null;
+  const [selected, setSelected] = useState<CardId | null>(null);
+  const bubbles = useTeamBubbles(s);
+  useEffect(() => setSelected(null), [s.log.length, h.number, h.phase, h.duel, s.winner]);
+
+  // Tus cartas: en el pica-pica, las del duelo (si ya jugaste o estás jugando).
+  const duel = currentDuel(s);
+  const myDuel = h.kind === 'pica' ? h.duels.find((d) => d.seats.includes(me)) : undefined;
+  const myIdx = myDuel ? (myDuel.seats[0] === me ? 0 : 1) : null;
+  const hand = myDuel?.game && myIdx !== null ? (myDuel.game.hand.hands?.[myIdx] ?? []) : h.hands[me];
+  const pool = duel?.game ? duel.game.pool : s.pool;
+
+  function play(id: CardId) {
+    if (av?.playableCards.includes(id)) dispatch(me, { type: 'play', card: id });
+  }
+
+  return (
+    <div className="game mode-normal mode-team">
+      <TeamMesa s={s} me={me} isHuman={props.isHuman} bubbles={bubbles} />
+      <TeamTurn {...props} />
+      <CardsPanel
+        hand={hand}
+        dealt={h.dealt[me] ?? []}
+        flor={s.config.flor}
+        pool={pool}
+        persistent={s.config.persistentDeck}
+        playable={av?.playableCards ?? []}
+        prefs={prefs}
+        onPrefs={onPrefs}
+        selected={selected}
+        onCard={(id) => (!prefs.confirmPlay || selected === id ? play(id) : setSelected(id))}
+        onConfirm={() => selected && play(selected)}
+        onCancel={() => setSelected(null)}
+      />
+    </div>
+  );
+}
+
+function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman: (q: Seat) => boolean; bubbles: Bubble[] }) {
+  const n = seats(s);
+  const places = PLACES[n];
+  const t = tableOf(s);
+  const a = teamActor(s);
+  const us = teamOf(me);
+  const h = s.hand;
+  const duel = currentDuel(s);
+
+  const seat = (q: Seat) => {
+    const place = places[(q - me + n) % n];
+    const side = teamOf(q) === us ? 'p0' : 'p1';
+    const d = t.declarations[q];
+    const active = a === q && s.winner === null;
+    const idle = h.kind === 'pica' && duel !== null && !duel.seats.includes(q);
+    const cards = [...t.played[q]];
+    return (
+      <div
+        key={q}
+        className={`seat seat-${place} ${side} ${active ? 'active' : ''} ${idle ? 'idle' : ''}`}
+        style={{ gridArea: place } as CSSProperties}
+      >
+        <div className="seat-name">
+          <span className="ellipsis">{q === me ? 'Vos' : seatName(s, q)}</span>
+          {t.mano === q && <span className="badge">mano</span>}
+        </div>
+        <div className="seat-cards">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className={`slot ${place === 'bottom' ? 'from-bottom' : 'from-top'} ${t.marks[q][i] ?? ''}`}>
+              {cards[i] ? <CardView id={cards[i]} size="table" /> : <EmptySlot />}
+            </div>
+          ))}
+        </div>
+        <div className="seat-tags">
+          {active && !isHuman(q) ? (
+            <span className="thinking">
+              pensando<i>.</i>
+              <i>.</i>
+              <i>.</i>
+            </span>
+          ) : (
+            <>
+              {t.flor[q] && <span className="tag tag-flor">flor</span>}
+              {d !== null && <span className="tag">{d === 'buenas' ? 'son buenas' : `dijo ${d}`}</span>}
+              {t.shown[q].length > 0 && (
+                <span className="tag">mostró {envidoOf([...t.shown[q], ...t.played[q]])}</span>
+              )}
+            </>
+          )}
+          {q !== me && t.left[q] > 0 && (
+            <span className="backs" aria-label={`Le quedan ${t.left[q]} cartas`}>
+              {Array.from({ length: t.left[q] }, (_, i) => (
+                <CardBack key={i} />
+              ))}
+            </span>
+          )}
+        </div>
+        {bubbles
+          .filter((b) => b.player === q)
+          .map((b) => (
+            <div key={b.id} className={`bubble ${place === 'bottom' ? 'bubble-bottom' : 'bubble-top'} bubble-${b.kind}`} role="status">
+              {b.text}
+            </div>
+          ))}
+      </div>
+    );
+  };
+
+  return (
+    <section className="mesa team-mesa">
+      <TeamScore s={s} us={us}>
+        {h.kind === 'pica' && duel && (
+          <span className="pica-label">
+            Pica-pica <b>{h.duel + 1}</b>/3
+          </span>
+        )}
+        {t.chips}
+      </TeamScore>
+      <div className={`team-table seats-${n}`}>{Array.from({ length: n }, (_, q) => seat(q))}</div>
+    </section>
+  );
+}
+
+function TeamScore({ s, us, children }: { s: TeamState; us: TeamId; children: ReactNode }) {
+  const block = (team: TeamId) => (
+    <div className={`team-score-side ${team === us ? 'p0' : 'p1'}`}>
+      <span className="team-score-name">{team === us ? 'Nosotros' : 'Ellos'}</span>
+      <span key={s.scores[team]} className="score-pts">
+        {s.scores[team]}
+      </span>
+      <Fosforos points={s.scores[team]} target={s.config.target} />
+    </div>
+  );
+  return (
+    <div className="team-score" aria-label="Tanteador">
+      {block(us)}
+      <div className="score-chips">{children}</div>
+      {block((1 - us) as TeamId)}
+    </div>
+  );
+}
+
+function statusText(s: TeamState, me: Seat, isHuman: (q: Seat) => boolean): string {
+  const h = s.hand;
+  const a = teamActor(s);
+  const us = teamOf(me);
+  if (s.winner !== null) return s.winner === us ? '¡Ganaron la partida!' : 'Ganaron ellos';
+  if (h.phase === 'duelOver') return `Terminó el pica-pica ${h.duel + 1} de 3`;
+  if (a === null) return 'Fin de la mano';
+  const duel = currentDuel(s);
+  const g = duel?.game;
+  const name = seatName(s, a);
+  if (a !== me) {
+    if (g && duel && !duel.seats.includes(me)) {
+      return `Pica-pica: ${seatName(s, duel.seats[0])} contra ${seatName(s, duel.seats[1])}`;
+    }
+    return isHuman(a) ? `Esperando a ${name}…` : `Turno de ${name}…`;
+  }
+  const phase = g ? g.hand.phase : h.phase;
+  const pending = g ? g.hand.pendingTruco : h.pendingTruco;
+  const calls = g ? g.hand.envido.calls : h.envido.calls;
+  const best = g ? null : h.envido.best;
+  switch (phase) {
+    case 'play':
+      return g ? `Tu turno · contra ${seatName(s, duel!.seats[duelPlayer(s, me) === 0 ? 1 : 0])}` : 'Tu turno';
+    case 'respondTruco':
+      return `¿Querés el ${TRUCO_NAMES[pending!.level]}?`;
+    case 'respondEnvido':
+      return `¿Querés el ${ENVIDO_NAMES[calls[calls.length - 1]]}?`;
+    case 'declare':
+      if (g) return g.hand.mano === duelPlayer(s, me) ? 'Decí tus tantos' : '¿Más o son buenas?';
+      return best === null ? 'Decí tus tantos' : `¿Más que ${h.envido.declarations[best]} o son buenas?`;
+    default:
+      return '';
+  }
+}
+
+function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo, ready }: Props) {
+  const h = s.hand;
+  const a = teamActor(s);
+  const text = statusText(s, me, isHuman);
+  const mine = a === me;
+  const over = h.phase === 'over' || h.phase === 'duelOver';
+  const won = s.winner !== null && s.winner === teamOf(me);
+  return (
+    <section className={`turn ${mine || over ? 'mine' : 'waiting'}`}>
+      <div className="turn-head">
+        <button type="button" className="icon-btn" onClick={onMenu} aria-label="Menú" title="Menú">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+        <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
+          {text}
+        </div>
+        {onUndo && (
+          <button type="button" className="icon-btn" onClick={onUndo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 7L4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-2" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {over ? (
+        <TeamSummary s={s} me={me} ready={ready ?? null} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
+      ) : (
+        mine && (
+          <ActionButtons
+            key={`${h.phase}-${s.log.length}`}
+            av={teamAvailable(s, me)}
+            mine={envidoOf(h.dealt[me])}
+            falta={teamFaltaPoints(s)}
+            onAction={(x) => dispatch(me, x)}
+          />
+        )
+      )}
+    </section>
+  );
+}
+
+function awardText(kind: 'flor' | 'envido' | 'truco', x: { reason: string }, trucoLevel: number, one: boolean): string {
+  const won = one ? 'ganó' : 'ganaron';
+  if (kind === 'truco' && x.reason === 'mano') return trucoLevel > 0 ? `${won} el ${TRUCO_NAMES[trucoLevel]}` : `${won} la mano`;
+  return x.reason;
+}
+
+function TeamSummary({
+  s,
+  me,
+  ready,
+  dispatch,
+  onRematch,
+  onSetup,
+}: {
+  s: TeamState;
+  me: Seat;
+  ready: boolean[] | null;
+  dispatch: Props['dispatch'];
+  onRematch: () => void;
+  onSetup: () => void;
+}) {
+  const h = s.hand;
+  const us = teamOf(me);
+  const who = (t: TeamId) => (t === us ? 'Nosotros' : 'Ellos');
+  const rows: { key: string; team: TeamId; points: number; text: string; scored: boolean }[] = [];
+  const duel = currentDuel(s);
+  if (h.kind === 'pica' && duel?.game) {
+    const g = duel.game.hand;
+    for (const [kind, x] of [
+      ['flor', g.florAward ?? null],
+      ['envido', g.envidoAward],
+      ['truco', g.trucoAward],
+    ] as const) {
+      if (!x) continue;
+      rows.push({
+        key: kind,
+        team: x.player,
+        points: x.points,
+        text: `${duel.seats[x.player] === me ? 'Vos' : seatName(s, duel.seats[x.player])} · ${awardText(kind, x, g.trucoLevel, true)}`,
+        scored: g.scored.includes(kind),
+      });
+    }
+  } else {
+    for (const [kind, x] of [
+      ['flor', h.florAward],
+      ['envido', h.envidoAward],
+      ['truco', h.trucoAward],
+    ] as [string, TeamAward | null][]) {
+      if (!x) continue;
+      rows.push({
+        key: kind,
+        team: x.team,
+        points: x.points,
+        text: `${who(x.team)} · ${awardText(kind as 'truco', x, h.trucoLevel, false)}`,
+        scored: h.scored.includes(kind as 'truco'),
+      });
+    }
+  }
+  const waiting = !!ready?.[me];
+  const nextLabel = h.phase === 'duelOver' ? 'Siguiente duelo' : 'Siguiente mano';
+  return (
+    <div className="summary">
+      <ul>
+        {rows.map((r, i) => (
+          <li key={r.key} className={`${r.team === us ? 'p0' : 'p1'} ${r.scored ? '' : 'not-scored'}`} style={{ animationDelay: `${i * 120}ms` }}>
+            <span className="award-pts">+{r.points}</span>
+            <span className="award-text">
+              {r.text}
+              {!r.scored && ' · no se suma: la partida ya se definió'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="buttons">
+        {waiting ? (
+          <button className="btn btn-primary" disabled>
+            Esperando a los demás…
+          </button>
+        ) : s.winner === null ? (
+          <button className="btn btn-primary" onClick={() => dispatch(me, { type: 'nextHand' })}>
+            {nextLabel}
+          </button>
+        ) : (
+          <button className="btn btn-primary" onClick={onRematch}>
+            Revancha
+          </button>
+        )}
+        {s.winner !== null && (
+          <button className="btn btn-mazo" onClick={onSetup}>
+            {ready ? 'Salir de la sala' : 'Cambiar opciones'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+

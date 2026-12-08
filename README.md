@@ -1,6 +1,6 @@
 # Truco Libre
 
-Truco argentino 1 contra 1 en el navegador, con dos juegos:
+Truco argentino en el navegador (1 contra 1, y 2 contra 2 o 3 contra 3 en el truco normal), con dos juegos:
 
 - **Truco normal** contra la computadora, con **mazo que se gasta**: las cartas que se tiran o se muestran no vuelven
   hasta que quedan menos de 6 (flor opcional).
@@ -19,6 +19,8 @@ Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, bot�
   código o el link al otro; anda en la misma WiFi y por internet). Conexión directa entre los dos (WebRTC con
   [PeerJS](https://peerjs.com/); su servidor público solo se usa para que se encuentren).
 - Elección libre, variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
+- **Equipos**: 2 contra 2 o 3 contra 3 en el truco normal, con compañeros de la computadora contra la computadora;
+  en 3 contra 3, pica-pica opcional.
 - Puntos: a 15, a 30 o a 6 exacto.
 - Botón **Deshacer** para corregir toques equivocados. La partida se guarda si se recarga la página.
 - Mesa de madera con paño, tanteador con fósforos y globos con los cantos. Cartas **dibujadas** (estilo naipe

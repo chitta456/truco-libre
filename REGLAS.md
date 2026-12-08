@@ -105,3 +105,30 @@ los dos).
   - Solo la podés cantar si la tenés, antes de tirar tu primera carta. También como respuesta a un envido.
   - Vale 3 y anula el envido. Flor contra flor: 6 para la más alta (20 + los tres valores; empate → mano).
   - La flor se muestra al final de la mano.
+
+## Truco por equipos (2 contra 2 y 3 contra 3)
+
+Truco normal (cartas repartidas) por parejas o tríos. Por ahora vos con compañeros de la computadora contra la
+computadora.
+
+- **Mesa**: los compañeros se sientan alternados con los rivales y se juega hacia la derecha. El mano cambia en
+  cada mano (pasa al de la derecha).
+- **Bazas**: tiran todos; gana la carta más alta. Si las más altas son de compañeros, gana ese equipo; si son de los
+  dos equipos, es **parda**. La siguiente la empieza el que ganó la baza (si fue parda, el mano). La mano la gana el
+  equipo que gana dos bazas, con las mismas reglas de pardas que en 1 contra 1.
+- **Truco**: lo canta el que tiene que tirar; contesta el rival de su derecha. Si sube (retruco, vale cuatro),
+  contesta el que había cantado. Después puede subir cualquiera del equipo que quiso, en su turno.
+- **Envido**: se canta en la primera baza, antes de tirar tu carta; contesta el rival de la derecha (o el que cantó,
+  si se sube). Querido, **se dicen los tantos dando una vuelta desde el mano**: cada uno dice un número mayor que el
+  más alto hasta ahora o "son buenas"; si el que va ganando es de tu equipo, no hablás. El que queda con el número
+  más alto muestra al final y tiene que dar exacto (si no, los puntos son del otro equipo). Se puede mentir.
+- **Flor**: si cantan flor solo los de un equipo, 3 por cada flor. Si cantan de los dos equipos, la más alta se
+  lleva 6 (empate: la más cerca del mano).
+- **Al mazo**: si uno se va al mazo, pierde todo su equipo.
+- **Mazo que se gasta**: igual que en 1 contra 1, pero se rearma cuando no alcanza para repartir (menos de 12 cartas
+  en 2 contra 2, menos de 18 en 3 contra 3).
+- **Pica-pica** (3 contra 3, opción al crear la partida): cuando el que va ganando tiene entre 5 y 5 menos del final
+  (de 5 a 24 jugando a 30), se alterna una mano normal ("redonda") con una de pica-pica. En la de pica-pica cada uno
+  juega con el que tiene enfrente, uno por vez, como un 1 contra 1 (con su truco y su envido), y los puntos van al
+  equipo. Empieza el duelo del mano.
+
