@@ -1,0 +1,506 @@
+import { describe, expect, it } from 'vitest';
+import type { CardId } from './cards';
+import { IllegalAction } from './game';
+import {
+  createTeamGame,
+  redactTeam,
+  teamActor,
+  teamApply,
+  teamAvailable,
+  type TeamAction,
+  type TeamConfig,
+  type TeamState,
+} from './team';
+
+function config(size: 2 | 3, overrides: Partial<TeamConfig> = {}): TeamConfig {
+  const n = size * 2;
+  return {
+    size,
+    flor: false,
+    persistentDeck: true,
+    target: 30,
+    picaPica: false,
+    names: Array.from({ length: n }, (_, i) => `J${i}`),
+    ai: Array(n).fill(null),
+    ...overrides,
+  };
+}
+
+function game(size: 2 | 3, overrides: Partial<TeamConfig> = {}, seed = 1): TeamState {
+  return createTeamGame(config(size, overrides), seed);
+}
+
+/** Fija las cartas repartidas. */
+function withHands(s: TeamState, hands: CardId[][]): TeamState {
+  const t = structuredClone(s);
+  t.hand.dealt = hands.map((h) => [...h]);
+  t.hand.hands = hands.map((h) => [...h]);
+  return t;
+}
+
+function run(s: TeamState, steps: [number, TeamAction][]): TeamState {
+  return steps.reduce((acc, [p, a]) => teamApply(acc, p, a), s);
+}
+
+const play = (card: CardId): TeamAction => ({ type: 'play', card });
+
+const ENVIDO_HANDS: CardId[][] = [
+  ['7-oro', '12-oro', '4-basto'], // 27
+  ['6-copa', '4-copa', '1-espada'], // 30
+  ['7-espada', '5-espada', '1-basto'], // 32
+  ['5-basto', '2-basto', '3-oro'], // 27
+];
+
+describe('equipos: reparto y turnos', () => {
+  it('2 contra 2: reparte 3 cartas distintas a cada uno y se juega en orden', () => {
+    const s = game(2);
+    expect(s.hand.dealt).toHaveLength(4);
+    expect(new Set(s.hand.dealt.flat()).size).toBe(12);
+    expect(teamActor(s)).toBe(0);
+    expect(teamAvailable(s, 1).playableCards).toEqual([]);
+    expect(() => teamApply(s, 1, play(s.hand.hands[1][0]))).toThrow(IllegalAction);
+    const t = teamApply(s, 0, play(s.hand.hands[0][0]));
+    expect(teamActor(t)).toBe(1);
+  });
+
+  it('3 contra 3: seis asientos con 18 cartas', () => {
+    const s = game(3);
+    expect(s.hand.dealt).toHaveLength(6);
+    expect(new Set(s.hand.dealt.flat()).size).toBe(18);
+  });
+
+  it('la baza la gana la carta más alta y empieza la siguiente el que la ganó', () => {
+    let s = withHands(game(2), [
+      ['4-oro', '5-oro', '6-oro'],
+      ['3-copa', '4-copa', '5-copa'],
+      ['4-basto', '5-basto', '6-basto'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = run(s, [
+      [0, play('4-oro')],
+      [1, play('3-copa')],
+      [2, play('4-basto')],
+      [3, play('4-espada')],
+    ]);
+    expect(s.hand.bazas).toEqual([1]);
+    expect(s.hand.bazaSeats).toEqual([1]);
+    expect(teamActor(s)).toBe(1);
+  });
+
+  it('si las más altas son de los dos equipos es parda y empieza el mano', () => {
+    let s = withHands(game(2), [
+      ['3-espada', '5-oro', '6-oro'],
+      ['3-copa', '4-copa', '5-copa'],
+      ['4-oro', '5-basto', '6-basto'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = run(s, [
+      [0, play('3-espada')],
+      [1, play('3-copa')],
+      [2, play('4-oro')],
+      [3, play('4-espada')],
+    ]);
+    expect(s.hand.bazas).toEqual(['parda']);
+    expect(teamActor(s)).toBe(0);
+  });
+
+  it('si las más altas son de compañeros gana ese equipo', () => {
+    let s = withHands(game(2), [
+      ['3-espada', '5-oro', '6-oro'],
+      ['4-copa', '5-copa', '6-copa'],
+      ['3-oro', '5-basto', '6-basto'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = run(s, [
+      [0, play('3-espada')],
+      [1, play('4-copa')],
+      [2, play('3-oro')],
+      [3, play('4-espada')],
+    ]);
+    expect(s.hand.bazas).toEqual([0]);
+    expect(teamActor(s)).toBe(0);
+  });
+
+  it('el equipo que gana dos bazas gana la mano y cambia el mano', () => {
+    let s = withHands(game(2), [
+      ['1-espada', '1-basto', '4-oro'],
+      ['4-copa', '5-copa', '6-copa'],
+      ['4-basto', '5-basto', '6-basto'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = run(s, [
+      [0, play('1-espada')],
+      [1, play('4-copa')],
+      [2, play('4-basto')],
+      [3, play('4-espada')],
+      [0, play('1-basto')],
+      [1, play('5-copa')],
+      [2, play('5-basto')],
+      [3, play('5-espada')],
+    ]);
+    expect(s.hand.phase).toBe('over');
+    expect(s.scores).toEqual([1, 0]);
+    s = teamApply(s, 2, { type: 'nextHand' });
+    expect(s.hand.mano).toBe(1);
+    expect(teamActor(s)).toBe(1);
+  });
+});
+
+describe('equipos: truco', () => {
+  it('contesta el de al lado; si sube, contesta el que había cantado', () => {
+    let s = game(2);
+    s = teamApply(s, 0, { type: 'truco' });
+    expect(teamActor(s)).toBe(1);
+    expect(teamAvailable(s, 1).truco).toBe(2);
+    s = teamApply(s, 1, { type: 'truco' });
+    expect(s.hand.trucoLevel).toBe(1);
+    expect(teamActor(s)).toBe(0);
+    s = teamApply(s, 0, { type: 'quiero' });
+    expect(s.hand.trucoLevel).toBe(2);
+    expect(s.hand.trucoHolder).toBe(0);
+    expect(teamAvailable(s, 0).truco).toBe(3);
+  });
+
+  it('el equipo que quiso puede subir en el turno de cualquiera de los dos', () => {
+    let s = game(2);
+    s = run(s, [
+      [0, { type: 'truco' }],
+      [1, { type: 'quiero' }],
+    ]);
+    expect(teamAvailable(s, 0).truco).toBeNull();
+    s = teamApply(s, 0, play(s.hand.hands[0][0]));
+    expect(teamAvailable(s, 1).truco).toBe(2);
+    s = teamApply(s, 1, play(s.hand.hands[1][0]));
+    expect(teamAvailable(s, 2).truco).toBeNull();
+  });
+
+  it('no quiero: el equipo que cantó suma', () => {
+    let s = game(2);
+    s = run(s, [
+      [0, { type: 'truco' }],
+      [1, { type: 'noQuiero' }],
+    ]);
+    expect(s.hand.phase).toBe('over');
+    expect(s.scores).toEqual([1, 0]);
+  });
+
+  it('al mazo pierde todo el equipo', () => {
+    let s = game(2);
+    s = run(s, [
+      [0, play(s.hand.hands[0][0])],
+      [1, { type: 'mazo' }],
+    ]);
+    expect(s.hand.winner).toBe(0);
+    expect(s.scores).toEqual([1, 0]);
+  });
+});
+
+describe('equipos: envido', () => {
+  it('se dicen los tantos en ronda y hablan solo los del equipo que va perdiendo', () => {
+    let s = withHands(game(2), ENVIDO_HANDS);
+    s = run(s, [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+    ]);
+    expect(s.hand.phase).toBe('declare');
+    expect(teamActor(s)).toBe(0);
+    expect(teamAvailable(s, 0).sonBuenas).toBe(false);
+    s = teamApply(s, 0, { type: 'declare', points: 27 });
+    expect(teamActor(s)).toBe(1);
+    s = teamApply(s, 1, { type: 'declare', points: 30 });
+    expect(teamActor(s)).toBe(2);
+    expect(teamAvailable(s, 2).declareOptions).toEqual([31, 32, 33]);
+    s = teamApply(s, 2, { type: 'declare', points: 32 });
+    expect(teamActor(s)).toBe(3);
+    s = teamApply(s, 3, { type: 'sonBuenas' });
+    expect(s.hand.phase).toBe('play');
+    expect(s.hand.envido.winner).toBe(2);
+    expect(teamActor(s)).toBe(0);
+
+    s = run(s, [
+      [0, play('7-oro')],
+      [1, play('1-espada')],
+      [2, play('7-espada')],
+      [3, play('3-oro')],
+      [1, play('6-copa')],
+      [2, play('1-basto')],
+      [3, play('5-basto')],
+      [0, play('12-oro')],
+      [2, play('5-espada')],
+      [3, play('2-basto')],
+      [0, play('4-basto')],
+      [1, play('4-copa')],
+    ]);
+    expect(s.hand.phase).toBe('over');
+    expect(s.hand.envidoAward).toMatchObject({ team: 0, points: 2 });
+    expect(s.hand.trucoAward).toMatchObject({ team: 1, points: 1 });
+    expect(s.scores).toEqual([2, 1]);
+  });
+
+  it('si el que va ganando ya es de tu equipo no hablás', () => {
+    let s = withHands(game(2), ENVIDO_HANDS);
+    s = run(s, [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+      [0, { type: 'declare', points: 27 }],
+      [1, { type: 'sonBuenas' }],
+    ]);
+    // El 2 es compañero del que va ganando: le toca al 3.
+    expect(teamActor(s)).toBe(3);
+    s = teamApply(s, 3, { type: 'sonBuenas' });
+    expect(s.hand.envido.winner).toBe(0);
+  });
+
+  it('si el que gana mintió, al mostrar pierde el envido', () => {
+    let s = withHands(game(2), ENVIDO_HANDS);
+    s = run(s, [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+      [0, { type: 'declare', points: 33 }],
+      [1, { type: 'sonBuenas' }],
+      [3, { type: 'sonBuenas' }],
+      [0, { type: 'mazo' }],
+    ]);
+    expect(s.hand.envidoAward).toMatchObject({ team: 1, points: 2 });
+    expect(s.scores).toEqual([0, 3]);
+  });
+
+  it('el envido está primero: contestar un truco con envido', () => {
+    let s = withHands(game(2), ENVIDO_HANDS);
+    s = run(s, [
+      [0, { type: 'truco' }],
+      [1, { type: 'envido', call: 'envido' }],
+    ]);
+    expect(teamActor(s)).toBe(0);
+    s = run(s, [
+      [0, { type: 'quiero' }],
+      [0, { type: 'declare', points: 27 }],
+      [1, { type: 'declare', points: 30 }],
+      [2, { type: 'declare', points: 32 }],
+      [3, { type: 'sonBuenas' }],
+    ]);
+    expect(s.hand.phase).toBe('respondTruco');
+    expect(teamActor(s)).toBe(1);
+  });
+
+  it('subir el envido lo contesta el que lo había cantado', () => {
+    let s = game(2);
+    s = run(s, [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'envido', call: 'real' }],
+    ]);
+    expect(teamActor(s)).toBe(0);
+    s = teamApply(s, 0, { type: 'noQuiero' });
+    expect(s.hand.envidoAward).toMatchObject({ team: 1, points: 2 });
+  });
+
+  it('se canta en la primera baza, antes de tirar', () => {
+    let s = game(2);
+    s = teamApply(s, 0, play(s.hand.hands[0][0]));
+    expect(teamAvailable(s, 1).envido).toContain('envido');
+    expect(teamAvailable(s, 0).envido).toEqual([]);
+  });
+});
+
+describe('equipos: flor', () => {
+  const FLORES: CardId[][] = [
+    ['1-oro', '2-oro', '3-oro'], // 26
+    ['4-copa', '5-copa', '6-copa'],
+    ['4-basto', '5-basto', '6-basto'], // 35
+    ['4-espada', '5-espada', '6-espada'],
+  ];
+
+  it('dos flores del mismo equipo: 3 por cada una', () => {
+    let s = withHands(game(2, { flor: true }), [FLORES[0], ['4-copa', '5-copa', '6-oro'], FLORES[2], ['4-espada', '5-espada', '6-copa']]);
+    s = run(s, [
+      [0, { type: 'flor' }],
+      [0, play('1-oro')],
+      [1, play('4-copa')],
+      [2, { type: 'flor' }],
+      [2, play('4-basto')],
+      [3, { type: 'mazo' }],
+    ]);
+    expect(s.hand.florAward).toMatchObject({ team: 0, points: 6 });
+    expect(s.scores).toEqual([7, 0]);
+  });
+
+  it('flor contra flor: la más alta se lleva 6', () => {
+    let s = withHands(game(2, { flor: true }), FLORES);
+    s = run(s, [
+      [0, { type: 'flor' }],
+      [0, play('1-oro')],
+      [1, { type: 'flor' }],
+      [1, play('4-copa')],
+      [2, play('4-basto')],
+      [3, { type: 'flor' }],
+      [3, { type: 'mazo' }],
+    ]);
+    // 4-5-6 de copa y de espada valen 35, más que 26: gana la del 1 (más cerca del mano).
+    expect(s.hand.florAward).toMatchObject({ team: 1, points: 6 });
+  });
+
+  it('la flor tapa el envido', () => {
+    let s = withHands(game(2, { flor: true }), FLORES);
+    s = teamApply(s, 0, { type: 'envido', call: 'envido' });
+    expect(teamAvailable(s, 1).flor).toBe(true);
+    s = teamApply(s, 1, { type: 'flor' });
+    expect(s.hand.envido.status).toBe('none');
+    expect(teamActor(s)).toBe(0);
+    expect(teamAvailable(s, 0).envido).toEqual([]);
+  });
+});
+
+describe('equipos: mazo que se gasta', () => {
+  it('con menos cartas que las que hacen falta se rearma', () => {
+    let s = game(2);
+    s = teamApply(s, 0, { type: 'mazo' });
+    s = { ...s, pool: s.pool.slice(0, 11) };
+    s = teamApply(s, 0, { type: 'nextHand' });
+    expect(s.pool).toHaveLength(40);
+    expect(s.log.some((l) => l.includes('se rearma'))).toBe(true);
+  });
+
+  it('salen las cartas tiradas', () => {
+    let s = game(2);
+    const card = s.hand.hands[0][0];
+    s = run(s, [
+      [0, play(card)],
+      [1, { type: 'mazo' }],
+      [0, { type: 'nextHand' }],
+    ]);
+    expect(s.pool).toHaveLength(39);
+    expect(s.pool).not.toContain(card);
+  });
+});
+
+describe('equipos: pica-pica', () => {
+  function toPica(): TeamState {
+    let s = game(3, { picaPica: true });
+    s.scores = [10, 8];
+    s = teamApply(s, 0, { type: 'mazo' });
+    return teamApply(s, 0, { type: 'nextHand' });
+  }
+
+  it('en 3 contra 3 se alterna con manos redondas entre 5 y 25 puntos', () => {
+    const s = toPica();
+    expect(s.hand.kind).toBe('pica');
+    expect(s.hand.mano).toBe(1);
+    expect(s.hand.duels.map((d) => d.seats)).toEqual([
+      [4, 1],
+      [2, 5],
+      [0, 3],
+    ]);
+  });
+
+  it('cada uno juega con el de enfrente, uno por vez, y los puntos van al equipo', () => {
+    let s = toPica();
+    const d = s.hand.duels[0];
+    expect(d.game!.hand.dealt).toEqual([s.hand.dealt[4], s.hand.dealt[1]]);
+    expect(teamActor(s)).toBe(1);
+    expect(teamAvailable(s, 2).playableCards).toEqual([]);
+    s = teamApply(s, 1, { type: 'mazo' });
+    expect(s.hand.phase).toBe('duelOver');
+    expect(s.scores).toEqual([11, 9]);
+    expect(teamAvailable(s, 3).nextHand).toBe(true);
+    s = teamApply(s, 0, { type: 'nextHand' });
+    expect(s.hand.duel).toBe(1);
+    expect(teamActor(s)).toBe(2);
+    s = teamApply(s, 2, { type: 'mazo' });
+    s = teamApply(s, 0, { type: 'nextHand' });
+    expect(teamActor(s)).toBe(3);
+    s = teamApply(s, 3, { type: 'mazo' });
+    expect(s.hand.phase).toBe('over');
+    expect(s.scores).toEqual([12, 10]);
+    s = teamApply(s, 0, { type: 'nextHand' });
+    expect(s.hand.kind).toBe('redondo');
+    expect(s.hand.mano).toBe(2);
+  });
+
+  it('sin pica-pica o fuera del rango, todas redondas', () => {
+    let s = game(3);
+    s.scores = [10, 8];
+    s = run(s, [
+      [0, { type: 'mazo' }],
+      [0, { type: 'nextHand' }],
+    ]);
+    expect(s.hand.kind).toBe('redondo');
+    let t = game(3, { picaPica: true });
+    t.scores = [3, 1];
+    t = run(t, [
+      [0, { type: 'mazo' }],
+      [0, { type: 'nextHand' }],
+    ]);
+    expect(t.hand.kind).toBe('redondo');
+  });
+});
+
+describe('equipos: señas y red', () => {
+  it('las señas las ven solo los compañeros', () => {
+    let s = game(2);
+    s = teamApply(s, 2, { type: 'sena', sign: 'guiño' });
+    expect(redactTeam(s, 0).hand.senas).toEqual([{ seat: 2, sign: 'guiño' }]);
+    expect(redactTeam(s, 1).hand.senas).toEqual([]);
+    expect(() => teamApply(s, 2, { type: 'sena', sign: 'bostezo' })).toThrow(IllegalAction);
+  });
+
+  it('cada uno ve solo sus cartas', () => {
+    const s = game(2);
+    const r = redactTeam(s, 1);
+    expect(r.hand.hands[1]).toEqual(s.hand.hands[1]);
+    expect(r.hand.hands[3]).toEqual([]);
+    expect(r.hand.dealt[0]).toEqual([]);
+    expect(r.seed).toBe(0);
+  });
+});
+
+/** Partidas enteras con jugadas al azar: no se traban y alguien gana. */
+describe('equipos: partidas al azar', () => {
+  function randomAction(s: TeamState, p: number, rnd: () => number): TeamAction {
+    const av = teamAvailable(s, p);
+    const options: TeamAction[] = [];
+    for (const card of av.playableCards) options.push({ type: 'play', card }, { type: 'play', card });
+    if (av.truco !== null && rnd() < 0.3) options.push({ type: 'truco' });
+    for (const call of av.envido) if (rnd() < 0.3) options.push({ type: 'envido', call });
+    if (av.quiero) options.push({ type: 'quiero' });
+    if (av.noQuiero) options.push({ type: 'noQuiero' });
+    for (const points of av.declareOptions) if (rnd() < 0.2) options.push({ type: 'declare', points });
+    if (av.declareOptions.length) options.push({ type: 'declare', points: av.declareOptions[0] });
+    if (av.sonBuenas) options.push({ type: 'sonBuenas' });
+    if (av.flor) options.push({ type: 'flor' });
+    if (av.mazo && rnd() < 0.05) options.push({ type: 'mazo' });
+    if (options.length === 0) throw new Error(`Sin jugadas para ${p} en ${s.hand.phase}`);
+    return options[Math.floor(rnd() * options.length)];
+  }
+
+  for (const [size, picaPica, flor] of [
+    [2, false, false],
+    [2, false, true],
+    [3, true, false],
+    [3, true, true],
+  ] as const) {
+    it(`${size} contra ${size}${picaPica ? ' con pica-pica' : ''}${flor ? ' con flor' : ''}`, () => {
+      let seed = 7;
+      const rnd = () => {
+        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+        return seed / 0x7fffffff;
+      };
+      for (let g = 0; g < 15; g++) {
+        let s = game(size, { picaPica, flor }, g + 1);
+        let sawPica = false;
+        for (let steps = 0; s.winner === null; steps++) {
+          if (steps > 5000) throw new Error('No termina');
+          if (s.hand.kind === 'pica') sawPica = true;
+          const a = teamActor(s);
+          if (a === null) {
+            expect(teamAvailable(s, 0).nextHand).toBe(true);
+            s = teamApply(s, 0, { type: 'nextHand' });
+            continue;
+          }
+          s = teamApply(s, a, randomAction(s, a, rnd));
+        }
+        expect(Math.max(...s.scores)).toBeGreaterThanOrEqual(30);
+        if (picaPica && g === 0) expect(sawPica).toBe(true);
+      }
+    });
+  }
+});

@@ -1,0 +1,810 @@
+/**
+ * Truco por equipos: 2 contra 2 o 3 contra 3, con cartas repartidas (truco normal).
+ * Asientos 0..n-1 alrededor de la mesa, en orden de juego; los equipos se alternan (equipo = asiento % 2), así que
+ * a tu derecha siempre hay un rival. En 3 contra 3, el de enfrente es asiento + 3 (pica-pica).
+ * El pica-pica se juega con el motor de 1 contra 1 (game.ts): tres duelos seguidos, cada uno con su envido y truco.
+ */
+import { FULL_DECK, ENVIDO_VALUES, cardName, envidoCards, envidoOf, florValue, hasFlor, isValidEnvido, power, type CardId } from './cards';
+import {
+  ENVIDO_NAMES,
+  IllegalAction,
+  TRUCO_NAMES,
+  actor as duelActor,
+  applyAction as duelApply,
+  available as duelAvailable,
+  createGame,
+  envidoNoQuieroPoints,
+  handWinner,
+  trucoValue,
+  type Available,
+} from './game';
+import type { Action, AiStyle, BazaResult, EnvidoCall, GameState, PlayerId, TrucoLevel } from './types';
+
+export type Seat = number;
+/** Equipo 0 (asientos pares) o 1 (impares). */
+export type TeamId = PlayerId;
+
+export interface TeamConfig {
+  /** Jugadores por equipo. */
+  size: 2 | 3;
+  flor: boolean;
+  /** Las cartas tiradas o mostradas salen del mazo hasta que no alcanzan para repartir. */
+  persistentDeck: boolean;
+  target: number;
+  /** 3 contra 3: entre 5 y target-5 puntos se alternan manos redondas y de pica-pica. */
+  picaPica: boolean;
+  /** Nombre de cada asiento. */
+  names: string[];
+  /** Estilo de la compu en cada asiento; null = persona. */
+  ai: (AiStyle | null)[];
+}
+
+export interface TeamAward {
+  team: TeamId;
+  points: number;
+  reason: string;
+}
+
+export interface TeamEnvido {
+  calls: EnvidoCall[];
+  lastCaller: Seat | null;
+  /** Quién tiene que responder el envido cantado. */
+  responder: Seat | null;
+  status: 'none' | 'pending' | 'declaring' | 'accepted' | 'rejected';
+  points: number;
+  /** Lo que dijo cada asiento (null = no habló: su equipo ya iba ganando). */
+  declarations: (number | 'buenas' | null)[];
+  /** A quién le toca decir sus tantos. */
+  turn: Seat | null;
+  /** El que va ganando (la declaración más alta). */
+  best: Seat | null;
+  winner: Seat | null;
+  declared: number;
+}
+
+/** Seña entre compañeros: solo la ven los de su equipo. */
+export interface Sena {
+  seat: Seat;
+  sign: string;
+}
+
+/** Pica-pica: duelo de dos que se tienen enfrente. seats[0] es del equipo 0 (jugador 0 del duelo). */
+export interface Duel {
+  seats: [Seat, Seat];
+  game: GameState | null;
+}
+
+export type TeamPhase = 'play' | 'respondTruco' | 'respondEnvido' | 'declare' | 'duelOver' | 'over';
+
+export interface TeamHand {
+  number: number;
+  mano: Seat;
+  kind: 'redondo' | 'pica';
+  turn: Seat;
+  /** Quién empezó la baza que se está jugando. */
+  starter: Seat;
+  /** Cartas tiradas por cada asiento (una por baza). */
+  played: CardId[][];
+  bazas: BazaResult[];
+  /** Quién ganó cada baza con su carta (null = parda). */
+  bazaSeats: (Seat | null)[];
+  trucoLevel: TrucoLevel;
+  /** Equipo que puede subir la apuesta (el último que quiso). null = cualquiera. */
+  trucoHolder: TeamId | null;
+  pendingTruco: { caller: Seat; responder: Seat; level: 1 | 2 | 3 } | null;
+  envido: TeamEnvido;
+  phase: TeamPhase;
+  winner: TeamId | null;
+  endReason: 'bazas' | 'noquiero' | 'mazo' | null;
+  trucoAward: TeamAward | null;
+  envidoAward: TeamAward | null;
+  florAward: TeamAward | null;
+  scored: ('flor' | 'envido' | 'truco')[];
+  dealt: CardId[][];
+  hands: CardId[][];
+  /** Cartas mostradas al final (envido o flor). */
+  shown: CardId[][];
+  florSung: boolean[];
+  senas: Sena[];
+  /** Pica-pica: los tres duelos, en orden. */
+  duels: Duel[];
+  duel: number;
+}
+
+export interface TeamState {
+  team: true;
+  config: TeamConfig;
+  scores: [number, number];
+  /** El mazo: las cartas que todavía no se vieron. */
+  pool: CardId[];
+  seed: number;
+  hand: TeamHand;
+  winner: TeamId | null;
+  log: string[];
+}
+
+export type TeamAction = Action | { type: 'sena'; sign: string };
+
+/** Señas que se pueden hacer (gestos): cada uno tiene que saber qué quiere decir cada una. */
+export const SENAS = [
+  'cejas',
+  'guiño',
+  'boca-izq',
+  'boca-der',
+  'labio',
+  'beso',
+  'boca-abierta',
+  'cachetes',
+  'cabeza',
+  'ojos-cerrados',
+  'hombros',
+] as const;
+export type SenaId = (typeof SENAS)[number];
+
+/** Cómo se ve cada seña escrita. */
+export const SENA_TEXT: Record<SenaId, string> = {
+  cejas: 'Levanta las cejas',
+  guiño: 'Guiña un ojo',
+  'boca-izq': 'Tuerce la boca a la izquierda',
+  'boca-der': 'Tuerce la boca a la derecha',
+  labio: 'Se muerde el labio',
+  beso: 'Tira un beso',
+  'boca-abierta': 'Abre la boca',
+  cachetes: 'Infla los cachetes',
+  cabeza: 'Inclina la cabeza',
+  'ojos-cerrados': 'Cierra los ojos',
+  hombros: 'Levanta los hombros',
+};
+
+export function isTeamState(s: unknown): s is TeamState {
+  return typeof s === 'object' && s !== null && (s as { team?: unknown }).team === true;
+}
+
+export const seats = (s: TeamState): number => s.config.size * 2;
+export const teamOf = (seat: Seat): TeamId => (seat % 2) as TeamId;
+export const nextSeat = (s: TeamState, seat: Seat): Seat => (seat + 1) % seats(s);
+
+export function seatName(s: TeamState, seat: Seat): string {
+  return s.config.names[seat];
+}
+
+/** "Ana y Beto" / "Ana, Beto y Caro". */
+export function teamName(s: TeamState, t: TeamId): string {
+  const names = s.config.names.filter((_, i) => teamOf(i) === t);
+  return names.length === 2 ? names.join(' y ') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+}
+
+function log(s: TeamState, msg: string): void {
+  s.log.push(msg);
+}
+
+function fail(msg: string): never {
+  throw new IllegalAction(msg);
+}
+
+function random(s: TeamState): number {
+  let t = (s.seed = (s.seed + 0x6d2b79f5) | 0);
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+function newEnvido(n: number): TeamEnvido {
+  return {
+    calls: [],
+    lastCaller: null,
+    responder: null,
+    status: 'none',
+    points: 0,
+    declarations: Array(n).fill(null),
+    turn: null,
+    best: null,
+    winner: null,
+    declared: 0,
+  };
+}
+
+function newHand(s: TeamState, number: number, mano: Seat, kind: 'redondo' | 'pica'): TeamHand {
+  const n = seats(s);
+  const empty = () => Array.from({ length: n }, () => [] as CardId[]);
+  return {
+    number,
+    mano,
+    kind,
+    turn: mano,
+    starter: mano,
+    played: empty(),
+    bazas: [],
+    bazaSeats: [],
+    trucoLevel: 0,
+    trucoHolder: null,
+    pendingTruco: null,
+    envido: newEnvido(n),
+    phase: 'play',
+    winner: null,
+    endReason: null,
+    trucoAward: null,
+    envidoAward: null,
+    florAward: null,
+    scored: [],
+    dealt: empty(),
+    hands: empty(),
+    shown: empty(),
+    florSung: Array(n).fill(false),
+    senas: [],
+    duels: [],
+    duel: 0,
+  };
+}
+
+function deal(s: TeamState): void {
+  const n = seats(s);
+  const deck = [...s.pool];
+  for (let i = 0; i < 3 * n; i++) {
+    const j = i + Math.floor(random(s) * (deck.length - i));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  const h = s.hand;
+  for (let k = 0; k < n; k++) {
+    const seat = (h.mano + k) % n;
+    h.dealt[seat] = deck.slice(3 * k, 3 * k + 3);
+    h.hands[seat] = [...h.dealt[seat]];
+  }
+  if (h.kind === 'pica') {
+    // Duelos con el de enfrente, empezando por el del mano.
+    const pairs: [Seat, Seat][] = [0, 1, 2].map((i) => {
+      const a = (h.mano + i) % n;
+      const b = (a + 3) % n;
+      return teamOf(a) === 0 ? [a, b] : [b, a];
+    });
+    h.duels = pairs.map((p) => ({ seats: p, game: null }));
+    h.duel = 0;
+    startDuel(s);
+  }
+}
+
+export function createTeamGame(config: TeamConfig, seed = Math.floor(Math.random() * 2 ** 31)): TeamState {
+  const s: TeamState = {
+    team: true,
+    config: structuredClone(config),
+    scores: [0, 0],
+    pool: [...FULL_DECK],
+    seed,
+    hand: null as unknown as TeamHand,
+    winner: null,
+    log: [],
+  };
+  s.hand = newHand(s, 1, 0, 'redondo');
+  log(s, `Mano 1 · es mano ${seatName(s, 0)}`);
+  deal(s);
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Pica-pica: duelos con el motor de 1 contra 1
+// ---------------------------------------------------------------------------
+
+/** Distancia desde el mano (0 = el mano). */
+function fromMano(s: TeamState, seat: Seat): number {
+  return (seat - s.hand.mano + seats(s)) % seats(s);
+}
+
+function startDuel(s: TeamState): void {
+  const h = s.hand;
+  const d = h.duels[h.duel];
+  const g = createGame({
+    mode: 'normal',
+    flor: s.config.flor,
+    persistentDeck: false,
+    target: s.config.target,
+    exact: false,
+    budget: null,
+    ai: null,
+    playerNames: [seatName(s, d.seats[0]), seatName(s, d.seats[1])],
+  });
+  const mano: PlayerId = fromMano(s, d.seats[0]) < fromMano(s, d.seats[1]) ? 0 : 1;
+  g.scores = [...s.scores];
+  g.pool = [...s.pool];
+  g.hand.mano = mano;
+  g.hand.turn = mano;
+  g.hand.dealt = [[...h.dealt[d.seats[0]]], [...h.dealt[d.seats[1]]]];
+  g.hand.hands = [[...h.dealt[d.seats[0]]], [...h.dealt[d.seats[1]]]];
+  g.log = [];
+  d.game = g;
+  h.phase = 'play';
+  log(s, `Pica-pica ${h.duel + 1} de 3: ${seatName(s, d.seats[0])} contra ${seatName(s, d.seats[1])}`);
+}
+
+/** El duelo terminó: se pasan los puntos y las cartas vistas al juego de equipos. */
+function finishDuel(s: TeamState): void {
+  const h = s.hand;
+  const g = h.duels[h.duel].game!;
+  s.scores = [g.scores[0], g.scores[1]];
+  s.pool = [...g.pool];
+  if (g.winner !== null) {
+    s.winner = g.winner;
+    h.phase = 'over';
+    log(s, `¡Ganan ${teamName(s, g.winner)}!`);
+    return;
+  }
+  h.phase = h.duel < h.duels.length - 1 ? 'duelOver' : 'over';
+}
+
+/** En un duelo: el jugador (0 o 1) que corresponde a ese asiento, o null si no juega este duelo. */
+export function duelPlayer(s: TeamState, seat: Seat): PlayerId | null {
+  const d = s.hand.duels[s.hand.duel];
+  if (!d) return null;
+  return d.seats[0] === seat ? 0 : d.seats[1] === seat ? 1 : null;
+}
+
+export function currentDuel(s: TeamState): Duel | null {
+  return s.hand.kind === 'pica' ? s.hand.duels[s.hand.duel] ?? null : null;
+}
+
+// ---------------------------------------------------------------------------
+// Consultas
+// ---------------------------------------------------------------------------
+
+export function teamActor(s: TeamState): Seat | null {
+  const h = s.hand;
+  if (s.winner !== null) return null;
+  if (h.kind === 'pica') {
+    if (h.phase === 'duelOver' || h.phase === 'over') return null;
+    const d = h.duels[h.duel];
+    const a = d.game ? duelActor(d.game) : null;
+    return a === null ? null : d.seats[a];
+  }
+  switch (h.phase) {
+    case 'play':
+      return h.turn;
+    case 'respondTruco':
+      return h.pendingTruco!.responder;
+    case 'respondEnvido':
+      return h.envido.responder;
+    case 'declare':
+      return h.envido.turn;
+    default:
+      return null;
+  }
+}
+
+export function teamFaltaPoints(s: TeamState): number {
+  return s.config.target - Math.max(s.scores[0], s.scores[1]);
+}
+
+function envidoQuieroPoints(s: TeamState): number {
+  const calls = s.hand.envido.calls;
+  if (calls.includes('falta')) return teamFaltaPoints(s);
+  return calls.reduce((t, c) => t + (c === 'envido' ? 2 : c === 'real' ? 3 : 0), 0);
+}
+
+function nextTrucoCall(s: TeamState, p: Seat): 1 | 2 | 3 | null {
+  const h = s.hand;
+  if (h.phase === 'play' && h.turn === p && h.trucoLevel < 3 && (h.trucoHolder === null || h.trucoHolder === teamOf(p)))
+    return (h.trucoLevel + 1) as 1 | 2 | 3;
+  if (h.phase === 'respondTruco' && h.pendingTruco!.responder === p && h.pendingTruco!.level < 3)
+    return (h.pendingTruco!.level + 1) as 2 | 3;
+  return null;
+}
+
+function envidoRaiseAllowed(calls: readonly EnvidoCall[], call: EnvidoCall): boolean {
+  if (calls.includes('falta')) return false;
+  if (call === 'falta') return true;
+  if (call === 'real') return !calls.includes('real');
+  return !calls.includes('real') && calls.filter((c) => c === 'envido').length < 2;
+}
+
+function canCallEnvido(s: TeamState, p: Seat, call: EnvidoCall): boolean {
+  const h = s.hand;
+  const e = h.envido;
+  if (h.florSung.some(Boolean)) return false;
+  if (h.phase === 'respondEnvido') return e.responder === p && envidoRaiseAllowed(e.calls, call);
+  const opening =
+    (h.phase === 'play' && h.turn === p) ||
+    // "El envido está primero": responder un truco con envido.
+    (h.phase === 'respondTruco' && h.pendingTruco!.responder === p && h.pendingTruco!.level === 1);
+  return opening && e.status === 'none' && h.bazas.length === 0 && h.played[p].length === 0 && h.trucoLevel === 0;
+}
+
+function canSingFlor(s: TeamState, p: Seat): boolean {
+  const h = s.hand;
+  if (!s.config.flor || h.florSung[p] || !hasFlor(h.dealt[p]) || h.played[p].length > 0 || h.bazas.length > 0) return false;
+  if (!(h.envido.status === 'none' || h.envido.status === 'pending')) return false;
+  if (teamActor(s) !== p) return false;
+  return h.phase === 'play' || h.phase === 'respondEnvido' || (h.phase === 'respondTruco' && h.trucoLevel === 0);
+}
+
+/** La declaración más alta hasta ahora (null = nadie dijo nada). */
+function bestValue(s: TeamState): number | null {
+  const b = s.hand.envido.best;
+  return b === null ? null : (s.hand.envido.declarations[b] as number);
+}
+
+function declareOptions(s: TeamState, p: Seat): number[] {
+  const h = s.hand;
+  if (h.phase !== 'declare' || h.envido.turn !== p) return [];
+  const best = bestValue(s);
+  return best === null ? [...ENVIDO_VALUES] : ENVIDO_VALUES.filter((n) => n > best);
+}
+
+const NONE: Available = {
+  playableCards: [],
+  truco: null,
+  envido: [],
+  quiero: false,
+  noQuiero: false,
+  declareOptions: [],
+  sonBuenas: false,
+  completableCards: [],
+  noLlego: false,
+  mazo: false,
+  flor: false,
+  nextHand: false,
+};
+
+/** Lo que puede hacer ese asiento ahora (misma forma que en 1 contra 1, para reusar botones e IA). */
+export function teamAvailable(s: TeamState, p: Seat): Available {
+  const h = s.hand;
+  const next = (h.phase === 'over' || h.phase === 'duelOver') && s.winner === null;
+  if (s.winner !== null) return NONE;
+  if (h.kind === 'pica') {
+    const d = h.duels[h.duel];
+    const q = duelPlayer(s, p);
+    if (h.phase === 'duelOver' || h.phase === 'over' || q === null || !d.game) return { ...NONE, nextHand: next };
+    return { ...duelAvailable(d.game, q), nextHand: false };
+  }
+  const isActor = teamActor(s) === p;
+  const responding = isActor && (h.phase === 'respondTruco' || h.phase === 'respondEnvido');
+  return {
+    ...NONE,
+    playableCards: h.phase === 'play' && h.turn === p ? [...h.hands[p]] : [],
+    truco: nextTrucoCall(s, p),
+    envido: (['envido', 'real', 'falta'] as const).filter((c) => canCallEnvido(s, p, c)),
+    quiero: responding,
+    noQuiero: responding,
+    declareOptions: declareOptions(s, p),
+    sonBuenas: isActor && h.phase === 'declare' && h.envido.best !== null,
+    mazo: isActor && (h.phase === 'play' || h.phase === 'respondTruco'),
+    flor: canSingFlor(s, p),
+    nextHand: next,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Acciones
+// ---------------------------------------------------------------------------
+
+function returnPhase(h: TeamHand): TeamPhase {
+  return h.pendingTruco ? 'respondTruco' : 'play';
+}
+
+export function teamApply(state: TeamState, p: Seat, action: TeamAction): TeamState {
+  const s = structuredClone(state);
+  const h = s.hand;
+  const e = h.envido;
+  const name = seatName(s, p);
+
+  if (action.type === 'nextHand') {
+    if (s.winner !== null) fail('La partida terminó');
+    if (h.phase === 'duelOver') {
+      h.duel++;
+      startDuel(s);
+      return s;
+    }
+    if (h.phase !== 'over') fail('La mano no terminó');
+    startNextHand(s);
+    return s;
+  }
+  if (s.winner !== null) fail('La partida terminó');
+
+  if (action.type === 'sena') {
+    if (!(SENAS as readonly string[]).includes(action.sign)) fail('Seña desconocida');
+    if (h.phase === 'over') fail('La mano terminó');
+    if (h.senas.filter((x) => x.seat === p).length >= 6) fail('Ya hiciste muchas señas');
+    h.senas.push({ seat: p, sign: action.sign });
+    return s;
+  }
+
+  if (teamActor(s) !== p) fail('No es tu turno');
+
+  if (h.kind === 'pica') {
+    const d = h.duels[h.duel];
+    const q = duelPlayer(s, p)!;
+    const before = d.game!.log.length;
+    d.game = duelApply(d.game!, q, action);
+    for (const line of d.game.log.slice(before)) log(s, line);
+    if (d.game.hand.phase === 'over') finishDuel(s);
+    return s;
+  }
+
+  switch (action.type) {
+    case 'play': {
+      if (h.phase !== 'play' || h.turn !== p || !h.hands[p].includes(action.card)) fail('No podés tirar esa carta');
+      playCard(s, p, action.card);
+      break;
+    }
+
+    case 'truco': {
+      const level = nextTrucoCall(s, p);
+      if (level === null) fail('No podés cantar truco ahora');
+      if (h.phase === 'respondTruco') {
+        // Subir la apuesta acepta la anterior; contesta el que había cantado.
+        const prev = h.pendingTruco!.caller;
+        h.trucoLevel = h.pendingTruco!.level;
+        h.pendingTruco = { caller: p, responder: prev, level };
+      } else {
+        h.pendingTruco = { caller: p, responder: nextSeat(s, p), level };
+      }
+      h.phase = 'respondTruco';
+      log(s, `${name} canta ${TRUCO_NAMES[level]}`);
+      break;
+    }
+
+    case 'envido': {
+      if (!canCallEnvido(s, p, action.call)) fail('No podés cantar eso ahora');
+      // Contesta el que había cantado (si es una subida o si se contestó un truco con envido), si no el de al lado.
+      e.responder =
+        h.phase === 'respondEnvido'
+          ? e.lastCaller
+          : h.phase === 'respondTruco'
+            ? h.pendingTruco!.caller
+            : nextSeat(s, p);
+      e.calls.push(action.call);
+      e.lastCaller = p;
+      e.status = 'pending';
+      h.phase = 'respondEnvido';
+      log(s, `${name} canta ${ENVIDO_NAMES[action.call]}`);
+      break;
+    }
+
+    case 'quiero': {
+      if (h.phase === 'respondTruco') {
+        h.trucoLevel = h.pendingTruco!.level;
+        h.trucoHolder = teamOf(p);
+        h.pendingTruco = null;
+        h.phase = 'play';
+        log(s, `${name}: quiero (${TRUCO_NAMES[h.trucoLevel]})`);
+      } else if (h.phase === 'respondEnvido') {
+        e.points = envidoQuieroPoints(s);
+        e.status = 'declaring';
+        e.turn = h.mano;
+        h.phase = 'declare';
+        log(s, `${name}: quiero (envido por ${e.points})`);
+      } else fail('No hay nada que querer');
+      break;
+    }
+
+    case 'noQuiero': {
+      if (h.phase === 'respondTruco') {
+        const { caller, level } = h.pendingTruco!;
+        log(s, `${name}: no quiero`);
+        endHand(s, teamOf(caller), 'noquiero', level);
+      } else if (h.phase === 'respondEnvido') {
+        e.status = 'rejected';
+        h.envidoAward = { team: teamOf(e.lastCaller!), points: envidoNoQuieroPoints(e.calls), reason: 'envido no querido' };
+        h.phase = returnPhase(h);
+        log(s, `${name}: no quiero (envido)`);
+      } else fail('No hay nada que rechazar');
+      break;
+    }
+
+    case 'declare': {
+      if (!declareOptions(s, p).includes(action.points) || !isValidEnvido(action.points)) fail('Número inválido');
+      e.declarations[p] = action.points;
+      e.best = p;
+      log(s, `${name}: ${action.points}`);
+      advanceDeclare(s);
+      break;
+    }
+
+    case 'sonBuenas': {
+      if (h.phase !== 'declare' || e.turn !== p || e.best === null) fail('No podés decir son buenas ahora');
+      e.declarations[p] = 'buenas';
+      log(s, `${name}: son buenas`);
+      advanceDeclare(s);
+      break;
+    }
+
+    case 'flor': {
+      if (!canSingFlor(s, p)) fail('No podés cantar flor');
+      h.florSung[p] = true;
+      log(s, `${name} canta flor`);
+      if (e.status === 'pending') log(s, 'Se cae el envido');
+      h.envido = newEnvido(seats(s));
+      h.phase = returnPhase(h);
+      break;
+    }
+
+    case 'mazo': {
+      if (!(h.phase === 'play' || h.phase === 'respondTruco')) fail('No te podés ir al mazo ahora');
+      log(s, `${name} se va al mazo`);
+      endHand(s, (1 - teamOf(p)) as TeamId, 'mazo', trucoValue(h.trucoLevel));
+      break;
+    }
+
+    default:
+      fail('Eso no se puede en equipos');
+  }
+  return s;
+}
+
+/** Siguiente en decir los tantos: se saltean los de un equipo que ya va ganando; se da una sola vuelta. */
+function advanceDeclare(s: TeamState): void {
+  const h = s.hand;
+  const e = h.envido;
+  const n = seats(s);
+  const bestTeam = teamOf(e.best!);
+  for (let q = (e.turn! + 1) % n; q !== h.mano; q = (q + 1) % n) {
+    if (e.declarations[q] === null && teamOf(q) !== bestTeam) {
+      e.turn = q;
+      return;
+    }
+  }
+  e.turn = null;
+  e.winner = e.best;
+  e.declared = e.declarations[e.best!] as number;
+  e.status = 'accepted';
+  h.phase = returnPhase(h);
+  log(s, `${seatName(s, e.winner!)} gana el envido si al final muestra ${e.declared}`);
+}
+
+function playCard(s: TeamState, p: Seat, card: CardId): void {
+  const h = s.hand;
+  const n = seats(s);
+  s.pool = s.pool.filter((c) => c !== card);
+  h.hands[p] = h.hands[p].filter((c) => c !== card);
+  h.played[p].push(card);
+  log(s, `${seatName(s, p)} tira el ${cardName(card)}`);
+
+  const i = h.bazas.length;
+  const next = nextSeat(s, p);
+  if (next !== h.starter) {
+    h.turn = next;
+    return;
+  }
+  // Tiraron todos: la gana la carta más alta; si las más altas son de los dos equipos, es parda.
+  const order = Array.from({ length: n }, (_, k) => (h.starter + k) % n);
+  const top = Math.max(...order.map((q) => power(h.played[q][i])));
+  const tops = order.filter((q) => power(h.played[q][i]) === top);
+  const teams = new Set(tops.map(teamOf));
+  const result: BazaResult = teams.size === 1 ? teamOf(tops[0]) : 'parda';
+  const by = result === 'parda' ? null : tops[0];
+  h.bazas.push(result);
+  h.bazaSeats.push(by);
+  log(s, `Baza ${i + 1}: ${by === null ? 'parda' : `la gana ${seatName(s, by)}`}`);
+
+  const winner = handWinner(h.bazas, teamOf(h.mano));
+  if (winner !== null) {
+    endHand(s, winner, 'bazas', trucoValue(h.trucoLevel));
+    return;
+  }
+  // Empieza la siguiente el que ganó la baza; si fue parda, el mano.
+  h.starter = by ?? h.mano;
+  h.turn = h.starter;
+}
+
+function reveal(s: TeamState, p: Seat, cards: readonly CardId[]): void {
+  const h = s.hand;
+  const fresh = cards.filter((c) => !h.played[p].includes(c) && !h.shown[p].includes(c));
+  if (fresh.length === 0) return;
+  h.shown[p].push(...fresh);
+  s.pool = s.pool.filter((c) => !fresh.includes(c));
+  log(s, `${seatName(s, p)} muestra ${fresh.map((c) => `el ${cardName(c)}`).join(' y ')}`);
+}
+
+function endHand(s: TeamState, winner: TeamId, reason: 'bazas' | 'noquiero' | 'mazo', points: number): void {
+  const h = s.hand;
+  h.winner = winner;
+  h.endReason = reason;
+  h.pendingTruco = null;
+  const why = reason === 'bazas' ? 'mano' : reason === 'noquiero' ? 'truco no querido' : 'se fueron al mazo';
+  h.trucoAward = { team: winner, points, reason: why };
+  resolveFlor(s);
+  resolveEnvido(s);
+  finalizeHand(s);
+}
+
+/** Si cantó flor un solo equipo: 3 por cada flor. Si cantaron los dos: la flor más alta se lleva 6. */
+function resolveFlor(s: TeamState): void {
+  const h = s.hand;
+  const sung = h.florSung.map((x, i) => (x ? i : -1)).filter((i) => i >= 0);
+  if (sung.length === 0) return;
+  for (const p of sung) reveal(s, p, h.dealt[p]);
+  const teams = new Set(sung.map(teamOf));
+  if (teams.size === 1) {
+    const t = teamOf(sung[0]);
+    h.florAward = { team: t, points: 3 * sung.length, reason: sung.length > 1 ? `${sung.length} flores` : 'flor' };
+    return;
+  }
+  // Empate: gana la más cerca del mano.
+  const best = [...sung].sort((a, b) => florValue(h.dealt[b]) - florValue(h.dealt[a]) || fromMano(s, a) - fromMano(s, b))[0];
+  h.florAward = { team: teamOf(best), points: 6, reason: `flor contra flor (${seatName(s, best)}, ${florValue(h.dealt[best])})` };
+}
+
+/** El que ganó el envido muestra sus cartas: tienen que dar exactamente lo que dijo. */
+function resolveEnvido(s: TeamState): void {
+  const h = s.hand;
+  const e = h.envido;
+  if (e.status !== 'accepted') return;
+  const w = e.winner!;
+  const real = envidoOf(h.dealt[w]);
+  if (real === e.declared) {
+    reveal(s, w, envidoCards(h.dealt[w]));
+    h.envidoAward = { team: teamOf(w), points: e.points, reason: `envido (${seatName(s, w)} mostró ${real})` };
+  } else {
+    log(s, `${seatName(s, w)} no puede mostrar ${e.declared}`);
+    h.envidoAward = {
+      team: (1 - teamOf(w)) as TeamId,
+      points: e.points,
+      reason: `envido (${seatName(s, w)} no tenía ${e.declared})`,
+    };
+  }
+}
+
+function finalizeHand(s: TeamState): void {
+  const h = s.hand;
+  h.phase = 'over';
+  const awards: ['flor' | 'envido' | 'truco', TeamAward | null][] = [
+    ['flor', h.florAward],
+    ['envido', h.envidoAward],
+    ['truco', h.trucoAward],
+  ];
+  for (const [kind, a] of awards) {
+    if (!a) continue;
+    s.scores[a.team] += a.points;
+    h.scored.push(kind);
+    log(s, `${teamName(s, a.team)} suman ${a.points} (${a.reason})`);
+    if (s.scores[a.team] >= s.config.target) {
+      s.winner = a.team;
+      log(s, `¡Ganan ${teamName(s, a.team)}!`);
+      return;
+    }
+  }
+}
+
+/** 3 contra 3 con pica-pica: entre 5 y target-5 puntos se alterna una mano redonda y una de pica-pica. */
+export function nextKind(s: TeamState): 'redondo' | 'pica' {
+  const { size, picaPica, target } = s.config;
+  const top = Math.max(...s.scores);
+  if (size !== 3 || !picaPica || top < 5 || top >= target - 5) return 'redondo';
+  return s.hand.kind === 'redondo' ? 'pica' : 'redondo';
+}
+
+function startNextHand(s: TeamState): void {
+  const n = seats(s);
+  const mano = (s.hand.mano + 1) % n;
+  const number = s.hand.number + 1;
+  const kind = nextKind(s);
+  if (!s.config.persistentDeck) {
+    s.pool = [...FULL_DECK];
+  } else if (s.pool.length < 3 * n) {
+    s.pool = [...FULL_DECK];
+    log(s, `Quedaban menos de ${3 * n} cartas: se rearma el mazo`);
+  }
+  s.hand = newHand(s, number, mano, kind);
+  log(s, `Mano ${number}${kind === 'pica' ? ' (pica-pica)' : ''} · es mano ${seatName(s, mano)}`);
+  deal(s);
+}
+
+/** Lo que puede ver `viewer` (en red): sin las cartas de los otros ni la semilla; las señas, solo las de su equipo. */
+export function redactTeam(s: TeamState, viewer: Seat): TeamState {
+  const t = structuredClone(s);
+  t.seed = 0;
+  const h = t.hand;
+  for (let q = 0; q < seats(t); q++) {
+    if (q === viewer) continue;
+    h.hands[q] = [];
+    h.dealt[q] = [];
+  }
+  h.senas = h.senas.filter((x) => teamOf(x.seat) === teamOf(viewer));
+  for (const d of h.duels) {
+    if (!d.game) continue;
+    for (const i of [0, 1] as const) {
+      if (d.seats[i] === viewer) continue;
+      if (d.game.hand.hands) d.game.hand.hands[i] = [];
+      if (d.game.hand.dealt) d.game.hand.dealt[i] = [];
+    }
+    d.game.seed = 0;
+  }
+  return t;
+}

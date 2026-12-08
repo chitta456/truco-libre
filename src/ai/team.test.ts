@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import type { CardId } from '../engine/cards';
+import { createTeamGame, teamActor, teamApply, type TeamConfig, type TeamState } from '../engine/team';
+import type { AiStyle } from '../engine/types';
+import { decideTeam, decideTeamRaw } from './team';
+
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function config(size: 2 | 3, overrides: Partial<TeamConfig> = {}): TeamConfig {
+  const n = size * 2;
+  return {
+    size,
+    flor: false,
+    persistentDeck: true,
+    target: 30,
+    picaPica: false,
+    names: Array.from({ length: n }, (_, i) => `J${i}`),
+    ai: Array(n).fill('calculadora'),
+    ...overrides,
+  };
+}
+
+function withHands(s: TeamState, hands: CardId[][]): TeamState {
+  const t = structuredClone(s);
+  t.hand.dealt = hands.map((h) => [...h]);
+  t.hand.hands = hands.map((h) => [...h]);
+  return t;
+}
+
+function selfPlay(cfg: TeamConfig, seed: number) {
+  const rng = seeded(seed);
+  let s = createTeamGame(cfg, seed);
+  let actions = 0;
+  let slowest = 0;
+  while (s.winner === null && actions < 3000) {
+    const a = teamActor(s);
+    if (a === null) {
+      s = teamApply(s, 0, { type: 'nextHand' });
+      continue;
+    }
+    const style = cfg.ai[a] as AiStyle;
+    const t0 = performance.now();
+    const action = decideTeam(s, a, { style, rng });
+    slowest = Math.max(slowest, performance.now() - t0);
+    expect(action).not.toBeNull();
+    s = teamApply(s, a, action!);
+    actions++;
+  }
+  return { s, actions, slowest };
+}
+
+describe('IA de equipos: partidas enteras', () => {
+  for (const [name, cfg] of [
+    ['2 contra 2', config(2)],
+    ['2 contra 2 con flor, pícaras contra calculadoras', config(2, { flor: true, ai: ['picara', 'calculadora', 'picara', 'calculadora'] })],
+    ['3 contra 3 con pica-pica', config(3, { picaPica: true })],
+    ['3 contra 3 con flor a 15', config(3, { flor: true, target: 15 })],
+  ] as const) {
+    it(name, () => {
+      const { s, slowest } = selfPlay(cfg as TeamConfig, 3);
+      expect(s.winner).not.toBeNull();
+      expect(slowest).toBeLessThan(3000);
+    });
+  }
+});
+
+describe('IA de equipos: decisiones', () => {
+  it('si el compañero va ganando la baza tira la más baja', () => {
+    let s = withHands(createTeamGame(config(2), 5), [
+      ['1-espada', '4-oro', '5-oro'],
+      ['4-copa', '5-copa', '6-copa'],
+      ['3-oro', '7-basto', '12-copa'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = teamApply(s, 0, { type: 'play', card: '1-espada' });
+    s = teamApply(s, 1, { type: 'play', card: '4-copa' });
+    let a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
+    if (a?.type === 'truco') {
+      s = teamApply(teamApply(s, 2, a), 3, { type: 'quiero' });
+      a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
+    }
+    expect(a).toEqual({ type: 'play', card: '7-basto' });
+  });
+
+  it('si el rival va ganando la mata con la más baja que alcanza', () => {
+    let s = withHands(createTeamGame(config(2), 5), [
+      ['4-oro', '5-oro', '6-oro'],
+      ['3-copa', '5-copa', '6-copa'],
+      ['1-espada', '1-copa', '12-basto'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = teamApply(s, 0, { type: 'play', card: '4-oro' });
+    s = teamApply(s, 1, { type: 'play', card: '3-copa' });
+    let a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
+    if (a?.type === 'truco') {
+      s = teamApply(teamApply(s, 2, a), 3, { type: 'quiero' });
+      a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
+    }
+    expect(a).toEqual({ type: 'play', card: '1-espada' });
+  });
+
+  it('con 33 quiere el envido', () => {
+    let s = withHands(createTeamGame(config(2), 5), [
+      ['4-oro', '5-oro', '6-basto'],
+      ['7-copa', '6-copa', '1-espada'],
+      ['1-basto', '1-copa', '12-basto'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = teamApply(s, 0, { type: 'envido', call: 'envido' });
+    const a = decideTeamRaw(s, 1, { style: 'calculadora', rng: seeded(1) });
+    expect(a?.type === 'quiero' || a?.type === 'envido').toBe(true);
+  });
+
+  it('declara sus tantos de verdad o dice son buenas', () => {
+    let s = withHands(createTeamGame(config(2), 5), [
+      ['4-oro', '5-oro', '6-basto'], // 29
+      ['7-copa', '6-copa', '1-espada'], // 33
+      ['1-basto', '1-copa', '12-basto'], // 21
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = teamApply(s, 0, { type: 'envido', call: 'envido' });
+    s = teamApply(s, 1, { type: 'quiero' });
+    expect(decideTeamRaw(s, 0, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'declare', points: 29 });
+    s = teamApply(s, 0, { type: 'declare', points: 29 });
+    expect(decideTeamRaw(s, 1, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'declare', points: 33 });
+    s = teamApply(s, 1, { type: 'declare', points: 33 });
+    expect(decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'sonBuenas' });
+  });
+
+  it('con las dos mejores cartas del equipo canta o quiere el truco', () => {
+    let s = withHands(createTeamGame(config(2), 5), [
+      ['1-espada', '1-basto', '7-espada'],
+      ['4-copa', '5-copa', '6-copa'],
+      ['3-oro', '7-basto', '12-copa'],
+      ['4-espada', '5-espada', '6-espada'],
+    ]);
+    s = teamApply(s, 0, { type: 'play', card: '7-espada' });
+    s = teamApply(s, 1, { type: 'truco' });
+    const a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
+    expect(['quiero', 'truco']).toContain(a?.type);
+  });
+});
