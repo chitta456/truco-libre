@@ -126,6 +126,10 @@ export function bubbleOf(e: GameEvent): Omit<Bubble, 'id'> | null {
       return { player: e.player, kind: 'mazo', text: 'Me voy al mazo' };
     case 'sena':
       return { player: e.player, kind: 'sena', text: `${SENA_ICON[e.sign as SenaId]} ${SENA_SHORT[e.sign as SenaId]}` };
+    case 'ask':
+      return { player: e.player, kind: 'sena', text: '¿Tienen tantos?' };
+    case 'tell':
+      return { player: e.player, kind: 'sena', text: e.points === null ? 'Poco' : `Tengo ${e.points}` };
     default:
       return null;
   }

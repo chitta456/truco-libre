@@ -68,6 +68,12 @@ export interface TeamEnvido {
  */
 export type TeamAnswer = { type: 'quiero' } | { type: 'noQuiero' } | { type: 'truco' } | { type: 'envido'; call: EnvidoCall };
 
+/** Uno le pregunta a sus compañeros si tienen tantos (solo lo ve su equipo). replies: por asiento; null = no contestó. */
+export interface TeamAsk {
+  seat: Seat;
+  replies: (number | 'poco' | null)[];
+}
+
 /** Seña entre compañeros: solo la ven los de su equipo. */
 export interface Sena {
   seat: Seat;
@@ -117,6 +123,10 @@ export interface TeamHand {
    * de ese equipo; con un canto nuevo (no una subida) se borran todas.
    */
   answers: (TeamAnswer | null)[];
+  /** El que dijo lo que valió en la última votación (de él sale el globo para los demás). */
+  answerWinner: Seat | null;
+  /** Preguntas de tantos entre compañeros. */
+  asks: TeamAsk[];
   /** Pica-pica: los tres duelos, en orden. */
   duels: Duel[];
   duel: number;
@@ -134,7 +144,13 @@ export interface TeamState {
   log: string[];
 }
 
-export type TeamAction = Action | { type: 'sena'; sign: string };
+export type TeamAction =
+  | Action
+  | { type: 'sena'; sign: string }
+  /** Preguntarles a los compañeros si tienen tantos. */
+  | { type: 'ask' }
+  /** Contestar la pregunta: tus tantos de verdad, o null = "poco". */
+  | { type: 'tell'; points: number | null };
 
 /**
  * Señas (gestos) entre compañeros. En la pantalla solo se ve el gesto: qué quiere decir cada una hay que saberlo
@@ -305,6 +321,8 @@ function newHand(s: TeamState, number: number, mano: Seat, kind: 'redondo' | 'pi
     florSung: Array(n).fill(false),
     senas: [],
     answers: Array(n).fill(null),
+    answerWinner: null,
+    asks: [],
     duels: [],
     duel: 0,
   };
@@ -360,6 +378,11 @@ export function createTeamGame(config: TeamConfig, seed = Math.floor(Math.random
 /** Distancia desde el mano (0 = el mano). */
 function fromMano(s: TeamState, seat: Seat): number {
   return (seat - s.hand.mano + seats(s)) % seats(s);
+}
+
+/** Los "pies": el último y el anteúltimo en tirar en la mano (uno de cada equipo). Son los únicos que cantan envido. */
+export function isPie(s: TeamState, seat: Seat): boolean {
+  return fromMano(s, seat) >= seats(s) - 2;
 }
 
 function startDuel(s: TeamState): void {
@@ -510,7 +533,9 @@ function canCallEnvido(s: TeamState, p: Seat, call: EnvidoCall): boolean {
     (h.phase === 'play' && h.turn === p) ||
     // "El envido está primero": responder un truco con envido.
     (h.phase === 'respondTruco' && pendingAnswers(s).includes(p) && h.pendingTruco!.level === 1);
-  return opening && e.status === 'none' && h.bazas.length === 0 && h.played[p].length === 0 && h.trucoLevel === 0;
+  return (
+    opening && isPie(s, p) && e.status === 'none' && h.bazas.length === 0 && h.played[p].length === 0 && h.trucoLevel === 0
+  );
 }
 
 function canSingFlor(s: TeamState, p: Seat): boolean {
@@ -519,6 +544,22 @@ function canSingFlor(s: TeamState, p: Seat): boolean {
   if (!(h.envido.status === 'none' || h.envido.status === 'pending')) return false;
   if (!teamActors(s).includes(p)) return false;
   return h.phase === 'play' || h.phase === 'respondEnvido' || (h.phase === 'respondTruco' && h.trucoLevel === 0);
+}
+
+/** Se puede preguntar tantos mientras el envido se puede cantar o está cantado (una vez por mano cada uno). */
+export function canAsk(s: TeamState, p: Seat): boolean {
+  const h = s.hand;
+  if (s.winner !== null || h.kind !== 'redondo' || h.phase === 'over') return false;
+  if (h.bazas.length > 0 || h.florSung.some(Boolean)) return false;
+  if (!(h.envido.status === 'none' || h.envido.status === 'pending')) return false;
+  return !(h.asks ?? []).some((a) => a.seat === p);
+}
+
+/** La pregunta de un compañero que todavía no contestaste. */
+export function pendingAsk(s: TeamState, p: Seat): TeamAsk | null {
+  const h = s.hand;
+  if (h.phase === 'over' || s.winner !== null) return null;
+  return (h.asks ?? []).find((a) => a.seat !== p && teamOf(a.seat) === teamOf(p) && a.replies[p] === null) ?? null;
 }
 
 /** La declaración más alta hasta ahora (null = nadie dijo nada). */
@@ -637,23 +678,18 @@ function answer(s: TeamState, p: Seat, action: Extract<TeamAction, { type: 'quie
   const h = s.hand;
   const e = h.envido;
   let a: TeamAnswer;
-  let said: string;
   if (action.type === 'truco') {
-    const level = nextTrucoCall(s, p);
-    if (level === null) fail('No podés cantar truco ahora');
+    if (nextTrucoCall(s, p) === null) fail('No podés cantar truco ahora');
     a = { type: 'truco' };
-    said = TRUCO_NAMES[level];
   } else if (action.type === 'envido') {
     if (!canCallEnvido(s, p, action.call)) fail('No podés cantar eso ahora');
     a = { type: 'envido', call: action.call };
-    said = ENVIDO_NAMES[action.call];
   } else {
     a = { type: action.type };
-    said = action.type === 'quiero' ? 'quiero' : 'no quiero';
   }
   const order = answerOrder(s, firstAnswerer(s)!);
+  // Es una votación privada del equipo: no queda en el historial (que ven todos).
   h.answers[p] = a;
-  log(s, `${seatName(s, p)}: ${said}`);
   if (pendingAnswers(s).length > 0) return;
 
   // Contestaron todos: vale lo más fuerte (si empatan, el primero en contestar según el orden de la mesa).
@@ -661,13 +697,15 @@ function answer(s: TeamState, p: Seat, action: Extract<TeamAction, { type: 'quie
   for (const q of order) if (ANSWER_RANK(h.answers[q]!) > ANSWER_RANK(h.answers[w]!)) w = q;
   const win = h.answers[w]!;
   const truco = h.phase === 'respondTruco';
+  const name = seatName(s, w);
+  h.answerWinner = w;
   switch (win.type) {
     case 'truco':
-      log(s, `Vale lo de ${seatName(s, w)}: ${TRUCO_NAMES[h.pendingTruco!.level + 1]}`);
+      log(s, `${name} canta ${TRUCO_NAMES[h.pendingTruco!.level + 1]}`);
       callTruco(s, w, true);
       break;
     case 'envido':
-      log(s, `Vale lo de ${seatName(s, w)}: ${ENVIDO_NAMES[win.call]}`);
+      log(s, `${name} canta ${ENVIDO_NAMES[win.call]}`);
       callEnvido(s, w, win.call, true);
       break;
     case 'quiero':
@@ -676,24 +714,24 @@ function answer(s: TeamState, p: Seat, action: Extract<TeamAction, { type: 'quie
         h.trucoHolder = teamOf(w);
         h.pendingTruco = null;
         h.phase = 'play';
-        log(s, `Quieren el ${TRUCO_NAMES[h.trucoLevel]}`);
+        log(s, `${name}: quiero (${TRUCO_NAMES[h.trucoLevel]})`);
       } else {
         e.points = envidoQuieroPoints(s);
         e.status = 'declaring';
         e.turn = h.mano;
         h.phase = 'declare';
-        log(s, `Quieren el envido (por ${e.points})`);
+        log(s, `${name}: quiero (envido por ${e.points})`);
       }
       break;
     case 'noQuiero':
       if (truco) {
         const { caller, level } = h.pendingTruco!;
-        log(s, `No quieren el ${TRUCO_NAMES[level]}`);
+        log(s, `${name}: no quiero`);
         endHand(s, teamOf(caller), 'noquiero', level);
       } else {
         e.status = 'rejected';
         h.envidoAward = { team: teamOf(e.lastCaller!), points: envidoNoQuieroPoints(e.calls), reason: 'envido no querido' };
-        log(s, 'No quieren el envido');
+        log(s, `${name}: no quiero (envido)`);
         backFromEnvido(s);
       }
       break;
@@ -718,6 +756,20 @@ export function teamApply(state: TeamState, p: Seat, action: TeamAction): TeamSt
     return s;
   }
   if (s.winner !== null) fail('La partida terminó');
+
+  h.asks ??= [];
+  if (action.type === 'ask') {
+    if (!canAsk(s, p)) fail('No podés preguntar ahora');
+    h.asks.push({ seat: p, replies: Array(seats(s)).fill(null) });
+    return s;
+  }
+  if (action.type === 'tell') {
+    const q = pendingAsk(s, p);
+    if (!q) fail('Nadie te preguntó');
+    if (action.points !== null && action.points !== envidoOf(h.dealt[p])) fail('A tu compañero decile tus tantos de verdad');
+    q.replies[p] = action.points ?? 'poco';
+    return s;
+  }
 
   if (action.type === 'sena') {
     if (!(SENAS as readonly string[]).includes(action.sign)) fail('Seña desconocida');
@@ -985,6 +1037,9 @@ export function redactTeam(s: TeamState, viewer: Seat): TeamState {
     h.dealt[q] = [];
   }
   h.senas = h.senas.filter((x) => teamOf(x.seat) === teamOf(viewer));
+  // Lo que vota cada uno y las preguntas de tantos quedan dentro del equipo.
+  h.answers = (h.answers ?? []).map((a, q) => (teamOf(q) === teamOf(viewer) ? a : null));
+  h.asks = (h.asks ?? []).filter((a) => teamOf(a.seat) === teamOf(viewer));
   for (const d of h.duels) {
     if (!d.game) continue;
     for (const i of [0, 1] as const) {

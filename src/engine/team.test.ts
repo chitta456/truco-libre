@@ -5,6 +5,8 @@ import {
   createTeamGame,
   senaMatches,
   senasFor,
+  canAsk,
+  pendingAsk,
   redactTeam,
   teamActor,
   teamActors,
@@ -230,9 +232,11 @@ describe('equipos: envido', () => {
   it('se dicen los tantos en ronda y hablan solo los del equipo que va perdiendo', () => {
     let s = withHands(game(2), ENVIDO_HANDS);
     s = run(s, [
-      [0, { type: 'envido', call: 'envido' }],
-      [1, { type: 'quiero' }],
-      [3, { type: 'noQuiero' }],
+      [0, play('4-basto')],
+      [1, play('4-copa')],
+      [2, { type: 'envido', call: 'envido' }],
+      [3, { type: 'quiero' }],
+      [1, { type: 'noQuiero' }],
     ]);
     expect(s.hand.phase).toBe('declare');
     expect(teamActor(s)).toBe(0);
@@ -247,34 +251,51 @@ describe('equipos: envido', () => {
     s = teamApply(s, 3, { type: 'sonBuenas' });
     expect(s.hand.phase).toBe('play');
     expect(s.hand.envido.winner).toBe(2);
-    expect(teamActor(s)).toBe(0);
+    expect(teamActor(s)).toBe(2);
 
     s = run(s, [
-      [0, play('7-oro')],
-      [1, play('1-espada')],
       [2, play('7-espada')],
       [3, play('3-oro')],
-      [1, play('6-copa')],
       [2, play('1-basto')],
       [3, play('5-basto')],
       [0, play('12-oro')],
+      [1, play('1-espada')],
+      [1, play('6-copa')],
       [2, play('5-espada')],
       [3, play('2-basto')],
-      [0, play('4-basto')],
-      [1, play('4-copa')],
+      [0, play('7-oro')],
     ]);
     expect(s.hand.phase).toBe('over');
     expect(s.hand.envidoAward).toMatchObject({ team: 0, points: 2 });
-    expect(s.hand.trucoAward).toMatchObject({ team: 1, points: 1 });
-    expect(s.scores).toEqual([2, 1]);
+    expect(s.hand.trucoAward).toMatchObject({ team: 0, points: 1 });
+    expect(s.scores).toEqual([3, 0]);
   });
 
+  it('el envido lo cantan solo los pies (el último y el anteúltimo)', () => {
+    let s = game(2);
+    expect(teamAvailable(s, 0).envido).toEqual([]);
+    s = teamApply(s, 0, play(s.hand.hands[0][0]));
+    expect(teamAvailable(s, 1).envido).toEqual([]);
+    s = teamApply(s, 1, play(s.hand.hands[1][0]));
+    expect(teamAvailable(s, 2).envido).toContain('envido');
+    s = teamApply(s, 2, play(s.hand.hands[2][0]));
+    expect(teamAvailable(s, 3).envido).toContain('envido');
+    // En 3 contra 3, los pies son los dos últimos desde el mano.
+    let t = game(3);
+    for (const q of [0, 1, 2, 3]) {
+      expect(teamAvailable(t, q).envido).toEqual([]);
+      t = teamApply(t, q, play(t.hand.hands[q][0]));
+    }
+    expect(teamAvailable(t, 4).envido).toContain('envido');
+  });
   it('si el que va ganando ya es de tu equipo no hablás', () => {
     let s = withHands(game(2), ENVIDO_HANDS);
     s = run(s, [
-      [0, { type: 'envido', call: 'envido' }],
-      [1, { type: 'quiero' }],
-      [3, { type: 'noQuiero' }],
+      [0, play('4-basto')],
+      [1, play('4-copa')],
+      [2, { type: 'envido', call: 'envido' }],
+      [3, { type: 'quiero' }],
+      [1, { type: 'noQuiero' }],
       [0, { type: 'declare', points: 27 }],
       [1, { type: 'sonBuenas' }],
     ]);
@@ -283,28 +304,31 @@ describe('equipos: envido', () => {
     s = teamApply(s, 3, { type: 'sonBuenas' });
     expect(s.hand.envido.winner).toBe(0);
   });
-
   it('si el que gana mintió, al mostrar pierde el envido', () => {
     let s = withHands(game(2), ENVIDO_HANDS);
     s = run(s, [
-      [0, { type: 'envido', call: 'envido' }],
+      [0, play('4-basto')],
+      [1, play('4-copa')],
+      [2, { type: 'envido', call: 'envido' }],
+      [3, { type: 'quiero' }],
       [1, { type: 'quiero' }],
-      [3, { type: 'noQuiero' }],
       [0, { type: 'declare', points: 33 }],
       [1, { type: 'sonBuenas' }],
       [3, { type: 'sonBuenas' }],
-      [0, { type: 'mazo' }],
+      [2, { type: 'mazo' }],
     ]);
     expect(s.hand.envidoAward).toMatchObject({ team: 1, points: 2 });
     expect(s.scores).toEqual([0, 3]);
   });
-
-  it('el envido está primero: contestar un truco con envido', () => {
+  it('el envido está primero: contestar un truco con envido (solo el pie)', () => {
     let s = withHands(game(2), ENVIDO_HANDS);
+    s = teamApply(s, 0, { type: 'truco' });
+    // El 1 no es pie: no puede contestar con envido; el 3 sí.
+    expect(teamAvailable(s, 1).envido).toEqual([]);
+    expect(teamAvailable(s, 3).envido).toContain('envido');
     s = run(s, [
-      [0, { type: 'truco' }],
-      [3, { type: 'quiero' }],
-      [1, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+      [3, { type: 'envido', call: 'envido' }],
     ]);
     // Vale el envido (está primero): lo contesta el equipo del que cantó truco.
     expect(teamActors(s)).toEqual([0, 2]);
@@ -316,53 +340,98 @@ describe('equipos: envido', () => {
       [2, { type: 'declare', points: 32 }],
       [3, { type: 'sonBuenas' }],
     ]);
-    // Después del envido el truco se contesta de nuevo: el quiero del 3 ya no vale.
+    // Después del envido el truco se contesta de nuevo: el quiero del 1 ya no vale.
     expect(s.hand.phase).toBe('respondTruco');
     expect(teamActors(s)).toEqual([1, 3]);
   });
-
   it('subir el envido lo contesta el equipo del que lo había cantado', () => {
     let s = game(2);
     s = run(s, [
-      [0, { type: 'envido', call: 'envido' }],
-      [1, { type: 'envido', call: 'real' }],
-      [3, { type: 'noQuiero' }],
+      [0, play(s.hand.hands[0][0])],
+      [1, play(s.hand.hands[1][0])],
+      [2, { type: 'envido', call: 'envido' }],
+      [3, { type: 'envido', call: 'real' }],
+      [1, { type: 'noQuiero' }],
     ]);
-    expect(teamActors(s)).toEqual([0, 2]);
+    expect(s.hand.envido.lastCaller).toBe(3);
+    expect(teamActors(s)).toEqual([2, 0]);
     s = run(s, [
-      [2, { type: 'noQuiero' }],
       [0, { type: 'noQuiero' }],
+      [2, { type: 'noQuiero' }],
     ]);
     expect(s.hand.envidoAward).toMatchObject({ team: 1, points: 2 });
   });
-
   it('uno quiere, otro no quiere y otro sube: vale la subida', () => {
     let s = game(3);
+    for (const q of [0, 1, 2, 3]) s = teamApply(s, q, play(s.hand.hands[q][0]));
     s = run(s, [
-      [0, { type: 'envido', call: 'envido' }],
-      [1, { type: 'quiero' }],
-      [3, { type: 'noQuiero' }],
+      [4, { type: 'envido', call: 'envido' }],
+      [5, { type: 'quiero' }],
+      [1, { type: 'noQuiero' }],
     ]);
     expect(s.hand.phase).toBe('respondEnvido');
-    s = teamApply(s, 5, { type: 'envido', call: 'real' });
+    s = teamApply(s, 3, { type: 'envido', call: 'real' });
     expect(s.hand.envido.calls).toEqual(['envido', 'real']);
-    expect(s.hand.envido.lastCaller).toBe(5);
-    expect(teamActors(s)).toEqual([0, 2, 4]);
+    expect(s.hand.envido.lastCaller).toBe(3);
+    expect(teamActors(s)).toEqual([4, 0, 2]);
     // Si dos suben distinto, vale la más alta.
     s = run(s, [
-      [0, { type: 'quiero' }],
-      [2, { type: 'envido', call: 'falta' }],
-      [4, { type: 'noQuiero' }],
+      [4, { type: 'quiero' }],
+      [0, { type: 'envido', call: 'falta' }],
+      [2, { type: 'noQuiero' }],
     ]);
     expect(s.hand.envido.calls).toEqual(['envido', 'real', 'falta']);
-    expect(teamActors(s)).toEqual([5, 1, 3]);
+    expect(teamActors(s)).toEqual([3, 5, 1]);
   });
 
+  it('la votación es privada: el historial y los rivales ven solo el resultado', () => {
+    let s = game(2);
+    s = teamApply(s, 0, { type: 'truco' });
+    const before = s.log.length;
+    s = teamApply(s, 1, { type: 'noQuiero' });
+    expect(s.log.length).toBe(before);
+    // El rival (0) no ve lo que votó el 1; su compañero (3) sí.
+    expect(redactTeam(s, 0).hand.answers[1]).toBeNull();
+    expect(redactTeam(s, 3).hand.answers[1]).toEqual({ type: 'noQuiero' });
+    s = teamApply(s, 3, { type: 'quiero' });
+    expect(s.hand.answerWinner).toBe(3);
+    expect(s.log[s.log.length - 1]).toContain(s.config.names[3]);
+  });
+
+  it('preguntar tantos a los compañeros: contestan en privado, la verdad o "poco"', () => {
+    let s = withHands(game(3), [
+      ['7-oro', '12-oro', '4-basto'], // 27
+      ['6-copa', '4-copa', '1-espada'],
+      ['7-espada', '5-espada', '1-basto'], // 32
+      ['5-basto', '2-basto', '3-oro'],
+      ['1-copa', '10-basto', '2-oro'], // 2
+      ['4-espada', '5-oro', '6-basto'],
+    ]);
+    s = teamApply(s, 0, { type: 'ask' });
+    expect(() => teamApply(s, 0, { type: 'ask' })).toThrow();
+    expect(pendingAsk(s, 2)?.seat).toBe(0);
+    expect(pendingAsk(s, 1)).toBeNull();
+    expect(() => teamApply(s, 2, { type: 'tell', points: 33 })).toThrow();
+    s = teamApply(s, 2, { type: 'tell', points: 32 });
+    s = teamApply(s, 4, { type: 'tell', points: null });
+    expect(s.hand.asks[0].replies).toEqual([null, null, 32, null, 'poco', null]);
+    expect(pendingAsk(s, 2)).toBeNull();
+    // Los rivales no ven la pregunta.
+    expect(redactTeam(s, 1).hand.asks).toEqual([]);
+    expect(redactTeam(s, 4).hand.asks).toHaveLength(1);
+    // Pasada la primera baza ya no se pregunta.
+    for (let q = 0; q < 6; q++) s = teamApply(s, teamActor(s)!, play(s.hand.hands[teamActor(s)!][0]));
+    expect(canAsk(s, 1)).toBe(false);
+  });
   it('se canta en la primera baza, antes de tirar', () => {
     let s = game(2);
     s = teamApply(s, 0, play(s.hand.hands[0][0]));
-    expect(teamAvailable(s, 1).envido).toContain('envido');
-    expect(teamAvailable(s, 0).envido).toEqual([]);
+    s = teamApply(s, 1, play(s.hand.hands[1][0]));
+    s = teamApply(s, 2, play(s.hand.hands[2][0]));
+    expect(teamAvailable(s, 3).envido).toContain('envido');
+    expect(teamAvailable(s, 2).envido).toEqual([]);
+    s = teamApply(s, 3, play(s.hand.hands[3][0]));
+    expect(teamAvailable(s, teamActor(s)!).envido).toEqual([]);
   });
 });
 
@@ -405,12 +474,16 @@ describe('equipos: flor', () => {
 
   it('la flor tapa el envido', () => {
     let s = withHands(game(2, { flor: true }), FLORES);
-    s = teamApply(s, 0, { type: 'envido', call: 'envido' });
-    expect(teamAvailable(s, 1).flor).toBe(true);
-    s = teamApply(s, 1, { type: 'flor' });
+    s = run(s, [
+      [0, play('1-oro')],
+      [1, play('4-copa')],
+      [2, { type: 'envido', call: 'envido' }],
+    ]);
+    expect(teamAvailable(s, 3).flor).toBe(true);
+    s = teamApply(s, 3, { type: 'flor' });
     expect(s.hand.envido.status).toBe('none');
-    expect(teamActor(s)).toBe(0);
-    expect(teamAvailable(s, 0).envido).toEqual([]);
+    expect(teamActor(s)).toBe(2);
+    expect(teamAvailable(s, 2).envido).toEqual([]);
   });
 });
 

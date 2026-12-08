@@ -16,6 +16,9 @@ export type GameEvent =
   | { type: 'declare'; player: number; points: number | 'buenas' }
   | { type: 'mazo'; player: number }
   | { type: 'sena'; player: number; sign: string }
+  /** Equipos: pregunta de tantos a los compañeros y su respuesta (null = "poco"). Solo para su equipo. */
+  | { type: 'ask'; player: number }
+  | { type: 'tell'; player: number; points: number | null }
   | { type: 'handOver' }
   | { type: 'gameOver'; winner: PlayerId };
 
@@ -86,25 +89,28 @@ export function teamEventsBetween(prev: TeamState, next: TeamState, p: number): 
   }
 
   const ev: GameEvent[] = nh.senas.slice(ph.senas.length).map((x) => ({ type: 'sena', player: x.seat, sign: x.sign }));
-  // Cuando le cantan a un equipo contestan todos: cada respuesta se ve (y se oye) cuando la dicen.
-  const before = ph.answers ?? [];
-  const after = nh.answers ?? [];
-  for (let q = 0; q < n; q++) {
-    const a = after[q];
-    if (!a || before[q]) continue;
-    if (a.type === 'quiero' || a.type === 'noQuiero') ev.push({ type: 'answer', player: q, yes: a.type === 'quiero' });
-    else if (a.type === 'truco' && ph.pendingTruco) ev.push({ type: 'truco', player: q, level: (ph.pendingTruco.level + 1) as 2 | 3 });
-    else if (a.type === 'envido') ev.push({ type: 'envido', player: q, call: a.call });
+  // Preguntas de tantos entre compañeros.
+  const asksBefore = ph.asks ?? [];
+  const asksAfter = nh.asks ?? [];
+  for (const a of asksAfter.slice(asksBefore.length)) ev.push({ type: 'ask', player: a.seat });
+  asksAfter.forEach((a, i) => {
+    a.replies.forEach((r, q) => {
+      if (r !== null && asksBefore[i]?.replies[q] == null) ev.push({ type: 'tell', player: q, points: r === 'poco' ? null : r });
+    });
+  });
+  // Cuando le cantan a un equipo contestan todos en privado: se oye solo el resultado, en boca del que lo dijo.
+  const said = nh.answerWinner ?? p;
+  if (nh.pendingTruco && (ph.pendingTruco?.level ?? 0) !== nh.pendingTruco.level) {
+    ev.push({ type: 'truco', player: nh.pendingTruco.caller, level: nh.pendingTruco.level });
   }
-  // Los cantos que no salieron de una respuesta (los que ya salieron se vieron al decirlos).
-  const caller = nh.pendingTruco?.caller;
-  if (nh.pendingTruco && (ph.pendingTruco?.level ?? 0) !== nh.pendingTruco.level && after[caller!]?.type !== 'truco') {
-    ev.push({ type: 'truco', player: caller!, level: nh.pendingTruco.level });
+  if (nh.envido.calls.length > ph.envido.calls.length) {
+    ev.push({ type: 'envido', player: nh.envido.lastCaller ?? p, call: nh.envido.calls[nh.envido.calls.length - 1] });
   }
-  const envCaller = nh.envido.lastCaller;
-  if (nh.envido.calls.length > ph.envido.calls.length && after[envCaller!]?.type !== 'envido') {
-    ev.push({ type: 'envido', player: envCaller!, call: nh.envido.calls[nh.envido.calls.length - 1] });
+  if (ph.pendingTruco && !nh.pendingTruco && nh.endReason !== 'mazo') {
+    ev.push({ type: 'answer', player: said, yes: nh.endReason !== 'noquiero' });
   }
+  if (ph.envido.status === 'pending' && nh.envido.status === 'declaring') ev.push({ type: 'answer', player: said, yes: true });
+  if (ph.envido.status === 'pending' && nh.envido.status === 'rejected') ev.push({ type: 'answer', player: said, yes: false });
   for (let q = 0; q < n; q++) if (nh.florSung[q] && !ph.florSung[q]) ev.push({ type: 'flor', player: q });
 
   for (let q = 0; q < n; q++) {

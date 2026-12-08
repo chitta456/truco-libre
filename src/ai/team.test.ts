@@ -117,7 +117,10 @@ describe('IA de equipos: decisiones', () => {
       ['1-basto', '1-copa', '12-basto'],
       ['4-espada', '5-espada', '6-espada'],
     ]);
-    s = teamApply(s, 0, { type: 'envido', call: 'envido' });
+    // Canta el pie (el 2); contestan el 3 y el 1.
+    s = teamApply(s, 0, { type: 'play', card: '6-basto' });
+    s = teamApply(s, 1, { type: 'play', card: '1-espada' });
+    s = teamApply(s, 2, { type: 'envido', call: 'envido' });
     const a = decideTeamRaw(s, 1, { style: 'calculadora', rng: seeded(1) });
     expect(a?.type === 'quiero' || a?.type === 'envido').toBe(true);
   });
@@ -129,9 +132,11 @@ describe('IA de equipos: decisiones', () => {
       ['1-basto', '1-copa', '12-basto'], // 21
       ['4-espada', '5-espada', '6-espada'],
     ]);
-    s = teamApply(s, 0, { type: 'envido', call: 'envido' });
-    s = teamApply(s, 1, { type: 'quiero' });
+    s = teamApply(s, 0, { type: 'play', card: '6-basto' });
+    s = teamApply(s, 1, { type: 'play', card: '1-espada' });
+    s = teamApply(s, 2, { type: 'envido', call: 'envido' });
     s = teamApply(s, 3, { type: 'quiero' });
+    s = teamApply(s, 1, { type: 'quiero' });
     expect(decideTeamRaw(s, 0, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'declare', points: 29 });
     s = teamApply(s, 0, { type: 'declare', points: 29 });
     expect(decideTeamRaw(s, 1, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'declare', points: 33 });

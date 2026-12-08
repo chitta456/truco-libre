@@ -673,6 +673,36 @@ input {
   background: #b91c1c;
 }
 
+.tag-tell {
+  background: rgba(34, 211, 238, 0.3);
+}
+
+/* Pregunta de tantos de un compañero. */
+.ask-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.16);
+  border: 1.5px solid rgba(34, 211, 238, 0.45);
+  font-size: 0.85rem;
+  animation: pop 0.3s backwards;
+}
+
+.ask-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.ask-buttons button {
+  padding: 5px 12px;
+  font-weight: 700;
+}
+
 .thinking {
   font-size: 0.66rem;
   font-style: italic;
@@ -1117,6 +1147,33 @@ input {
 .deck-btn .card-back {
   width: 13px;
   height: 19px;
+}
+
+/* Equipos: Señas y ¿Tantos? comparten el pie con el envido y el mazo; que no se partan en dos renglones. */
+.hand-info,
+.deck-btn {
+  white-space: nowrap;
+}
+
+.hand-foot .sena-btn {
+  gap: 4px;
+  padding: 0 9px;
+  font-size: 0.76rem;
+}
+
+@media (max-width: 370px) {
+  .hand-foot {
+    gap: 4px;
+  }
+
+  .hand-foot .sena-btn {
+    padding: 0 6px;
+    font-size: 0.7rem;
+  }
+
+  .hand-foot .deck-btn:not(.sena-btn) {
+    padding: 0 8px 0 6px;
+  }
 }
 
 .confirm-bar .btn {

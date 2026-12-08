@@ -118,15 +118,20 @@ sigue la computadora en su lugar; si se le corta la conexión, se lo espera cuan
 - **Bazas**: tiran todos; gana la carta más alta. Si las más altas son de compañeros, gana ese equipo; si son de los
   dos equipos, es **parda**. La siguiente la empieza el que ganó la baza (si fue parda, el mano). La mano la gana el
   equipo que gana dos bazas, con las mismas reglas de pardas que en 1 contra 1.
-- **Contestar un canto**: cuando le cantan a un equipo, **contestan todos los del equipo** (en cualquier orden; se
-  ve lo que dijo cada uno) y recién cuando contestaron todos vale **lo más fuerte**: una subida (retruco, real
+- **Contestar un canto**: cuando le cantan a un equipo, **contestan todos los del equipo** en una votación privada
+  (en cualquier orden; lo que dice cada uno lo ven solo sus compañeros; los rivales ven solo el resultado, en boca
+  del que lo dijo) y recién cuando contestaron todos vale **lo más fuerte**: una subida (retruco, real
   envido…; si suben distinto, la más alta) le gana a "quiero", y "quiero" le gana a "no quiero". O sea: para no
   querer tienen que decir que no todos. Mientras contestan no hay mazo ("no quiero" es lo mismo).
 - **Truco**: lo canta el que tiene que tirar; contesta el equipo rival. Si suben (retruco, vale cuatro), contesta el
   equipo del que había cantado. Después puede subir cualquiera del equipo que quiso, en su turno.
-- **Envido**: se canta en la primera baza, antes de tirar tu carta; contesta el equipo rival (si suben, el equipo del
-  que lo había cantado). El envido está primero: si a tu equipo le cantan truco en la 1ª baza, cualquiera puede
-  contestar con envido; después del envido, el truco se vuelve a contestar entre todos. Querido, **se dicen los tantos dando una vuelta desde el mano**: cada uno dice un número mayor que el
+- **Envido**: lo cantan solo **los pies**, el último y el anteúltimo en tirar en la mano (uno de cada equipo), en la
+  primera baza y antes de tirar su carta. Contesta el equipo rival (para querer o subir vota todo el equipo; si suben,
+  contesta el equipo del que lo había cantado). El envido está primero: si a tu equipo le cantan truco en la 1ª baza,
+  el pie puede contestar con envido; después del envido, el truco se vuelve a contestar entre todos.
+- **¿Tienen tantos?**: en la primera baza (o mientras se contesta un envido) cualquiera puede preguntarles a sus
+  compañeros si tienen tantos, una vez por mano. Cada compañero contesta en privado sus tantos de verdad o "poco".
+  Los rivales no ven ni la pregunta ni las respuestas. Querido, **se dicen los tantos dando una vuelta desde el mano**: cada uno dice un número mayor que el
   más alto hasta ahora o "son buenas"; si el que va ganando es de tu equipo, no hablás. El que queda con el número
   más alto muestra al final y tiene que dar exacto (si no, los puntos son del otro equipo). Se puede mentir.
 - **Flor**: si cantan flor solo los de un equipo, 3 por cada flor. Si cantan de los dos equipos, la más alta se

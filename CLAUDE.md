@@ -139,9 +139,16 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   primero que falta) y al final vale lo más fuerte: subida de envido/"envido está primero" (la más alta) > retruco >
   quiero > no quiero (empate: el primero desde el que contesta). Sin mazo al contestar. Al subir se borran las
   respuestas del equipo al que le cantan; con un canto nuevo, todas; después del envido el truco pendiente se vuelve
-  a contestar. Log: "Tito: no quiero" por cada uno y "Quieren el Truco"/"No quieren"/"Vale lo de X: Real envido".
-  App: la compu contesta por sus asientos sin esperar a las personas; TeamView muestra la respuesta de cada uno
-  (tag-answer) y "Esperando que contesten X y Y". NET_VERSION 3.
+  a contestar. App: la compu contesta por sus asientos sin esperar a las personas; "Esperando que contesten X y Y".
+  Votación PRIVADA (pedido dic 2026: "cantan todos a la vez, todos superpuestos"): sin línea en el log por voto;
+  redactTeam borra las respuestas del otro equipo; TeamView muestra tag-answer solo de tu equipo; un solo globo/voz
+  con el resultado en boca de hand.answerWinner (el que dijo lo que valió) y el log "Tito: quiero (Truco)".
+  Envido solo de los PIES (isPie: fromMano >= n-2, el último y el anteúltimo; también "el envido está primero");
+  querer/subir un envido cantado lo vota todo el equipo. Preguntar tantos: acciones {type:'ask'} (canAsk: 1ª baza,
+  envido none/pending, sin flor, una vez por mano cada uno) y {type:'tell', points|null} (pendingAsk; tiene que ser
+  la verdad o null = "poco"); hand.asks [{seat, replies[]}], privadas del equipo (redactTeam); la compu contesta
+  sola a los 700 ms (App) y la IA pesa los mundos con lo que dijeron (0.02 si no coincide). UI: botón "🗣️ Tantos" al
+  pie (junto a Señas), AskBar "X pregunta si tenés tantos" [Tengo N] [Poco], tag "tiene N"/"poco". NET_VERSION 4.
   Truco: contesta el equipo de asiento+1; si sube, el del que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes
   de tirar; contesta el equipo de asiento+1 (o el del que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
   se saltean los del equipo que va ganando, hay que decir más o son buenas. Flor: un equipo 3 c/u; los dos: 6 a la

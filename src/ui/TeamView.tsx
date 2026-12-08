@@ -7,6 +7,8 @@ import {
   envidoOf,
   seatName,
   seats,
+  canAsk,
+  pendingAsk,
   teamActor,
   teamActors,
   teamAvailable,
@@ -154,7 +156,8 @@ function useTeamBubbles(s: TeamState, me: Seat): Bubble[] {
       return;
     const who = teamActor(p) ?? -1;
     const add = teamEventsBetween(p, s, who)
-      .filter((e) => e.type !== 'sena' || teamOf(e.player) === teamOf(me))
+      // Señas y preguntas de tantos: solo las de tu equipo.
+      .filter((e) => !(e.type === 'sena' || e.type === 'ask' || e.type === 'tell') || teamOf(e.player) === teamOf(me))
       .map(bubbleOf)
       .filter((b): b is Omit<Bubble, 'id'> => b !== null)
       .map((b) => ({ ...b, id: next.current++ }));
@@ -207,10 +210,24 @@ export function TeamView(props: Props) {
         onConfirm={() => selected && play(selected)}
         onCancel={() => setSelected(null)}
         extra={
-          canSign ? (
-            <button type="button" className="deck-btn sena-btn" onClick={() => setSenasOpen(true)}>
-              🤫 Señas
-            </button>
+          canSign || canAsk(s, me) ? (
+            <>
+              {canSign && (
+                <button type="button" className="deck-btn sena-btn" onClick={() => setSenasOpen(true)}>
+                  🤫 Señas
+                </button>
+              )}
+              {canAsk(s, me) && (
+                <button
+                  type="button"
+                  className="deck-btn sena-btn"
+                  onClick={() => dispatch(me, { type: 'ask' })}
+                  title="Preguntarles a tus compañeros si tienen tantos"
+                >
+                  🗣️ Tantos
+                </button>
+              )}
+            </>
           ) : null
         }
       />
@@ -269,7 +286,13 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
     const side = teamOf(q) === us ? 'p0' : 'p1';
     const d = t.declarations[q];
     const active = actors.includes(q) && s.winner === null;
-    const ans = voting !== null && teamOf(q) === voting ? (h.answers?.[q] ?? null) : null;
+    // La votación es privada: ves solo lo que contestaron los de tu equipo.
+    const ans = voting !== null && teamOf(q) === voting && teamOf(q) === us ? (h.answers?.[q] ?? null) : null;
+    // Lo último que contestó a una pregunta de tantos de tu equipo.
+    const told =
+      teamOf(q) === us
+        ? [...(h.asks ?? [])].reverse().find((x) => teamOf(x.seat) === us && x.replies[q] != null)?.replies[q]
+        : undefined;
     const idle = h.kind === 'pica' && duel !== null && !duel.seats.includes(q);
     const cards = [...t.played[q]];
     return (
@@ -308,6 +331,7 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
                     </span>
                   ))}
               {ans && <span className={`tag tag-answer ${ans.type === 'noQuiero' ? 'no' : ''}`}>{answerText(s, ans)}</span>}
+              {told != null && <span className="tag tag-tell">{told === 'poco' ? 'poco' : `tiene ${told}`}</span>}
               {t.flor[q] && <span className="tag tag-flor">flor</span>}
               {d !== null && <span className="tag">{d === 'buenas' ? 'son buenas' : `dijo ${d}`}</span>}
               {t.shown[q].length > 0 && (
@@ -459,6 +483,7 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
           </button>
         )}
       </div>
+      <AskBar s={s} me={me} dispatch={dispatch} />
       {over ? (
         <TeamSummary s={s} me={me} ready={ready ?? null} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
       ) : (
@@ -473,6 +498,28 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
         )
       )}
     </section>
+  );
+}
+
+/** Un compañero te preguntó si tenés tantos: le contestás en privado (la verdad, o "poco"). */
+function AskBar({ s, me, dispatch }: { s: TeamState; me: Seat; dispatch: (seat: Seat, a: TeamAction) => void }) {
+  const ask = pendingAsk(s, me);
+  if (!ask) return null;
+  const mine = envidoOf(s.hand.dealt[me]);
+  return (
+    <div className="ask-bar" role="status">
+      <span>
+        <strong>{seatName(s, ask.seat)}</strong> pregunta si tenés tantos
+      </span>
+      <div className="ask-buttons">
+        <button type="button" className="btn-yes" onClick={() => dispatch(me, { type: 'tell', points: mine })}>
+          Tengo {mine}
+        </button>
+        <button type="button" onClick={() => dispatch(me, { type: 'tell', points: null })}>
+          Poco
+        </button>
+      </div>
+    </div>
   );
 }
 

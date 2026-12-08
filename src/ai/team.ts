@@ -79,6 +79,13 @@ function seatWeight(s: TeamState, me: Seat, q: Seat, dealt: CardId[], rest: Card
   const T = envidoOf(dealt);
 
   if (teamOf(q) === teamOf(me)) for (const x of h.senas) if (x.seat === q && !senaMatches(x.sign, dealt)) w *= 0.05;
+  // Lo que contestó un compañero cuando le preguntaron los tantos (dice la verdad, o "poco").
+  if (teamOf(q) === teamOf(me))
+    for (const x of h.asks ?? []) {
+      const r = x.replies[q];
+      if (typeof r === 'number' && r !== T) w *= 0.02;
+      if (r === 'poco' && T >= 27) w *= 0.3;
+    }
 
   if (s.config.flor) {
     const flor = hasFlor(dealt);

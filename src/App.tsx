@@ -5,7 +5,9 @@ import {
   applyAction,
   createGame,
   createTeamGame,
+  envidoOf,
   isTeamState,
+  pendingAsk,
   redactTeam,
   teamActor,
   teamActors,
@@ -296,6 +298,22 @@ export function App() {
     return () => clearTimeout(timer);
   }, [team]);
 
+  // Equipos: si un compañero pregunta si tienen tantos, la compu le contesta (la verdad).
+  useEffect(() => {
+    if (!team || netRef.current?.role === 'guest') return;
+    const waiting = team.config.ai.some((style, q) => style !== null && pendingAsk(team, q));
+    if (!waiting) return;
+    const timer = window.setTimeout(() => {
+      let t = teamRef.current;
+      if (!t || t.hand.number !== team.hand.number) return;
+      t.config.ai.forEach((style, q) => {
+        while (style !== null && t && pendingAsk(t, q)) t = teamApply(t, q, { type: 'tell', points: envidoOf(t.hand.dealt[q]) });
+      });
+      commitTeam(t);
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [team]);
+
   /** El jugador de este dispositivo en 1 contra 1, si hay uno solo. */
   const me: PlayerId | null = net
     ? net.role === 'guest'
@@ -421,7 +439,7 @@ export function App() {
           if (!g) return;
           if (a.type === 'nextHand') return markReady(GUEST);
           try {
-            if (a.type === 'sena') throw new IllegalAction('No hay señas en 1 contra 1');
+            if (a.type === 'sena' || a.type === 'ask' || a.type === 'tell') throw new IllegalAction('Eso es solo para equipos');
             const next = applyAction(g, GUEST, a);
             audio.play(eventsBetween(g, next, GUEST), (q) => q === HOST);
             commit(next);
@@ -713,7 +731,9 @@ export function App() {
   function dispatchTeam(seat: Seat, a: TeamAction) {
     const n = netRef.current;
     if (n?.role === 'guest') {
-      if (pendingRef.current && a.type !== 'sena') return;
+      // Señas y preguntas de tantos no son jugadas: no esperan respuesta ni frenan la próxima.
+      const talk = a.type === 'sena' || a.type === 'ask' || a.type === 'tell';
+      if (pendingRef.current && !talk) return;
       const guest = guestRef.current;
       const sent = a.type === 'nextHand' ? guest?.sendReady() : guest?.sendAction(a);
       if (!sent) return setError('Sin conexión: esperá a que se reconecte');
@@ -721,7 +741,7 @@ export function App() {
         const r: Ready = [...readyRef.current];
         r[seat] = true;
         setReady(r);
-      } else if (a.type !== 'sena') pendingRef.current = true;
+      } else if (!talk) pendingRef.current = true;
       return;
     }
     if (n?.role === 'teamHost' && a.type === 'nextHand') return markTeamReady(seat);
