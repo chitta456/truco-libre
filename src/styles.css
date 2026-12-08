@@ -2538,9 +2538,38 @@ input {
 }
 
 .tag-sena {
+  position: relative;
   padding: 0 4px;
+  border: 0;
+  font: inherit;
   font-size: 0.78rem;
+  color: inherit;
   background: rgba(34, 211, 238, 0.25);
+  cursor: pointer;
+}
+
+/* Agranda la zona para tocarla con el dedo. */
+.tag-sena::before {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+
+.sena-peek {
+  position: fixed;
+  z-index: 50;
+  max-width: calc(100vw - 16px);
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 2px solid #0e7490;
+  background: #cffafe;
+  color: #1c1917;
+  font-weight: 800;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  animation: pop 0.2s backwards;
 }
 
 .senas-sheet {

@@ -128,7 +128,8 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   hand.senas). SENAS/SENA_TEXT/SENA_MEANING/senaMatches/senasFor en engine/team.ts; tabla en REGLAS.md (aclara que
   varían por zona). UI: botón "🤫 Señas" al pie de la mano abre una hoja con los 10 gestos (ui/senas.ts: ícono +
   "Levantar las cejas"…, SIN el significado); las de tu equipo se ven como fichas con el ícono en cada asiento y en un
-  globo. La compu: App aplica aiSenas (senasFor: flor, cartas buenas de mayor a menor, envido ≥27, "nada"; hasta 3)
+  globo; tocar la ficha muestra 2,5 s un cartel con el nombre ("😏 Torcer la boca…", SenaPeek en TeamView,
+  portal a body, se acomoda para no salirse de la pantalla). La compu: App aplica aiSenas (senasFor: flor, cartas buenas de mayor a menor, envido ≥27, "nada"; hasta 3)
   de todos los asientos de la compu a los 500 ms de empezar la mano (sin historial; si se deshace, se vuelven a
   hacer); la IA pesa los mundos con las señas de sus compañeros (0.05 si no coinciden).
 - Motor: engine/team.ts (TeamState con `team: true`; isTeamState). Asientos 0..n-1 en orden de juego, equipo =

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import {
   ENVIDO_NAMES,
   TRUCO_NAMES,
@@ -31,7 +31,8 @@ import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
 import { ActionButtons, CardsPanel, ENVIDO_SHORT, TRUCO_SHORT, bubbleOf, chipsOf, type Bubble } from './GameView';
 import type { UiPrefs } from './prefs';
-import { SENA_ICON, SENA_LABEL, SENA_SHORT } from './senas';
+import { createPortal } from 'react-dom';
+import { SENA_ICON, SENA_LABEL } from './senas';
 
 interface Props {
   s: TeamState;
@@ -280,6 +281,13 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
   const h = s.hand;
   const duel = currentDuel(s);
   const voting = answeringTeam(s);
+  // La seña que se tocó para leer qué es.
+  const [peek, setPeek] = useState<{ key: string; text: string; anchor: DOMRect } | null>(null);
+  useEffect(() => {
+    if (!peek) return;
+    const timer = window.setTimeout(() => setPeek(null), 2500);
+    return () => clearTimeout(timer);
+  }, [peek]);
 
   const seat = (q: Seat) => {
     const place = places[(q - me + n) % n];
@@ -324,12 +332,24 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
               {teamOf(q) === us &&
                 h.senas
                   .filter((x) => x.seat === q)
-                  .map((x, i) => (
-                    <span key={`s${i}`} className="tag tag-sena" title={SENA_SHORT[x.sign as SenaId]}>
-                      {SENA_ICON[x.sign as SenaId]}
-                      {x.sign === 'boca-izq' ? '←' : x.sign === 'boca-der' ? '→' : ''}
-                    </span>
-                  ))}
+                  .map((x, i) => {
+                    const key = `${h.number}-${q}-${i}`;
+                    const text = `${SENA_ICON[x.sign as SenaId]} ${SENA_LABEL[x.sign as SenaId]}`;
+                    return (
+                      <button
+                        key={`s${i}`}
+                        type="button"
+                        className="tag tag-sena"
+                        aria-label={SENA_LABEL[x.sign as SenaId]}
+                        onClick={(e) =>
+                          setPeek(peek?.key === key ? null : { key, text, anchor: e.currentTarget.getBoundingClientRect() })
+                        }
+                      >
+                        {SENA_ICON[x.sign as SenaId]}
+                        {x.sign === 'boca-izq' ? '←' : x.sign === 'boca-der' ? '→' : ''}
+                      </button>
+                    );
+                  })}
               {ans && <span className={`tag tag-answer ${ans.type === 'noQuiero' ? 'no' : ''}`}>{answerText(s, ans)}</span>}
               {told != null && <span className="tag tag-tell">{told === 'poco' ? 'poco' : `tiene ${told}`}</span>}
               {t.flor[q] && <span className="tag tag-flor">flor</span>}
@@ -369,7 +389,30 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
         {t.chips}
       </TeamScore>
       <div className={`team-table seats-${n}`}>{Array.from({ length: n }, (_, q) => seat(q))}</div>
+      {peek && <SenaPeek key={peek.key} text={peek.text} anchor={peek.anchor} />}
     </section>
+  );
+}
+
+/** Cartel con el nombre de la seña que se tocó: arriba de la seña (o abajo si no entra), sin salirse de la pantalla. */
+function SenaPeek({ text, anchor }: { text: string; anchor: DOMRect }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<CSSProperties>({ visibility: 'hidden' });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const w = el.offsetWidth;
+    const hgt = el.offsetHeight;
+    const vw = document.documentElement.clientWidth;
+    const left = Math.min(Math.max(8, anchor.left + anchor.width / 2 - w / 2), vw - 8 - w);
+    const top = anchor.top - hgt - 6 >= 8 ? anchor.top - hgt - 6 : anchor.bottom + 6;
+    setPos({ left, top });
+  }, [anchor]);
+  return createPortal(
+    <div ref={ref} className="sena-peek" role="tooltip" style={pos}>
+      {text}
+    </div>,
+    document.body,
   );
 }
 
