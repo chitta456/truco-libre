@@ -2352,8 +2352,8 @@ input {
 }
 
 .team-table {
-  /* Las cartas de cada asiento van superpuestas: ocupan 2,1 cartas de ancho. */
-  --t: min(calc((100cqw - 2 * 8px - 3 * 14px) / 3 / 2.1), 64px, 8.5dvh);
+  /* Las tres cartas de cada asiento van una al lado de la otra (sin superponerse): 3,2 cartas de ancho por asiento. */
+  --t: min(calc((100cqw - 2 * 8px - 3 * 14px) / 3 / 3.2), 64px, 8.5dvh);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px 4px;
@@ -2364,8 +2364,25 @@ input {
   background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.07), transparent 70%);
 }
 
+/* 2 contra 2: en rombo, dos asientos por fila, así las cartas son más grandes. */
 .team-table.seats-4 {
-  grid-template-areas: 'left top right' 'left bottom right';
+  --t: min(calc((100cqw - 2 * 8px - 2 * 14px) / 2 / 3.2), 64px, 6.2dvh);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: 'top top' 'left right' 'bottom bottom';
+}
+
+.team-table.seats-4 .seat-top,
+.team-table.seats-4 .seat-bottom {
+  justify-self: center;
+}
+
+/* Celular acostado: sobra ancho y falta alto, así que los cuatro van alrededor, en 3 columnas. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .team-table.seats-4 {
+    --t: min(calc((100cqw - 2 * 8px - 3 * 14px) / 3 / 3.2), 64px, 8.5dvh);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: 'left top right' 'left bottom right';
+  }
 }
 
 .team-table.seats-6 {
@@ -2422,10 +2439,7 @@ input {
 
 .seat-cards {
   display: flex;
-}
-
-.seat-cards .slot + .slot {
-  margin-left: calc(var(--t) * -0.45);
+  gap: calc(var(--t) * 0.08);
 }
 
 

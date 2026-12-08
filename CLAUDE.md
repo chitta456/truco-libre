@@ -158,9 +158,11 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   rival (ACCEPT_LOSING por nivel / ACCEPT_WINNING). Envido: el rival quiere si sus tantos pasan un umbral según lo que
   está en juego (envidoThreshold; ante una subida, 3 menos: ya había cantado. Antes subía siempre con 2 tantos). Declara siempre la verdad. Pica-pica: usa la IA 1v1 (decide) sobre el duelo.
   worker.ts deriva por isTeamState. Gana 20/20 a jugadas al azar (~6 ms por decisión con 240 mundos; ahora 500).
-- UI: ui/TeamView.tsx (tanteador arriba "Nosotros/Ellos" con fósforos y fichas de cantos; mesa con asientos en
-  grilla de 3 columnas alrededor (vos abajo al medio; se juega hacia la derecha), cada asiento con sus cartas
-  superpuestas, "pensando…", dorsos, "dijo N"; globos por asiento; en pica-pica los que no juegan se ven apagados).
+- UI: ui/TeamView.tsx (tanteador arriba "Nosotros/Ellos" con fósforos y fichas de cantos; mesa con asientos
+  alrededor (vos abajo; se juega hacia la derecha), "pensando…", dorsos, "dijo N"; globos por asiento; en pica-pica
+  los que no juegan se ven apagados). Las 3 cartas de cada asiento van una al lado de la otra, SIN superponerse
+  (pedido dic 2026: el usuario se quejó de las zonas superpuestas): 3v3 en grilla de 3 columnas (~32px en celular);
+  2v2 en rombo de 2 columnas (Tito arriba, rivales al medio, vos abajo; ~45px), salvo celular acostado (3 columnas).
   Reusa de GameView: ActionButtons, CardsPanel, chipsOf, bubbleOf. Sonido: teamEventsBetween (audio/events.ts).
   App.tsx: estado `team` aparte ('truco-libre/v1/team', opciones en 'truco-libre/v1/teamconfig'), vos = asiento 0,
   deshacer, IA con ids negativos en el worker. Setup: "Jugadores" 1/2/3 contra (solo truco normal), toggle pica-pica.
