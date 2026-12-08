@@ -5,10 +5,13 @@ import {
   applyAction,
   createGame,
   createTeamGame,
+  isTeamState,
+  redactTeam,
   teamActor,
   teamApply,
   teamOf,
   type Action,
+  type AiStyle,
   type GameConfig,
   type GameState,
   type PlayerId,
@@ -21,7 +24,7 @@ import { aiSenas } from './ai/team';
 import { eventsBetween, teamEventsBetween } from './audio/events';
 import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
-import { GUEST, HOST, parseCode, redact, type Ready } from './net/protocol';
+import { GUEST, HOST, parseCode, redact, type LobbyInfo, type Ready } from './net/protocol';
 import { GuestSession, HostSession, type GuestStatus } from './net/session';
 import { CardStyleContext } from './ui/CardView';
 import { GameMenu } from './ui/GameMenu';
@@ -30,7 +33,7 @@ import { Lobby, type LobbyView } from './ui/Lobby';
 import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Rules } from './ui/Rules';
-import { Setup } from './ui/Setup';
+import { AI_PARTNER_NAMES, AI_RIVAL_NAMES, Setup } from './ui/Setup';
 import { TeamView, teamConfigLabel } from './ui/TeamView';
 
 const GAME_KEY = 'truco-libre/v1/game';
@@ -38,14 +41,27 @@ const CONFIG_KEY = 'truco-libre/v1/config';
 /** Partida por equipos contra la compu (vos en el asiento 0) y sus opciones. */
 const TEAM_KEY = 'truco-libre/v1/team';
 const TEAM_CONFIG_KEY = 'truco-libre/v1/teamconfig';
-/** En equipos, tu asiento. */
+/** En equipos, tu asiento (el anfitrión también es el 0). */
 const ME: Seat = 0;
 /** Partida en red en curso (para retomarla si se recarga la página). */
 const NET_KEY = 'truco-libre/v1/net';
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
 const AI_DELAY = 700;
 
-/** Partida en red: el anfitrión (jugador 1) corre el motor; el invitado (jugador 2) manda jugadas. */
+/** Un invitado en una sala de equipos. */
+interface TeamPlayer {
+  token: string;
+  name: string;
+  seat: Seat;
+  /** Se cortó la conexión. */
+  away: boolean;
+}
+
+/**
+ * Partida en red: el anfitrión corre el motor y los invitados mandan jugadas.
+ * 1 contra 1: anfitrión = jugador 1, invitado = jugador 2. Equipos: anfitrión = asiento 0; la compu juega en los
+ * lugares sin persona.
+ */
 type Net =
   | {
       role: 'host';
@@ -56,11 +72,14 @@ type Net =
       /** Se cortó la conexión con el invitado. */
       away: boolean;
     }
-  | { role: 'guest'; code: string; name: string; token: string; status: GuestStatus };
+  | { role: 'teamHost'; code: string | null; config: TeamConfig; players: TeamPlayer[] }
+  /** seat: tu lugar en una sala de equipos (null hasta saberlo o en 1 contra 1). */
+  | { role: 'guest'; code: string; name: string; token: string; status: GuestStatus; seat: number | null };
 
 interface SavedNet {
   net: Net;
   game: GameState | null;
+  team?: TeamState | null;
   ready: Ready;
 }
 
@@ -86,6 +105,14 @@ function takeInvite(): string | null {
   return parseCode(raw);
 }
 
+/** Sala de equipos: quién está en cada lugar (null = la compu). */
+function seatNames(n: Extract<Net, { role: 'teamHost' }>): (string | null)[] {
+  const seats: (string | null)[] = Array(n.config.size * 2).fill(null);
+  seats[ME] = n.config.names[ME];
+  for (const p of n.players) seats[p.seat] = p.name;
+  return seats;
+}
+
 const linkInvite = takeInvite();
 // Una invitación a otra sala gana sobre la partida en red guardada; si es la misma sala, se retoma.
 const savedAny = load<SavedNet>(NET_KEY);
@@ -96,11 +123,9 @@ export function App() {
   const [game, setGame] = useState<GameState | null>(() => (savedNet ? savedNet.game : load<GameState>(GAME_KEY)));
   const [history, setHistory] = useState<GameState[]>([]);
   const [lastConfig, setLastConfig] = useState<GameConfig | null>(() => load<GameConfig>(CONFIG_KEY));
-  const [team, setTeamState] = useState<TeamState | null>(() => (savedNet ? null : load<TeamState>(TEAM_KEY)));
+  const [team, setTeamState] = useState<TeamState | null>(() => (savedNet ? (savedNet.team ?? null) : load<TeamState>(TEAM_KEY)));
   const [teamHistory, setTeamHistory] = useState<TeamState[]>([]);
   const [lastTeam, setLastTeam] = useState<TeamConfig | null>(() => load<TeamConfig>(TEAM_CONFIG_KEY));
-  const teamRef = useRef(team);
-  const teamRequestRef = useRef(0);
   const [showRules, setShowRules] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -112,11 +137,17 @@ export function App() {
   const [net, setNetState] = useState<Net | null>(() => savedNet?.net ?? null);
   const [ready, setReadyState] = useState<Ready>(() => savedNet?.ready ?? [false, false]);
   const [invite, setInvite] = useState<string | null>(initialInvite);
+  /** Invitado en una sala de equipos que todavía no empezó. */
+  const [lobbyInfo, setLobbyInfo] = useState<LobbyInfo | null>(null);
+  /** Invitado: lugares de personas que se desconectaron (según el anfitrión). */
+  const [awaySeats, setAwaySeats] = useState<number[]>([]);
   const workerRef = useRef<Worker | null>(null);
   const requestRef = useRef(0);
+  const teamRequestRef = useRef(0);
 
   // Copias sincrónicas del estado, para los mensajes que llegan por la red entre un render y otro.
   const gameRef = useRef(game);
+  const teamRef = useRef(team);
   const netRef = useRef(net);
   const readyRef = useRef(ready);
   const hostRef = useRef<HostSession | null>(null);
@@ -207,10 +238,10 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game]);
 
-  // Equipos: juegan los asientos de la compu.
+  // Equipos: juegan los asientos de la compu (en red, solo en el anfitrión).
   useEffect(() => {
     const id = ++teamRequestRef.current;
-    if (!team) return;
+    if (!team || netRef.current?.role === 'guest') return;
     const a = teamActor(team);
     const w = workerRef.current;
     const style = a === null ? null : team.config.ai[a];
@@ -241,7 +272,8 @@ export function App() {
 
   // Equipos: al empezar la mano, la compu les hace las señas a sus compañeros.
   useEffect(() => {
-    if (!team || team.hand.kind === 'pica' || team.hand.phase === 'over' || team.winner !== null) return;
+    if (!team || netRef.current?.role === 'guest') return;
+    if (team.hand.kind === 'pica' || team.hand.phase === 'over' || team.winner !== null) return;
     const pending = team.config.ai.flatMap((style, q) =>
       style !== null && !team.hand.senas.some((x) => x.seat === q) && aiSenas(team, q).length > 0 ? [q] : [],
     );
@@ -262,37 +294,49 @@ export function App() {
     return () => clearTimeout(timer);
   }, [team]);
 
-  useEffect(() => {
-    if (team) localStorage.setItem(TEAM_KEY, JSON.stringify(team));
-    else localStorage.removeItem(TEAM_KEY);
-  }, [team]);
-
-  /** El jugador de este dispositivo, si hay uno solo. */
+  /** El jugador de este dispositivo en 1 contra 1, si hay uno solo. */
   const me: PlayerId | null = net
-    ? net.role === 'host'
-      ? HOST
-      : GUEST
+    ? net.role === 'guest'
+      ? GUEST
+      : HOST
     : game?.config.ai
       ? ((1 - game.config.ai.player) as PlayerId)
       : null;
   const isHuman = (p: PlayerId) => (net ? p === me : !game?.config.ai || game.config.ai.player !== p);
+  /** Tu lugar en equipos. */
+  const mySeat: Seat = net?.role === 'guest' ? (net.seat ?? 0) : ME;
 
   // Guardado: la partida local y la de red van separadas.
   useEffect(() => {
     if (net) {
       // El invitado se guarda recién cuando entró (si el código estaba mal, no hay nada que retomar).
-      if (net.role === 'host' || game) localStorage.setItem(NET_KEY, JSON.stringify({ net, game, ready } satisfies SavedNet));
+      if (net.role !== 'guest' || game || team || lobbyInfo)
+        localStorage.setItem(NET_KEY, JSON.stringify({ net, game, team, ready } satisfies SavedNet));
       return;
     }
     localStorage.removeItem(NET_KEY);
     if (game) localStorage.setItem(GAME_KEY, JSON.stringify(game));
     else localStorage.removeItem(GAME_KEY);
-  }, [game, net, ready]);
+    if (team) localStorage.setItem(TEAM_KEY, JSON.stringify(team));
+    else localStorage.removeItem(TEAM_KEY);
+  }, [game, team, net, ready, lobbyInfo]);
 
-  // El anfitrión le manda al invitado todo lo que cambia (sin tus cartas).
+  // El anfitrión le manda a cada invitado todo lo que cambia (solo lo que puede ver).
   useEffect(() => {
-    if (net?.role === 'host' && game) hostRef.current?.sendState(redact(game, GUEST), ready);
-  }, [game, ready, net?.role]);
+    const host = hostRef.current;
+    if (!host || !net) return;
+    if (net.role === 'host' && game && net.guestToken) host.sendState(net.guestToken, redact(game, GUEST), ready, GUEST);
+    if (net.role === 'teamHost') {
+      if (team) {
+        const away = net.players.filter((p) => p.away).map((p) => p.seat);
+        for (const p of net.players) if (!p.away) host.sendState(p.token, redactTeam(team, p.seat), ready, p.seat, away);
+      } else {
+        const seats = seatNames(net);
+        const summary = teamConfigLabel(net.config);
+        for (const p of net.players) if (!p.away) host.sendLobby(p.token, { seats, you: p.seat, summary });
+      }
+    }
+  }, [game, team, ready, net]);
 
   // Si se recargó la página en medio de una partida en red, se retoma.
   const resumedRef = useRef(false);
@@ -301,8 +345,10 @@ export function App() {
     resumedRef.current = true;
     const n = netRef.current;
     if (!n) return;
-    if (n.role === 'host') openHost(n);
-    else openGuest(n, true);
+    if (n.role === 'guest') openGuest(n, true);
+    // Hasta que vuelvan a conectarse, los invitados cuentan como desconectados.
+    else if (n.role === 'teamHost') openHost({ ...n, players: n.players.map((p) => ({ ...p, away: true })) });
+    else openHost(n);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -311,46 +357,168 @@ export function App() {
     audio.play(eventsBetween(prev, next, p), (q) => (local === null ? true : q === local));
   }
 
+  function playTeamEvents(prev: TeamState, next: TeamState, seat: Seat) {
+    const us = teamOf(mySeatNow());
+    audio.play(teamEventsBetween(prev, next, seat), (t) => t === us);
+  }
+
+  function mySeatNow(): Seat {
+    const n = netRef.current;
+    return n?.role === 'guest' ? (n.seat ?? 0) : ME;
+  }
+
   // --- Red: anfitrión ---
 
-  function openHost(n: Extract<Net, { role: 'host' }>) {
+  function openHost(n: Extract<Net, { role: 'host' | 'teamHost' }>) {
     setNet(n);
+    const tokens = n.role === 'host' ? (n.guestToken ? [n.guestToken] : []) : n.players.map((p) => p.token);
     hostRef.current = new HostSession(
       {
-        onOpen: (code) => updateNet((x) => (x.role === 'host' ? { ...x, code } : x)),
+        onOpen: (code) => updateNet((x) => (x.role !== 'guest' ? { ...x, code } : x)),
         onGuest: (name, token) => {
           const x = netRef.current;
-          if (x?.role !== 'host') return;
+          if (x?.role === 'teamHost') return teamGuest(x, name, token);
+          if (x?.role !== 'host') return false;
           const g = gameRef.current;
           // Si se llaman igual, se los distingue.
           const guestName = g ? g.config.playerNames[GUEST] : name === x.config.playerNames[HOST] ? `${name} (2)` : name;
           setNet({ ...x, guestName, guestToken: token, away: false });
           if (!g) commit(createGame({ ...x.config, playerNames: [x.config.playerNames[HOST], guestName] }));
           // Volvió: no cambió nada, así que hay que mandarle el estado.
-          else hostRef.current?.sendState(redact(g, GUEST), readyRef.current);
+          else hostRef.current?.sendState(token, redact(g, GUEST), readyRef.current, GUEST);
+          return true;
         },
-        onGuestAway: () => updateNet((x) => (x.role === 'host' ? { ...x, away: true } : x)),
-        onAction: (a) => {
+        onGuestAway: (token) => {
+          updateNet((x) =>
+            x.role === 'host'
+              ? { ...x, away: true }
+              : x.role === 'teamHost'
+                ? { ...x, players: x.players.map((p) => (p.token === token ? { ...p, away: true } : p)) }
+                : x,
+          );
+          markTeamReady(null);
+        },
+        onAction: (a, token) => {
+          const x = netRef.current;
+          if (x?.role === 'teamHost') {
+            const p = x.players.find((q) => q.token === token);
+            if (!p) return;
+            if (a.type === 'nextHand') return markTeamReady(p.seat);
+            const t = teamRef.current;
+            if (!t) return;
+            try {
+              const next = teamApply(t, p.seat, a);
+              playTeamEvents(t, next, p.seat);
+              commitTeam(next);
+            } catch (e) {
+              hostRef.current?.sendError(token, e instanceof IllegalAction ? e.message : 'Jugada inválida');
+            }
+            return;
+          }
           const g = gameRef.current;
           if (!g) return;
           if (a.type === 'nextHand') return markReady(GUEST);
           try {
+            if (a.type === 'sena') throw new IllegalAction('No hay señas en 1 contra 1');
             const next = applyAction(g, GUEST, a);
             audio.play(eventsBetween(g, next, GUEST), (q) => q === HOST);
             commit(next);
           } catch (e) {
-            hostRef.current?.sendError(e instanceof IllegalAction ? e.message : 'Jugada inválida');
+            hostRef.current?.sendError(token, e instanceof IllegalAction ? e.message : 'Jugada inválida');
           }
         },
-        onReady: () => markReady(GUEST),
-        onBye: () => {
+        onReady: (token) => {
           const x = netRef.current;
+          if (x?.role === 'teamHost') {
+            const p = x.players.find((q) => q.token === token);
+            if (p) markTeamReady(p.seat);
+          } else markReady(GUEST);
+        },
+        onBye: (token) => {
+          const x = netRef.current;
+          if (x?.role === 'teamHost') return teamGuestLeft(x, token);
           leave(`${(x?.role === 'host' && x.guestName) || 'El otro jugador'} se fue de la sala`);
         },
         onFail: (msg) => leave(msg),
       },
-      { code: n.code ?? undefined, guestToken: n.guestToken },
+      { code: n.code ?? undefined, tokens, maxGuests: n.role === 'host' ? 1 : n.config.size * 2 - 1 },
     );
+  }
+
+  /** Entra (o vuelve) alguien a una sala de equipos. */
+  function teamGuest(x: Extract<Net, { role: 'teamHost' }>, name: string, token: string): boolean {
+    const known = x.players.find((p) => p.token === token);
+    if (known) {
+      setNet({ ...x, players: x.players.map((p) => (p === known ? { ...p, away: false } : p)) });
+      return true;
+    }
+    // Empezada la partida no entra nadie nuevo.
+    if (teamRef.current) return false;
+    const n = x.config.size * 2;
+    const taken = new Set([ME, ...x.players.map((p) => p.seat)]);
+    const seat = Array.from({ length: n }, (_, q) => q).find((q) => !taken.has(q));
+    if (seat === undefined) return false;
+    const names = new Set([x.config.names[ME], ...x.players.map((p) => p.name)]);
+    let unique = name;
+    for (let i = 2; names.has(unique); i++) unique = `${name} (${i})`;
+    setNet({ ...x, players: [...x.players, { token, name: unique, seat, away: false }] });
+    return true;
+  }
+
+  /** Se fue un invitado: antes de empezar libera el lugar; en la partida, sigue la compu en su lugar. */
+  function teamGuestLeft(x: Extract<Net, { role: 'teamHost' }>, token: string) {
+    const p = x.players.find((q) => q.token === token);
+    if (!p) return;
+    setNet({ ...x, players: x.players.filter((q) => q !== p) });
+    const t = teamRef.current;
+    if (!t) return;
+    const next = structuredClone(t);
+    next.config.ai[p.seat] = 'calculadora';
+    next.log.push(`${p.name} se fue: juega la compu`);
+    commitTeam(next);
+    setError(`${p.name} se fue: ahora juega la compu en su lugar`);
+    markTeamReady(null);
+  }
+
+  /** Antes de empezar, el anfitrión pasa a un invitado al otro equipo. */
+  function swapTeam(token: string) {
+    const x = netRef.current;
+    if (x?.role !== 'teamHost' || teamRef.current) return;
+    const p = x.players.find((q) => q.token === token);
+    if (!p) return;
+    const n = x.config.size * 2;
+    const other = Array.from({ length: n }, (_, q) => q).filter((q) => teamOf(q) !== teamOf(p.seat));
+    const free = other.find((q) => q !== ME && !x.players.some((o) => o.seat === q));
+    if (free !== undefined) {
+      setNet({ ...x, players: x.players.map((o) => (o === p ? { ...o, seat: free } : o)) });
+      return;
+    }
+    // El otro equipo está lleno de personas: cambia de lugar con una.
+    const mate = x.players.find((o) => other.includes(o.seat));
+    if (!mate) return;
+    setNet({
+      ...x,
+      players: x.players.map((o) => (o === p ? { ...o, seat: mate.seat } : o === mate ? { ...o, seat: p.seat } : o)),
+    });
+  }
+
+  /** El anfitrión arranca la partida de equipos: la compu juega donde no hay nadie. */
+  function startNetTeam() {
+    const x = netRef.current;
+    if (x?.role !== 'teamHost') return;
+    const n = x.config.size * 2;
+    const style: AiStyle = x.config.ai.find((a): a is AiStyle => a !== null) ?? 'calculadora';
+    let partner = 0;
+    let rival = 0;
+    const humans = seatNames(x);
+    const config: TeamConfig = {
+      ...x.config,
+      names: humans.map((h, q) => h ?? (teamOf(q) === teamOf(ME) ? AI_PARTNER_NAMES[partner++] : AI_RIVAL_NAMES[rival++])),
+      ai: humans.map((h) => (h === null ? style : null)),
+    };
+    setNet({ ...x, config });
+    setReady(Array(n).fill(false));
+    commitTeam(createTeamGame(config));
   }
 
   /** Con los dos listos se pasa a la siguiente mano (o arranca la revancha). */
@@ -370,13 +538,51 @@ export function App() {
     }
   }
 
+  /**
+   * Equipos en red: cuando tocaron todas las personas (las desconectadas no frenan), sigue la partida. Sin asiento,
+   * solo vuelve a mirar (se fue o se cortó alguien).
+   */
+  function markTeamReady(seat: Seat | null) {
+    const t = teamRef.current;
+    const x = netRef.current;
+    if (!t || x?.role !== 'teamHost') return;
+    if (!(t.hand.phase === 'over' || t.hand.phase === 'duelOver')) return;
+    const n = t.config.size * 2;
+    const r: Ready = Array.from({ length: n }, (_, q) => !!readyRef.current[q]);
+    if (seat !== null) r[seat] = true;
+    else if (!r.some((v, q) => v && t.config.ai[q] === null)) return;
+    const waiting = t.config.ai.some(
+      (a, q) => a === null && !r[q] && !x.players.some((p) => p.seat === q && p.away),
+    );
+    if (waiting) return setReady(r);
+    setReady(Array(n).fill(false));
+    if (t.winner !== null) {
+      commitTeam(createTeamGame(t.config));
+    } else {
+      const next = teamApply(t, seat ?? ME, { type: 'nextHand' });
+      playTeamEvents(t, next, seat ?? ME);
+      commitTeam(next);
+    }
+  }
+
   function hostRoom(config: GameConfig) {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
     setLastConfig(config);
     setHistory([]);
     commit(null);
+    commitTeam(null);
     setReady([false, false]);
     openHost({ role: 'host', code: null, config, guestName: null, guestToken: null, away: false });
+  }
+
+  function hostTeamRoom(config: TeamConfig) {
+    localStorage.setItem(TEAM_CONFIG_KEY, JSON.stringify(config));
+    setLastTeam(config);
+    setTeamHistory([]);
+    commit(null);
+    commitTeam(null);
+    setReady([]);
+    openHost({ role: 'teamHost', code: null, config, players: [] });
   }
 
   // --- Red: invitado ---
@@ -385,12 +591,25 @@ export function App() {
     setNet(n);
     guestRef.current = new GuestSession(
       {
-        onState: (state, r) => {
-          const prev = gameRef.current;
-          if (prev) audio.play(eventsBetween(prev, state, actor(prev) ?? HOST), (q) => q === GUEST);
+        onState: (state, r, seat, away) => {
           pendingRef.current = false;
-          commit(state);
+          setLobbyInfo(null);
+          setAwaySeats(away);
+          if (isTeamState(state)) {
+            updateNet((x) => (x.role === 'guest' ? { ...x, seat } : x));
+            const prev = teamRef.current;
+            if (prev) audio.play(teamEventsBetween(prev, state, teamActor(prev) ?? seat), (t) => t === teamOf(seat));
+            commitTeam(state);
+          } else {
+            const prev = gameRef.current;
+            if (prev) audio.play(eventsBetween(prev, state, actor(prev) ?? HOST), (q) => q === GUEST);
+            commit(state);
+          }
           setReady(r);
+        },
+        onLobby: (info) => {
+          setLobbyInfo(info);
+          updateNet((x) => (x.role === 'guest' ? { ...x, seat: info.you } : x));
         },
         onStatus: (status) => updateNet((x) => (x.role === 'guest' ? { ...x, status } : x)),
         onError: (msg) => {
@@ -398,7 +617,10 @@ export function App() {
           setError(msg);
         },
         onFail: (msg) => leave(msg),
-        onBye: () => leave(`${gameRef.current ? gameRef.current.config.playerNames[HOST] : 'El otro jugador'} cerró la sala`),
+        onBye: () => {
+          const host = gameRef.current?.config.playerNames[HOST] ?? teamRef.current?.config.names[0];
+          leave(`${host ?? 'El que creó la sala'} cerró la sala`);
+        },
       },
       n.code,
       n.name,
@@ -410,22 +632,29 @@ export function App() {
   function joinRoom(code: string, name: string) {
     setInvite(null);
     setHistory([]);
+    setTeamHistory([]);
     commit(null);
+    commitTeam(null);
+    setLobbyInfo(null);
     setReady([false, false]);
     pendingRef.current = false;
-    openGuest({ role: 'guest', code, name, token: newToken(), status: 'connecting' }, false);
+    openGuest({ role: 'guest', code, name, token: newToken(), status: 'connecting', seat: null }, false);
   }
 
-  /** Sale de la sala (avisándole al otro). */
+  /** Sale de la sala (avisándoles a los demás). */
   function leave(message?: string) {
     hostRef.current?.close();
     guestRef.current?.close();
     hostRef.current = null;
     guestRef.current = null;
     pendingRef.current = false;
+    const wasNet = !!netRef.current;
     setNet(null);
     setReady([false, false]);
+    setLobbyInfo(null);
+    setAwaySeats([]);
     commit(null);
+    if (wasNet) commitTeam(null);
     if (message) setError(message);
   }
 
@@ -447,32 +676,6 @@ export function App() {
     setTeamHistory([]);
     commit(null);
     commitTeam(createTeamGame(config));
-  }
-
-  function dispatchTeam(seat: Seat, a: TeamAction) {
-    const t = teamRef.current;
-    if (!t) return;
-    try {
-      const next = teamApply(t, seat, a);
-      const us = teamOf(ME);
-      audio.play(teamEventsBetween(t, next, seat), (x) => x === us);
-      setTeamHistory((h) => [...h.slice(-150), t]);
-      commitTeam(next);
-      setError(null);
-    } catch (e) {
-      if (e instanceof IllegalAction) setError(e.message);
-      else throw e;
-    }
-  }
-
-  function undoTeam() {
-    // Vuelve hasta la última decisión tuya.
-    const rest = [...teamHistory];
-    let prev = rest.pop();
-    while (prev && teamActor(prev) !== ME && rest.length > 0) prev = rest.pop();
-    if (!prev) return;
-    setTeamHistory(rest);
-    commitTeam(prev);
   }
 
   function dispatch(p: PlayerId, a: Action) {
@@ -505,6 +708,36 @@ export function App() {
     }
   }
 
+  function dispatchTeam(seat: Seat, a: TeamAction) {
+    const n = netRef.current;
+    if (n?.role === 'guest') {
+      if (pendingRef.current && a.type !== 'sena') return;
+      const guest = guestRef.current;
+      const sent = a.type === 'nextHand' ? guest?.sendReady() : guest?.sendAction(a);
+      if (!sent) return setError('Sin conexión: esperá a que se reconecte');
+      if (a.type === 'nextHand') {
+        const r: Ready = [...readyRef.current];
+        r[seat] = true;
+        setReady(r);
+      } else if (a.type !== 'sena') pendingRef.current = true;
+      return;
+    }
+    if (n?.role === 'teamHost' && a.type === 'nextHand') return markTeamReady(seat);
+
+    const t = teamRef.current;
+    if (!t) return;
+    try {
+      const next = teamApply(t, seat, a);
+      playTeamEvents(t, next, seat);
+      if (!n) setTeamHistory((h) => [...h.slice(-150), t]);
+      commitTeam(next);
+      setError(null);
+    } catch (e) {
+      if (e instanceof IllegalAction) setError(e.message);
+      else throw e;
+    }
+  }
+
   function undo() {
     // Contra la computadora, vuelve hasta la última decisión tuya.
     const rest = [...history];
@@ -516,9 +749,19 @@ export function App() {
     commit(prev);
   }
 
+  function undoTeam() {
+    // Vuelve hasta la última decisión tuya.
+    const rest = [...teamHistory];
+    let prev = rest.pop();
+    while (prev && teamActor(prev) !== ME && rest.length > 0) prev = rest.pop();
+    if (!prev) return;
+    setTeamHistory(rest);
+    commitTeam(prev);
+  }
+
   function newGame() {
     if (net) {
-      if (confirm('¿Salir de la sala? La partida se termina para los dos.')) leave();
+      if (confirm('¿Salir de la sala? La partida se termina para todos.')) leave();
       return;
     }
     const playing = (game && game.winner === null) || (team && team.winner === null);
@@ -531,18 +774,38 @@ export function App() {
 
   const lobby: LobbyView | null = invite
     ? { kind: 'invited', code: invite }
-    : net && !game
+    : net && !game && !team
       ? net.role === 'host'
         ? { kind: 'hosting', code: net.code, summary: configLabel(net.config) }
-        : { kind: 'joining', code: net.code }
+        : net.role === 'teamHost'
+          ? {
+              kind: 'teamHosting',
+              code: net.code,
+              summary: teamConfigLabel(net.config),
+              seats: seatNames(net),
+              tokens: seatNames(net).map((_, q) => net.players.find((p) => p.seat === q)?.token ?? null),
+            }
+          : lobbyInfo
+            ? { kind: 'teamJoined', code: net.code, ...lobbyInfo }
+            : { kind: 'joining', code: net.code }
       : null;
 
-  const disconnected =
-    net && game
-      ? net.role === 'host'
-        ? net.away && `Se cortó la conexión con ${net.guestName ?? 'el otro jugador'}. Esperando que vuelva…`
-        : net.status !== 'connected' && 'Reconectando con la sala…'
-      : null;
+  const awayNames = (() => {
+    if (!net || !team) return [];
+    if (net.role === 'teamHost') return net.players.filter((p) => p.away).map((p) => p.name);
+    if (net.role === 'guest') return awaySeats.filter((q) => q !== mySeat).map((q) => team.config.names[q]);
+    return [];
+  })();
+
+  const disconnected = net
+    ? net.role === 'guest' && (game || team || lobbyInfo) && net.status !== 'connected'
+      ? 'Reconectando con la sala…'
+      : net.role === 'host' && game && net.away
+        ? `Se cortó la conexión con ${net.guestName ?? 'el otro jugador'}. Esperando que vuelva…`
+        : awayNames.length > 0
+          ? `Se cortó la conexión con ${awayNames.join(' y ')}. Esperando que vuelva…`
+          : null
+    : null;
 
   const inGame = (!!game || !!team) && !lobby;
   const current = team ?? game;
@@ -590,20 +853,23 @@ export function App() {
             defaultName={lastConfig?.playerNames[0] ?? 'Jugador 2'}
             onJoin={(name) => invite && joinRoom(invite, name)}
             onCancel={() => (invite ? setInvite(null) : leave())}
+            onStart={startNetTeam}
+            onSwap={swapTeam}
           />
         ) : team ? (
           <TeamView
             s={team}
-            me={ME}
+            me={mySeat}
             dispatch={dispatchTeam}
             isHuman={(q) => team.config.ai[q] === null}
             prefs={prefs}
             onPrefs={setPrefs}
             onMenu={() => setShowMenu(true)}
-            onUndo={undoTeam}
+            onUndo={net ? null : undoTeam}
             canUndo={teamHistory.length > 0}
-            onRematch={() => startTeam(team.config)}
-            onSetup={() => commitTeam(null)}
+            ready={net ? ready : null}
+            onRematch={() => (net ? dispatchTeam(mySeat, { type: 'nextHand' }) : startTeam(team.config))}
+            onSetup={() => (net ? leave() : commitTeam(null))}
           />
         ) : game ? (
           <GameView
@@ -628,6 +894,7 @@ export function App() {
             onStart={start}
             onStartTeam={startTeam}
             onHost={hostRoom}
+            onHostTeam={hostTeamRoom}
             onJoin={joinRoom}
           />
         )}

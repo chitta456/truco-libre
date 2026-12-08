@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, available, createGame } from '../engine/game';
+import { createTeamGame, redactTeam, teamApply, teamAvailable, type TeamConfig } from '../engine/team';
 import { GUEST, HOST, parseCode, parseGuestMsg, parseHostMsg, randomCode, redact } from './protocol';
 
 describe('red: protocolo', () => {
@@ -41,5 +42,53 @@ describe('red: protocolo', () => {
     });
     expect(parseHostMsg(JSON.stringify({ t: 'state', state: 1, ready: [] }))).toBeNull();
     expect(parseHostMsg(JSON.stringify({ t: 'reject', reason: 'version' }))).toEqual({ t: 'reject', reason: 'version' });
+  });
+
+  it('equipos: cada uno ve solo sus cartas y las señas de su equipo', () => {
+    const config: TeamConfig = {
+      size: 2,
+      flor: false,
+      persistentDeck: true,
+      target: 30,
+      picaPica: false,
+      names: ['A', 'B', 'C', 'D'],
+      ai: [null, null, 'calculadora', null],
+    };
+    let t = createTeamGame(config, 11);
+    t = teamApply(t, 2, { type: 'sena', sign: 'cejas' });
+    t = teamApply(t, 1, { type: 'sena', sign: 'guiño' });
+    const r = redactTeam(t, 3);
+    expect(r.seed).toBe(0);
+    for (const q of [0, 1, 2]) expect(r.hand.hands[q]).toEqual([]);
+    expect(r.hand.hands[3]).toEqual(t.hand.hands[3]);
+    // El 3 es del equipo del 1: ve su seña, no la del 2.
+    expect(r.hand.senas.map((x) => x.seat)).toEqual([1]);
+    // Con lo que ve sabe qué puede hacer cuando le toca.
+    const order = [0, 1, 2];
+    for (const q of order) t = teamApply(t, q, { type: 'play', card: t.hand.hands[q][0] });
+    expect(teamAvailable(redactTeam(t, 3), 3).playableCards.sort()).toEqual([...t.hand.hands[3]].sort());
+    // El original no se toca.
+    expect(t.hand.hands[0]).toHaveLength(2);
+  });
+
+  it('mensajes de la sala de equipos', () => {
+    expect(
+      parseHostMsg(JSON.stringify({ t: 'lobby', lobby: { seats: ['Ana', null, 'Beto', 7], you: 2, summary: '2 contra 2' } })),
+    ).toEqual({ t: 'lobby', lobby: { seats: ['Ana', null, 'Beto', null], you: 2, summary: '2 contra 2' } });
+    expect(parseHostMsg(JSON.stringify({ t: 'lobby', lobby: { seats: 'x', you: 1 } }))).toBeNull();
+    // Un estado viejo (sin lugar) es del invitado de 1 contra 1.
+    expect(parseHostMsg(JSON.stringify({ t: 'state', state: { hand: {} }, ready: [1, 0] }))).toMatchObject({
+      seat: GUEST,
+      ready: [true, false],
+      away: [],
+    });
+    expect(parseHostMsg(JSON.stringify({ t: 'state', state: { hand: {} }, ready: [], seat: 3, away: [1, 'x'] }))).toMatchObject({
+      seat: 3,
+      away: [1],
+    });
+    expect(parseGuestMsg(JSON.stringify({ t: 'action', action: { type: 'sena', sign: 'cejas' } }))).toEqual({
+      t: 'action',
+      action: { type: 'sena', sign: 'cejas' },
+    });
   });
 });

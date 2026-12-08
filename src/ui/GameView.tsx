@@ -50,7 +50,7 @@ interface Props {
   /** El jugador de este dispositivo cuando hay uno solo (contra la compu o en red); null = los dos en el mismo. */
   me: PlayerId | null;
   /** En red: quién ya tocó "Siguiente mano" / "Revancha". */
-  ready?: [boolean, boolean] | null;
+  ready?: boolean[] | null;
 }
 
 const BY_SUIT: CardId[] = SUITS.flatMap((suit) => FULL_DECK.filter((id) => suitOf(id) === suit));
@@ -381,7 +381,7 @@ interface PanelProps {
   isHuman: (p: PlayerId) => boolean;
   single: boolean;
   me: PlayerId;
-  ready: [boolean, boolean] | null;
+  ready: boolean[] | null;
   dispatch: Props['dispatch'];
   onRematch: () => void;
   onSetup: () => void;
@@ -560,7 +560,7 @@ export function ActionButtons({
 interface SummaryProps {
   s: GameState;
   me: PlayerId;
-  ready: [boolean, boolean] | null;
+  ready: boolean[] | null;
   dispatch: Props['dispatch'];
   onRematch: () => void;
   onSetup: () => void;

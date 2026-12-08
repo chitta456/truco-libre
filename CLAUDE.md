@@ -111,7 +111,19 @@ código de sala, la compu completa los lugares vacíos; también solo vos con co
 libre" (la libre por equipos necesita reglas nuevas: proponérselas ANTES de implementar); pica-pica "que se elija" al
 crear 3v3; señas con botones, pero eligiendo entre TODAS las señas (no sugerir la seña que corresponde a tus cartas:
 hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-pica [HECHO]; 2) señas [HECHO];
-3) en red con IA en lugares vacíos; 4) elección libre por equipos (proponer reglas primero).
+3) en red con IA en lugares vacíos [HECHO]; 4) elección libre por equipos (proponer reglas primero).
+- Red de equipos (NET_VERSION 2): HostMsg 'state' lleva seat y away (asientos desconectados) y ready: boolean[];
+  'lobby' {seats (nombre o null = compu), you, summary} antes de empezar. HostSession(cb, {code, tokens, maxGuests})
+  multi-invitado (onGuest devuelve false para rechazar; sendState/sendLobby/sendError por token). App: Net
+  'teamHost' {config, players: {token,name,seat,away}[]}; los invitados toman el primer lugar libre (nombres
+  repetidos -> "Ana (2)"); "Cambiar de equipo" (swapTeam) mueve a un lugar libre del otro equipo o cambia con una
+  persona; Empezar (startNetTeam): la compu ('calculadora') en los lugares sin persona con nombres AI_PARTNER_NAMES/
+  AI_RIVAL_NAMES. Empezada la partida no entra nadie nuevo ('full'). Si un invitado se va (bye), en la partida su
+  lugar pasa a la compu; si se corta (away), se lo espera en su turno pero no frena "Siguiente mano" (markTeamReady
+  vuelve a mirar al irse/cortarse alguien). La IA y las señas de la compu corren solo en el anfitrión. Al recargar,
+  el anfitrión reabre la sala con los invitados como desconectados hasta que vuelven. Lobby.tsx: vistas
+  'teamHosting'/'teamJoined' (TeamSeats). Setup: "En red" también para equipos (sección "Con quién"; rivales de la
+  compu se llaman "Calculadora"/"Pícara"). e2e: scratchpad team-net.cjs / team-net3.cjs (servidor peer local).
 - Señas: acción {type:'sena', sign} (cualquier asiento, cuando sea, en manos redondas, máx. 6 por mano; se guardan en
   hand.senas). SENAS/SENA_TEXT/SENA_MEANING/senaMatches/senasFor en engine/team.ts; tabla en REGLAS.md (aclara que
   varían por zona). UI: botón "🤫 Señas" al pie de la mano abre una hoja con los 10 gestos (ui/senas.ts: ícono +

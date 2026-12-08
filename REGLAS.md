@@ -108,8 +108,10 @@ los dos).
 
 ## Truco por equipos (2 contra 2 y 3 contra 3)
 
-Truco normal (cartas repartidas) por parejas o tríos. Por ahora vos con compañeros de la computadora contra la
-computadora.
+Truco normal (cartas repartidas) por parejas o tríos. Contra la computadora (vos con compañeros de la computadora) o
+en red: el que crea la sala pasa el código, cada uno entra desde su celular y antes de empezar puede cambiar a
+alguien de equipo; los lugares que quedan libres los juega la computadora. Si alguien se va en medio de la partida,
+sigue la computadora en su lugar; si se le corta la conexión, se lo espera cuando le toca jugar.
 
 - **Mesa**: los compañeros se sientan alternados con los rivales y se juega hacia la derecha. El mano cambia en
   cada mano (pasa al de la derecha).

@@ -15,8 +15,8 @@ type Rival = 'human' | 'net' | 'calculadora' | 'picara';
 
 const RIVALS: { id: Rival; title: string; text: string }[] = [
   { id: 'human', title: 'Otra persona', text: 'Los dos en este dispositivo.' },
-  { id: 'calculadora', title: 'Computadora calculadora', text: 'Juega con todo calculado. No miente.' },
-  { id: 'picara', title: 'Computadora pícara', text: 'Calcula, pero a veces miente: canta o declara sin tener.' },
+  { id: 'calculadora', title: 'Calculadora', text: 'La compu juega con todo calculado. No miente.' },
+  { id: 'picara', title: 'Pícara', text: 'La compu calcula, pero a veces miente: canta o declara sin tener.' },
   { id: 'net', title: 'En red', text: 'Otra persona, cada uno en su celular o compu (truco normal).' },
 ];
 
@@ -27,8 +27,8 @@ const MODES: { id: GameMode; title: string; text: string }[] = [
 
 const AI_NAME = 'Computadora';
 /** Nombres de la compu en equipos: compañeros y rivales. */
-const PARTNER_NAMES = ['Tito', 'Mabel'];
-const RIVAL_NAMES = ['Pocho', 'Nelly', 'Cacho'];
+export const AI_PARTNER_NAMES = ['Tito', 'Mabel'];
+export const AI_RIVAL_NAMES = ['Pocho', 'Nelly', 'Cacho'];
 
 type Size = 1 | 2 | 3;
 const SIZES: { id: Size; title: string; text: string }[] = [
@@ -71,10 +71,12 @@ interface Props {
   onStartTeam: (config: TeamConfig) => void;
   /** Crear una sala para jugar en red. */
   onHost: (config: GameConfig) => void;
+  /** Crear una sala de equipos (la compu juega en los lugares que queden libres). */
+  onHostTeam: (config: TeamConfig) => void;
   onJoin: (code: string, name: string) => void;
 }
 
-export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJoin }: Props) {
+export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onHostTeam, onJoin }: Props) {
   const base = initial ?? DEFAULT_CONFIG;
   const [names, setNames] = useState<[string, string]>(
     base.ai ? [base.playerNames[0], 'Jugador 2'] : base.playerNames,
@@ -90,12 +92,12 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJo
   const [size, setSize] = useState<Size>(initialTeam ? initialTeam.size : 1);
   const [pica, setPica] = useState(initialTeam?.picaPica ?? true);
   const normal = mode === 'normal';
-  // Por ahora los equipos son en el truco normal y contra la compu.
+  // Por ahora los equipos son en el truco normal.
   const teams = normal && size > 1;
   const [code, setCode] = useState('');
   // Con cartas secretas no se puede jugar en el mismo dispositivo; en red, por ahora solo el truco normal.
   const effRival: Rival =
-    (normal && rival === 'human') || (teams && rival === 'net') ? 'calculadora' : !normal && rival === 'net' ? 'human' : rival;
+    normal && rival === 'human' ? 'calculadora' : !normal && rival === 'net' ? 'human' : rival;
   const onNet = effRival === 'net';
   const vsAi = effRival === 'calculadora' || effRival === 'picara';
   const single = vsAi || onNet;
@@ -108,23 +110,28 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJo
     setBudget((b) => ({ ...b, [key]: n }));
   }
 
+  /** Partida de equipos: vos en el asiento 0 y la compu en el resto (en red, la sala reemplaza a la compu por personas). */
+  function teamConfig(style: AiStyle): TeamConfig {
+    const n = size * 2;
+    let partner = 0;
+    let rivalN = 0;
+    return {
+      size: size as 2 | 3,
+      flor,
+      persistentDeck: deck,
+      target: points === '15' ? 15 : 30,
+      picaPica: size === 3 && pica,
+      names: Array.from({ length: n }, (_, q) =>
+        q === 0 ? names[0].trim() || 'Jugador 1' : q % 2 === 0 ? AI_PARTNER_NAMES[partner++] : AI_RIVAL_NAMES[rivalN++],
+      ),
+      ai: Array.from({ length: n }, (_, q) => (q === 0 ? null : style)),
+    };
+  }
+
   function start() {
     if (teams) {
-      const n = size * 2;
-      const style = effRival as AiStyle;
-      let partner = 0;
-      let rivalN = 0;
-      onStartTeam({
-        size: size as 2 | 3,
-        flor,
-        persistentDeck: deck,
-        target: points === '15' ? 15 : 30,
-        picaPica: size === 3 && pica,
-        names: Array.from({ length: n }, (_, q) =>
-          q === 0 ? names[0].trim() || 'Jugador 1' : q % 2 === 0 ? PARTNER_NAMES[partner++] : RIVAL_NAMES[rivalN++],
-        ),
-        ai: Array.from({ length: n }, (_, q) => (q === 0 ? null : style)),
-      });
+      if (onNet) onHostTeam(teamConfig('calculadora'));
+      else onStartTeam(teamConfig(effRival as AiStyle));
       return;
     }
     const config: GameConfig = {
@@ -143,6 +150,7 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJo
 
   /** Crear sala directo (en red, por ahora, solo truco normal: con las opciones de mazo, flor y puntos elegidas). */
   function hostNow() {
+    if (teams) return onHostTeam(teamConfig('calculadora'));
     onHost({
       playerNames: [names[0].trim() || 'Jugador 1', 'Invitado'],
       ai: null,
@@ -161,7 +169,11 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJo
     setRival(r);
   }
 
-  const rivals = RIVALS.filter((r) => (!normal || r.id !== 'human') && (!teams || r.id !== 'net'));
+  const rivals = RIVALS.filter((r) => !normal || r.id !== 'human').map((r) =>
+    teams && r.id === 'net'
+      ? { ...r, text: 'Cada uno en su celular con el código de sala; la compu completa los lugares libres.' }
+      : r,
+  );
   const points_ = teams ? POINTS.filter((p) => p.id !== '6') : POINTS;
 
   return (
@@ -201,12 +213,14 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJo
               </button>
             ))}
           </div>
-          {teams && <p className="hint">Vos con {size === 2 ? 'un compañero' : 'dos compañeros'} de la compu contra la compu.</p>}
+          {teams && !onNet && (
+            <p className="hint">Vos con {size === 2 ? 'un compañero' : 'dos compañeros'} de la compu contra la compu.</p>
+          )}
         </section>
       )}
 
       <section className="panel">
-        <h2>{teams ? 'Computadora' : 'Rival'}</h2>
+        <h2>{teams ? 'Con quién' : 'Rival'}</h2>
         <div className={`options options-row ${rivals.length % 2 === 0 ? 'options-2' : ''}`}>
           {rivals.map((r) => (
             <button
@@ -393,8 +407,9 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onJo
               Crear sala
             </button>
             <p className="hint">
-              Truco normal con mazo que se gasta {deck ? 'sí' : 'no'}, flor {flor ? 'sí' : 'no'}, a {points}
-              {points === '6' ? ' exacto' : ''}. Para cambiarlo, elegí «En red» en Rival.
+              Truco normal{teams ? ` ${size} contra ${size}` : ''} con mazo que se gasta {deck ? 'sí' : 'no'}, flor{' '}
+              {flor ? 'sí' : 'no'}, a {points}
+              {points === '6' ? ' exacto' : ''}. Para cambiarlo, elegí «En red» en {teams ? 'Con quién' : 'Rival'}.
             </p>
           </>
         )}

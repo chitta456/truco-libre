@@ -1,10 +1,12 @@
-import type { Action, GameState, PlayerId } from '../engine/types';
+import type { TeamAction, TeamState } from '../engine/team';
+import type { GameState, PlayerId } from '../engine/types';
 
 /**
- * Juego en red: el que crea la sala (anfitrión) es el árbitro y corre el motor; el invitado manda sus jugadas y
- * recibe el estado. Subir NET_VERSION cuando cambie la forma de GameState o de los mensajes.
+ * Juego en red: el que crea la sala (anfitrión) es el árbitro y corre el motor; los invitados mandan sus jugadas y
+ * reciben el estado (cada uno, solo lo que puede ver). 1 contra 1: un invitado. Equipos: hasta 5 invitados, la compu
+ * juega en los lugares que quedan libres. Subir NET_VERSION cuando cambie la forma de los estados o de los mensajes.
  */
-export const NET_VERSION = 1;
+export const NET_VERSION = 2;
 
 /** El anfitrión es siempre el jugador 1 (índice 0); el invitado, el 2. */
 export const HOST: PlayerId = 0;
@@ -35,17 +37,28 @@ export function inviteLink(code: string): string {
   return `${location.origin}${location.pathname}?sala=${code}`;
 }
 
-export type Ready = [boolean, boolean];
+/** Quién ya tocó "Siguiente mano" / "Revancha" (por jugador o por asiento). */
+export type Ready = boolean[];
+
+/** Sala de equipos antes de empezar: quién está sentado en cada lugar (null = la compu). */
+export interface LobbyInfo {
+  seats: (string | null)[];
+  /** Tu lugar. */
+  you: number;
+  summary: string;
+}
 
 export type GuestMsg =
   | { t: 'hello'; v: number; name: string; token: string }
-  | { t: 'action'; action: Action }
+  | { t: 'action'; action: TeamAction }
   /** Listo para la siguiente mano (o la revancha). */
   | { t: 'ready' }
   | { t: 'bye' };
 
 export type HostMsg =
-  | { t: 'state'; state: GameState; ready: Ready }
+  /** seat: tu lugar; away: lugares de personas que se desconectaron. */
+  | { t: 'state'; state: GameState | TeamState; ready: Ready; seat: number; away: number[] }
+  | { t: 'lobby'; lobby: LobbyInfo }
   | { t: 'error'; message: string }
   | { t: 'reject'; reason: 'full' | 'version' }
   | { t: 'bye' };
@@ -75,7 +88,7 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
           ? { t: 'hello', v: m.v, name: m.name.slice(0, 16), token: m.token.slice(0, 64) }
           : null;
       case 'action':
-        return isObj(m.action) && typeof m.action.type === 'string' ? { t: 'action', action: m.action as Action } : null;
+        return isObj(m.action) && typeof m.action.type === 'string' ? { t: 'action', action: m.action as TeamAction } : null;
       case 'ready':
       case 'bye':
         return { t: m.t };
@@ -94,8 +107,26 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
     switch (m.t) {
       case 'state':
         return isObj(m.state) && isObj(m.state.hand) && Array.isArray(m.ready)
-          ? { t: 'state', state: m.state as unknown as GameState, ready: [!!m.ready[0], !!m.ready[1]] }
+          ? {
+              t: 'state',
+              state: m.state as unknown as GameState | TeamState,
+              ready: m.ready.map((x) => !!x),
+              seat: typeof m.seat === 'number' ? m.seat : GUEST,
+              away: Array.isArray(m.away) ? m.away.filter((x): x is number => typeof x === 'number') : [],
+            }
           : null;
+      case 'lobby': {
+        const l = m.lobby;
+        if (!isObj(l) || !Array.isArray(l.seats) || typeof l.you !== 'number') return null;
+        return {
+          t: 'lobby',
+          lobby: {
+            seats: l.seats.map((x) => (typeof x === 'string' ? x.slice(0, 24) : null)),
+            you: l.you,
+            summary: String(l.summary ?? ''),
+          },
+        };
+      }
       case 'error':
         return { t: 'error', message: String(m.message ?? 'Error') };
       case 'reject':

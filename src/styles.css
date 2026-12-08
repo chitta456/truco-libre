@@ -1392,8 +1392,62 @@ input {
   text-align: center;
 }
 
-.lobby .panel .primary.big {
+.lobby .panel .primary.big,
+.lobby .panel .big {
   width: 100%;
+}
+
+.lobby-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.lobby-team h3 {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.lobby-team ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.lobby-team li {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.04);
+  font-weight: 600;
+}
+
+.lobby-team.ours li {
+  border-left: 3px solid #60a5fa;
+}
+
+.lobby-team.theirs li {
+  border-left: 3px solid #f87171;
+}
+
+.lobby-team li.cpu {
+  color: var(--muted);
+  font-weight: 400;
+  font-style: italic;
+}
+
+.lobby-team li.you span {
+  color: #1d4ed8;
+}
+
+.lobby-team button.small {
+  padding: 3px 6px;
+  font-size: 0.75rem;
 }
 
 .waiting {

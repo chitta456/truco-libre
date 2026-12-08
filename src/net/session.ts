@@ -1,5 +1,6 @@
 import type { DataConnection, Peer } from 'peerjs';
-import type { Action, GameState } from '../engine/types';
+import type { TeamAction, TeamState } from '../engine/team';
+import type { GameState } from '../engine/types';
 import {
   NET_VERSION,
   parseGuestMsg,
@@ -8,6 +9,7 @@ import {
   randomCode,
   type GuestMsg,
   type HostMsg,
+  type LobbyInfo,
   type Ready,
 } from './protocol';
 
@@ -79,10 +81,15 @@ abstract class Session {
     return !!this.conn?.open;
   }
 
+  /** Avisa que se va (el anfitrión, a todos). */
+  protected sayBye(): void {
+    this.sendRaw({ t: 'bye' });
+  }
+
   /** Cierra la sala; avisa al otro antes de cortar. */
   close(): void {
     if (this.closed) return;
-    this.sendRaw({ t: 'bye' });
+    this.sayBye();
     this.closed = true;
     clearTimeout(this.timer);
     document.removeEventListener('visibilitychange', this.onVisible);
@@ -94,32 +101,37 @@ abstract class Session {
 export interface HostCallbacks {
   /** La sala quedó abierta con ese código. */
   onOpen(code: string): void;
-  /** Entró (o volvió) el invitado. */
-  onGuest(name: string, token: string): void;
-  onGuestAway(): void;
-  onAction(a: Action): void;
-  onReady(): void;
-  onBye(): void;
+  /** Entró (o volvió) un invitado. Devuelve false si no hay lugar para él. */
+  onGuest(name: string, token: string): boolean;
+  onGuestAway(token: string): void;
+  onAction(a: TeamAction, token: string): void;
+  onReady(token: string): void;
+  onBye(token: string): void;
   onFail(message: string): void;
 }
 
-/** El que crea la sala: corre el motor y le manda el estado al invitado. */
+/** El que crea la sala: corre el motor y le manda el estado a cada invitado. */
 export class HostSession extends Session {
   code: string;
-  guestToken: string | null;
+  /** Invitados que entraron alguna vez (pueden volver con el mismo token). */
+  readonly tokens: Set<string>;
+  private conns = new Map<string, DataConnection>();
   private resuming: boolean;
   private retries = 0;
 
   constructor(
     private cb: HostCallbacks,
-    opts: { code?: string; guestToken?: string | null } = {},
+    opts: { code?: string; tokens?: string[]; maxGuests?: number } = {},
   ) {
     super();
     this.code = opts.code ?? randomCode();
     this.resuming = !!opts.code;
-    this.guestToken = opts.guestToken ?? null;
+    this.tokens = new Set(opts.tokens ?? []);
+    this.maxGuests = opts.maxGuests ?? 1;
     void this.open();
   }
+
+  private maxGuests: number;
 
   private async open() {
     let peer: Peer;
@@ -157,28 +169,35 @@ export class HostSession extends Session {
   }
 
   private accept(c: DataConnection) {
+    let token: string | null = null;
     c.on('data', (raw) => {
       const m = parseGuestMsg(raw);
       if (!m) return;
       if (m.t === 'hello') {
         if (m.v !== NET_VERSION) return this.reject(c, 'version');
-        if (this.guestToken && this.guestToken !== m.token) return this.reject(c, 'full');
-        const old = this.conn;
-        this.conn = c;
-        this.guestToken = m.token;
+        const known = this.tokens.has(m.token);
+        if (!known && this.tokens.size >= this.maxGuests) return this.reject(c, 'full');
+        if (!this.cb.onGuest(m.name, m.token)) return this.reject(c, 'full');
+        this.tokens.add(m.token);
+        token = m.token;
+        const old = this.conns.get(m.token);
+        this.conns.set(m.token, c);
         if (old && old !== c) old.close();
-        this.cb.onGuest(m.name, m.token);
         return;
       }
-      if (c !== this.conn) return;
-      if (m.t === 'action') this.cb.onAction(m.action);
-      else if (m.t === 'ready') this.cb.onReady();
-      else if (m.t === 'bye') this.cb.onBye();
+      if (token === null || this.conns.get(token) !== c) return;
+      if (m.t === 'action') this.cb.onAction(m.action, token);
+      else if (m.t === 'ready') this.cb.onReady(token);
+      else if (m.t === 'bye') {
+        this.conns.delete(token);
+        this.tokens.delete(token);
+        this.cb.onBye(token);
+      }
     });
     c.on('close', () => {
-      if (c !== this.conn) return;
-      this.conn = null;
-      if (!this.closed) this.cb.onGuestAway();
+      if (token === null || this.conns.get(token) !== c) return;
+      this.conns.delete(token);
+      if (!this.closed) this.cb.onGuestAway(token);
     });
     c.on('error', () => {});
   }
@@ -191,19 +210,47 @@ export class HostSession extends Session {
     window.setTimeout(() => c.close(), 1000);
   }
 
-  sendState(state: GameState, ready: Ready): void {
-    this.sendRaw({ t: 'state', state, ready });
+  /** Saca a un invitado de la sala (y le avisa). */
+  forget(token: string): void {
+    this.tokens.delete(token);
+    const c = this.conns.get(token);
+    this.conns.delete(token);
+    if (c?.open) c.send(JSON.stringify({ t: 'bye' } satisfies HostMsg));
+    window.setTimeout(() => c?.close(), 300);
   }
 
-  sendError(message: string): void {
-    this.sendRaw({ t: 'error', message });
+  isConnected(token: string): boolean {
+    return !!this.conns.get(token)?.open;
+  }
+
+  private sendTo(token: string, m: HostMsg): void {
+    const c = this.conns.get(token);
+    if (c?.open) c.send(JSON.stringify(m));
+  }
+
+  protected override sayBye(): void {
+    for (const c of this.conns.values()) if (c.open) c.send(JSON.stringify({ t: 'bye' } satisfies HostMsg));
+  }
+
+  sendState(token: string, state: GameState | TeamState, ready: Ready, seat: number, away: number[] = []): void {
+    this.sendTo(token, { t: 'state', state, ready, seat, away });
+  }
+
+  sendLobby(token: string, lobby: LobbyInfo): void {
+    this.sendTo(token, { t: 'lobby', lobby });
+  }
+
+  sendError(token: string, message: string): void {
+    this.sendTo(token, { t: 'error', message });
   }
 }
 
 export type GuestStatus = 'connecting' | 'connected' | 'reconnecting';
 
 export interface GuestCallbacks {
-  onState(state: GameState, ready: Ready): void;
+  /** seat: tu lugar (en 1 contra 1, el jugador 2); away: lugares de personas desconectadas. */
+  onState(state: GameState | TeamState, ready: Ready, seat: number, away: number[]): void;
+  onLobby(lobby: LobbyInfo): void;
   onStatus(status: GuestStatus): void;
   /** El anfitrión rechazó una jugada. */
   onError(message: string): void;
@@ -292,7 +339,13 @@ export class GuestSession extends Session {
           if (!this.everConnected || this.attempts > 0) this.cb.onStatus('connected');
           this.everConnected = true;
           this.attempts = 0;
-          this.cb.onState(m.state, m.ready);
+          this.cb.onState(m.state, m.ready, m.seat, m.away);
+          break;
+        case 'lobby':
+          if (!this.everConnected || this.attempts > 0) this.cb.onStatus('connected');
+          this.everConnected = true;
+          this.attempts = 0;
+          this.cb.onLobby(m.lobby);
           break;
         case 'error':
           this.cb.onError(m.message);
@@ -334,7 +387,7 @@ export class GuestSession extends Session {
     if (!this.connected) this.later(() => this.connect(), 0);
   }
 
-  sendAction(action: Action): boolean {
+  sendAction(action: TeamAction): boolean {
     if (!this.connected) return false;
     this.sendRaw({ t: 'action', action });
     return true;
