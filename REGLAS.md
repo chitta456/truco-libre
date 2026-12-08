@@ -98,6 +98,8 @@ los dos).
   (primero el mano; el otro dice uno mayor o "son buenas"; empate → mano).
   - El que gana **muestra al final de la mano** las cartas que hacen sus tantos y tienen que dar **exacto** lo que dijo.
     Si no da, los puntos son del otro. Las cartas mostradas salen del mazo.
+  - Se puede **mentir** (cualquier número posible, de 0 a 33): si la mentira gana, al mostrar se pierde el envido;
+    sirve para despistar al rival en el truco.
   - Irse al mazo no pierde un envido ya ganado: igual se muestra.
 - **Flor** (opción, viene desactivada): tres cartas del mismo palo.
   - Solo la podés cantar si la tenés, antes de tirar tu primera carta. También como respuesta a un envido.

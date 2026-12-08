@@ -1,6 +1,16 @@
 import type { SoundSettings } from '../audio/settings';
 import { speak } from '../audio/voice';
-import type { UiPrefs } from './prefs';
+import { CardStyleContext, CardView } from './CardView';
+import type { CardStyle, DeckView, UiPrefs } from './prefs';
+
+const STYLES: [CardStyle, string][] = [
+  ['dibujado', 'Dibujadas'],
+  ['moderno', 'Modernas'],
+];
+const DECK: [DeckView, string][] = [
+  ['boton', 'Con botón'],
+  ['visible', 'Siempre'],
+];
 
 interface Props {
   value: SoundSettings;
@@ -19,6 +29,37 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
           ✕
         </button>
         <h2>Ajustes</h2>
+
+        <h3>Aspecto</h3>
+        <div className="setting">
+          <span className="setting-label">Cartas</span>
+          <div className="seg" role="group" aria-label="Estilo de cartas">
+            {STYLES.map(([v, label]) => (
+              <button key={v} type="button" className={prefs.cardStyle === v ? 'on' : ''} onClick={() => onPrefs({ ...prefs, cardStyle: v })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <CardStyleContext.Provider value={prefs.cardStyle}>
+          <div className="style-preview" aria-hidden="true">
+            {(['1-espada', '7-oro', '11-copa', '12-basto'] as const).map((id) => (
+              <CardView key={id} id={id} size="table" />
+            ))}
+          </div>
+        </CardStyleContext.Provider>
+        <div className="setting">
+          <span className="setting-label">
+            Mazo <small>(qué cartas ya salieron)</small>
+          </span>
+          <div className="seg" role="group" aria-label="Mostrar el mazo">
+            {DECK.map(([v, label]) => (
+              <button key={v} type="button" className={prefs.deckView === v ? 'on' : ''} onClick={() => onPrefs({ ...prefs, deckView: v })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <h3>Juego</h3>
         <div className="setting">

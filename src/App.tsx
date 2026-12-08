@@ -14,6 +14,8 @@ import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
 import { GUEST, HOST, parseCode, redact, type Ready } from './net/protocol';
 import { GuestSession, HostSession, type GuestStatus } from './net/session';
+import { CardStyleContext } from './ui/CardView';
+import { GameMenu } from './ui/GameMenu';
 import { GameView, configLabel } from './ui/GameView';
 import { Lobby, type LobbyView } from './ui/Lobby';
 import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
@@ -85,6 +87,7 @@ export function App() {
   const [sound, setSound] = useState<SoundSettings>(loadSound);
   const [showSettings, setShowSettings] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [prefs, setPrefs] = useState<UiPrefs>(loadPrefs);
   const [net, setNetState] = useState<Net | null>(() => savedNet?.net ?? null);
   const [ready, setReadyState] = useState<Ready>(() => savedNet?.ready ?? [false, false]);
@@ -417,110 +420,112 @@ export function App() {
         : net.status !== 'connected' && 'Reconectando con la sala…'
       : null;
 
+  const inGame = !!game && !lobby;
+
   return (
-    <div className={`app ${game && !lobby ? 'in-game' : ''}`}>
-      <header className="topbar">
-        <h1>Truco Libre</h1>
-        <div className="topbar-actions">
-          {game && !net && (
-            <button type="button" onClick={undo} disabled={history.length === 0} title="Deshacer la última jugada">
-              ↶<span className="label-long"> Deshacer</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setSound({ ...sound, muted: !sound.muted })}
-            title={sound.muted ? 'Activar sonido' : 'Silenciar'}
-            aria-label={sound.muted ? 'Activar sonido' : 'Silenciar'}
-          >
-            {sound.muted ? '🔇' : '🔊'}
-          </button>
-          {game && (
-            <button type="button" onClick={() => setShowLog(true)} title="Historial" aria-label="Historial">
-              📜<span className="label-long"> Historial</span>
-            </button>
-          )}
-          <button type="button" onClick={() => setShowSettings(true)} title="Ajustes" aria-label="Ajustes">
-            ⚙<span className="label-long"> Ajustes</span>
-          </button>
-          <button type="button" onClick={() => setShowRules(true)} title="Reglas" aria-label="Reglas">
-            ?<span className="label-long"> Reglas</span>
-          </button>
-          {game && (
-            <button type="button" onClick={newGame}>
-              {net ? (
-                'Salir'
-              ) : (
-                <>
-                  Nueva<span className="label-long"> partida</span>
-                </>
-              )}
-            </button>
-          )}
-        </div>
-      </header>
+    <CardStyleContext.Provider value={prefs.cardStyle}>
+      <div className={`app ${inGame ? 'in-game' : ''}`}>
+        {!inGame && (
+          <header className="topbar">
+            <h1>Truco Libre</h1>
+            <div className="topbar-actions">
+              <button
+                type="button"
+                onClick={() => setSound({ ...sound, muted: !sound.muted })}
+                title={sound.muted ? 'Activar sonido' : 'Silenciar'}
+                aria-label={sound.muted ? 'Activar sonido' : 'Silenciar'}
+              >
+                {sound.muted ? '🔇' : '🔊'}
+              </button>
+              <button type="button" onClick={() => setShowSettings(true)} title="Ajustes" aria-label="Ajustes">
+                ⚙<span className="label-long"> Ajustes</span>
+              </button>
+              <button type="button" onClick={() => setShowRules(true)} title="Reglas" aria-label="Reglas">
+                ?<span className="label-long"> Reglas</span>
+              </button>
+            </div>
+          </header>
+        )}
 
-      {error && (
-        <div className="error" role="alert" onClick={() => setError(null)}>
-          {error}
-        </div>
-      )}
-
-      {disconnected && (
-        <div className="net-banner" role="status">
-          {disconnected}
-        </div>
-      )}
-
-      {lobby ? (
-        <Lobby
-          view={lobby}
-          defaultName={lastConfig?.playerNames[0] ?? 'Jugador 2'}
-          onJoin={(name) => invite && joinRoom(invite, name)}
-          onCancel={() => (invite ? setInvite(null) : leave())}
-        />
-      ) : game ? (
-        <GameView
-          s={game}
-          dispatch={dispatch}
-          isHuman={isHuman}
-          thinking={thinking}
-          prefs={prefs}
-          onPrefs={setPrefs}
-          me={me}
-          ready={net ? ready : null}
-          onRematch={() => (net ? dispatch(me ?? HOST, { type: 'nextHand' }) : start(game.config))}
-          onSetup={() => (net ? leave() : commit(null))}
-        />
-      ) : (
-        <Setup initial={lastConfig} onStart={start} onHost={hostRoom} onJoin={joinRoom} />
-      )}
-
-      {showRules && <Rules onClose={() => setShowRules(false)} />}
-      {showSettings && (
-        <SettingsPanel
-          value={sound}
-          onChange={setSound}
-          prefs={prefs}
-          onPrefs={setPrefs}
-          onClose={() => setShowSettings(false)}
-        />
-      )}
-      {showLog && game && (
-        <div className="modal" role="dialog" aria-modal="true" onClick={() => setShowLog(false)}>
-          <div className="modal-body log-modal" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="modal-close" onClick={() => setShowLog(false)} aria-label="Cerrar">
-              ✕
-            </button>
-            <h2>Historial</h2>
-            <ol>
-              {[...game.log].reverse().map((line, i) => (
-                <li key={game.log.length - i}>{line}</li>
-              ))}
-            </ol>
+        {error && (
+          <div className="error" role="alert" onClick={() => setError(null)}>
+            {error}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+
+        {disconnected && (
+          <div className="net-banner" role="status">
+            {disconnected}
+          </div>
+        )}
+
+        {lobby ? (
+          <Lobby
+            view={lobby}
+            defaultName={lastConfig?.playerNames[0] ?? 'Jugador 2'}
+            onJoin={(name) => invite && joinRoom(invite, name)}
+            onCancel={() => (invite ? setInvite(null) : leave())}
+          />
+        ) : game ? (
+          <GameView
+            s={game}
+            dispatch={dispatch}
+            isHuman={isHuman}
+            thinking={thinking}
+            prefs={prefs}
+            onPrefs={setPrefs}
+            me={me}
+            ready={net ? ready : null}
+            onMenu={() => setShowMenu(true)}
+            onUndo={net ? null : undo}
+            canUndo={history.length > 0}
+            onRematch={() => (net ? dispatch(me ?? HOST, { type: 'nextHand' }) : start(game.config))}
+            onSetup={() => (net ? leave() : commit(null))}
+          />
+        ) : (
+          <Setup initial={lastConfig} onStart={start} onHost={hostRoom} onJoin={joinRoom} />
+        )}
+
+        {showMenu && game && (
+          <GameMenu
+            title={configLabel(game.config)}
+            subtitle={`Mano ${game.hand.number}${net?.code ? ` · Sala ${net.code}` : ''}`}
+            muted={sound.muted}
+            net={!!net}
+            onSound={() => setSound({ ...sound, muted: !sound.muted })}
+            onLog={() => setShowLog(true)}
+            onSettings={() => setShowSettings(true)}
+            onRules={() => setShowRules(true)}
+            onLeave={newGame}
+            onClose={() => setShowMenu(false)}
+          />
+        )}
+        {showRules && <Rules onClose={() => setShowRules(false)} />}
+        {showSettings && (
+          <SettingsPanel
+            value={sound}
+            onChange={setSound}
+            prefs={prefs}
+            onPrefs={setPrefs}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
+        {showLog && game && (
+          <div className="modal" role="dialog" aria-modal="true" onClick={() => setShowLog(false)}>
+            <div className="modal-body log-modal" onClick={(e) => e.stopPropagation()}>
+              <button type="button" className="modal-close" onClick={() => setShowLog(false)} aria-label="Cerrar">
+                ✕
+              </button>
+              <h2>Historial</h2>
+              <ol>
+                {[...game.log].reverse().map((line, i) => (
+                  <li key={game.log.length - i}>{line}</li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+      </div>
+    </CardStyleContext.Provider>
   );
 }

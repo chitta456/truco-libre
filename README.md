@@ -21,6 +21,8 @@ Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, bot�
 - Elección libre, variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
 - Puntos: a 15, a 30 o a 6 exacto.
 - Botón **Deshacer** para corregir toques equivocados. La partida se guarda si se recarga la página.
+- Mesa de madera con paño, tanteador con fósforos y globos con los cantos. Cartas **dibujadas** (estilo naipe
+  español) o **modernas**, y el mazo siempre a la vista o con un botón (en **Ajustes**).
 
 ## Desarrollo
 

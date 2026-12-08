@@ -31,7 +31,9 @@ Diseño de cartas básico al principio.
   engine/normal.test.ts. IA: ai/normal.ts (Monte Carlo: 300 mundos con las cartas que no ve, pesados por lo que cantó
   y declaró el rival; minimax exacto por mundo; decide.ts lo deriva si mode==='normal'). Gana 30/30 a un jugador al
   azar, decide en <0,1 s. UI: GameView HandPanel (tus 3 cartas grandes + "Mazo" con lo que ya salió, tus cartas con
-  borde azul), Mesa con columna "mostró", botón "Tengo N" (solo tus tantos reales: mentir siempre pierde al mostrar).
+  borde azul), Mesa con columna "mostró", botones "Tengo N" (la verdad) y "Mentir" (grilla con los demás valores
+  posibles 0-7 y 20-33; pedido dic 2026: si la mentira gana, al mostrar pierde el envido; sirve para despistar en el
+  truco; la IA ya pesa mundos con mentiras).
   Setup: "Juego" (normal por defecto si no hay partida previa), rival compu o "En red", opciones mazo que se gasta / flor.
 - `src/net/`: juego en red P2P. protocol.ts (NET_VERSION: subirlo si cambia GameState o los mensajes; códigos de 5
   letras sin I/O/0/1; peer id 'truco-libre-CODE'; redact() saca al invitado las cartas del anfitrión y la semilla;
@@ -51,11 +53,21 @@ Diseño de cartas básico al principio.
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
 - `src/ui/`: React (Setup, GameView, CardView, Rules, SettingsPanel). App.tsx guarda la partida en localStorage, tiene
   deshacer (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
-  GameView = todo en una pantalla sin scroll (celular parado: apilado; ancho/acostado: mesa izq, pozo der): Scoreboard,
-  Mesa (rival arriba, jugador 1 abajo) + Bets, TurnPanel (mensaje + botones + resumen de mano/revancha), Pool (cartas
-  dimensionadas con container queries; botón Por palo/Por fuerza; con "confirmar" el encabezado del pozo pasa a ser el
-  botón Tirar, para que nada se mueva). prefs.ts: 'truco-libre/v1/prefs' {confirmPlay: true, poolOrder: 'palo'}
-  (se cambian en Ajustes). Historial en modal (📜).
+  GameView = todo en una pantalla sin scroll (celular parado: apilado; ancho/acostado: mesa izq, mano/pozo der).
+  Rediseño dic 2026 (pedido: mejor en celulares, "madera con paño", menos cajas/texto, más movimiento): body de madera
+  y .game = paño (texturas SVG feTurbulence en variables CSS --wood-grain/--felt-fuzz, sin imágenes). Sin barra de
+  arriba en partida: botón ☰ en el TurnPanel abre GameMenu (hoja de abajo: sonido, historial, ajustes, reglas,
+  nueva partida/salir; muestra variante y número de mano) y ↶ deshacer al lado. Mesa (rival arriba, vos abajo; bazas
+  ganadas con brillo dorado, perdidas oscurecidas) + ScorePanel a la derecha (puntos grandes, Fosforos.tsx cuadrados de
+  5 con malas/buenas a 30, mano, borde al que le toca, "pensando…", dorsos de las cartas que le quedan al rival,
+  fichas truco/envido, "dijo N"/"son buenas"/flor). Se sacaron el contador de manos y el panel Bets (historial chico).
+  Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero, Al mazo). Animaciones CSS:
+  cartas que llegan a la mesa desde cada lado, reparto, globos de cantos (useBubbles con eventsBetween), fósforos,
+  puntos. CardView: cartas grandes (mesa/mano) en SVG con 2 estilos por CardStyleContext: 'dibujado' (naipe español:
+  pintas por número, marco cortado según el palo, figuras propias sota/caballo/rey) y 'moderno'; las chicas (mazo y
+  pozo) son simples y se "aplanan" con @container si el lugar es bajo. prefs.ts: 'truco-libre/v1/prefs'
+  {confirmPlay: true, poolOrder: 'palo', cardStyle: 'dibujado', deckView: 'boton'} (Ajustes > Aspecto, con vista
+  previa). deckView 'boton' = botón "Mazo N" que abre una hoja; 'visible' = siempre abajo de la mano.
 - `src/audio/`: todo sintetizado (sin archivos): synth.ts (cuerda Karplus-Strong, golpe de carta), music.ts (milonga
   generativa), voice.ts (speechSynthesis del dispositivo), events.ts (eventsBetween(prev, next) -> eventos de sonido),
   manager.ts (singleton `audio`; arranca con el primer toque por regla del navegador). Ajustes en localStorage
@@ -87,6 +99,10 @@ en Setup el rival "En red" aparece siempre (elegirlo pasa a truco normal) y abaj
 "Crear sala" directo + unirse con código (el usuario no encontraba cómo crear sala: la opción estaba oculta si la
 última partida era de elección libre). Pendiente: probarlo el usuario en celulares reales;
 elección libre en red.
+
+## Pendientes antes de lanzar la app
+- "Aprendé a jugar al truco" (pedido dic 2026): modo tutorial para gente que no sabe, jugando contra la IA
+  (manos guiadas con explicaciones, sugerencias de qué tirar/cantar y por qué). Sin diseñar todavía.
 
 ## Ideas de monetización (brainstorm, nada decidido)
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.
