@@ -155,10 +155,12 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   querer/subir un envido cantado lo vota todo el equipo. Preguntar tantos: acciones {type:'ask'} (canAsk: 1ª baza,
   envido none/pending, sin flor, una vez por mano cada uno) y {type:'tell', points|null} (pendingAsk; tiene que ser
   la verdad o null = "poco"); hand.asks [{seat, replies[]}], privadas del equipo (redactTeam); la compu contesta
-  sola a los 700 ms (App) y la IA pesa los mundos con lo que dijeron (0.02 si no coincide; con número, arma las
+  sola en 0,9–2 s al azar (App, tellPace) y la IA pesa los mundos con lo que dijeron (0.02 si no coincide; con número, arma las
   manos del compañero entre las combinaciones que dan justo eso: al azar casi nunca salía un 33). La compu pie
   pregunta antes de cantar el envido (shouldAsk: si puede cantar, tiene < 31 y algún compañero no dijo sus tantos)
-  y App espera las respuestas hasta ASK_WAIT = 8 s. Al contestar un envido cada compu vota con sus tantos y los que
+  y App espera las respuestas hasta ASK_WAIT = 8 s. Ritmo de la compu en equipos (pedido dic 2026: "el 3v3 va muy
+  rápido… para simular a un humano"): teamPace en App, al azar: tirar 1,3–2,6 s, cantar 1,1–2 s, contestar/declarar
+  0,9–1,7 s y, si un compañero ya votó ese canto, 0,3–0,7 s (votan casi a la vez). El 1v1 sigue con AI_DELAY 700 ms. Al contestar un envido cada compu vota con sus tantos y los que
   le dijeron (unknownPartners): con que uno quiera se quiere, así que no cuenta con tantos de compañeros que no sabe. UI: botón "🗣️ Tantos" al
   pie (junto a Señas), AskBar "X pregunta si tenés tantos" [Tengo N] [Poco], tag "tiene N"/"poco". NET_VERSION 4.
   Truco: contesta el equipo de asiento+1; si sube, el del que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes

@@ -53,6 +53,28 @@ const AI_DELAY = 700;
 /** Cuánto espera la compu que le contesten los tantos que preguntó. */
 const ASK_WAIT = 8000;
 
+/**
+ * En equipos juegan muchas compus seguidas: si todas tardan lo mismo y poco, la ronda pasa volando. Cada una tarda un
+ * rato al azar, como una persona: tirar una carta o cantar lleva más que contestar o decir los tantos.
+ */
+function teamPace(action: TeamAction | null, teamVoted: boolean): number {
+  const [lo, hi] =
+    action === null
+      ? [AI_DELAY, AI_DELAY]
+      : action.type === 'play' || action.type === 'complete'
+        ? [1300, 2600]
+        : // Cuando le cantan a un equipo contestan todos casi a la vez: después del primero, los demás enseguida.
+          (action.type === 'quiero' || action.type === 'noQuiero') && teamVoted
+          ? [300, 700]
+          : action.type === 'quiero' || action.type === 'noQuiero' || action.type === 'declare' || action.type === 'sonBuenas'
+            ? [900, 1700]
+            : [1100, 2000];
+  return lo + Math.random() * (hi - lo);
+}
+
+/** Lo que tarda una compu en contestar si tiene tantos (a veces enseguida, a veces se hace esperar). */
+const tellPace = () => 900 + Math.random() * 1100;
+
 /** Un invitado en una sala de equipos. */
 interface TeamPlayer {
   token: string;
@@ -254,10 +276,11 @@ export function App() {
     if (a === null || !style || !w) return;
     setThinking(true);
     const started = performance.now();
+    const teamVoted = team.hand.answers.some((x, q) => x !== null && teamOf(q) === teamOf(a));
     let timer = 0;
     const onMessage = (e: MessageEvent<{ id: number; action: TeamAction | null }>) => {
       if (e.data.id !== -id) return;
-      const wait = Math.max(0, AI_DELAY - (performance.now() - started));
+      const wait = Math.max(0, teamPace(e.data.action, teamVoted) - (performance.now() - started));
       timer = window.setTimeout(() => {
         if (teamRequestRef.current !== id) return;
         setThinking(false);
@@ -316,7 +339,7 @@ export function App() {
         while (style !== null && t && pendingAsk(t, q)) t = teamApply(t, q, { type: 'tell', points: envidoOf(t.hand.dealt[q]) });
       });
       commitTeam(t);
-    }, 700);
+    }, tellPace());
     return () => clearTimeout(timer);
   }, [team]);
 
