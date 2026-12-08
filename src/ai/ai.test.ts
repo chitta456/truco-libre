@@ -69,6 +69,22 @@ describe('IA', () => {
     expect(chooseAction(s, 1, { style: 'calculadora' })).toEqual({ type: 'noQuiero' });
   });
 
+  it('no quiere un falta envido sin tantos, ni yendo ganando ni yendo perdiendo', () => {
+    const cfg: GameConfig = { ...DEFAULT_CONFIG, mode: 'normal', persistentDeck: true, target: 30 };
+    let seed = 1;
+    while (actor(createGame(cfg, seed)) !== 0) seed++;
+    for (const scores of [[5, 25], [20, 5], [0, 0]] as [number, number][]) {
+      let s = createGame(cfg, seed);
+      s.scores = scores;
+      const hands = [['7-oro', '6-oro', '4-copa'], ['4-espada', '5-copa', '6-basto']];
+      s.hand.dealt = hands.map((h) => [...h]) as typeof s.hand.dealt;
+      s.hand.hands = hands.map((h) => [...h]) as typeof s.hand.hands;
+      s = applyAction(s, 0, { type: 'envido', call: 'falta' });
+      for (const style of ['calculadora', 'picara'] as AiStyle[])
+        expect(chooseAction(s, 1, { style, rng: seeded(3) })).toEqual({ type: 'noQuiero' });
+    }
+  });
+
   for (const [name, cfg] of CONFIGS) {
     it(`juega partidas completas sin errores: ${name}`, () => {
       for (const [i, styles] of ([

@@ -212,7 +212,9 @@ export function chooseAction(s: GameState, me: PlayerId, options: AiOptions): Ac
         const v = b.envidoCall(level, [...e.calls, r]);
         if (v > best.value + 0.5) best = { action: { type: 'envido', call: r }, value: v };
       }
-      if (b.liar && best.action.type === 'noQuiero' && b.rng() < BLUFF / 2) return { type: 'quiero' };
+      // Pícara: a veces quiere sin tener (después puede declarar de más). Un falta envido no: no hay nada que ganar.
+      if (b.liar && best.action.type === 'noQuiero' && !e.calls.includes('falta') && b.rng() < BLUFF / 2)
+        return { type: 'quiero' };
       return best.action;
     }
 

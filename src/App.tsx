@@ -50,6 +50,8 @@ const ME: Seat = 0;
 const NET_KEY = 'truco-libre/v1/net';
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
 const AI_DELAY = 700;
+/** Cuánto espera la compu que le contesten los tantos que preguntó. */
+const ASK_WAIT = 8000;
 
 /** Un invitado en una sala de equipos. */
 interface TeamPlayer {
@@ -264,10 +266,14 @@ export function App() {
       }, wait);
     };
     w.addEventListener('message', onMessage);
+    // Si preguntó los tantos, espera a que le contesten (un rato: si alguien no contesta, sigue sin saberlo).
+    const asked = (team.hand.asks ?? []).find((x) => x.seat === a);
+    const waiting = !!asked && asked.replies.some((r, q) => r === null && q !== a && teamOf(q) === teamOf(a));
     // Ids negativos: no se cruzan con los del 1 contra 1.
-    w.postMessage({ id: -id, state: team, me: a, style });
+    const askTimer = window.setTimeout(() => w.postMessage({ id: -id, state: team, me: a, style }), waiting ? ASK_WAIT : 0);
     return () => {
       w.removeEventListener('message', onMessage);
+      clearTimeout(askTimer);
       clearTimeout(timer);
       setThinking(false);
     };

@@ -8,6 +8,7 @@
 import { FULL_DECK, SUITS, envidoValue, power, suitOf } from '../engine/cards';
 import { exactResult, handWinner } from '../engine/game';
 import { other, type BazaResult, type GameState, type PlayerId } from '../engine/types';
+import { matchValue } from './equity';
 
 export const POW: readonly number[] = FULL_DECK.map(power);
 const SUIT: readonly number[] = FULL_DECK.map((c) => SUITS.indexOf(suitOf(c)));
@@ -184,9 +185,9 @@ export function utility(ctx: Pick<Ctx, 'scores' | 'target' | 'exact' | 'me'>, en
     if (!a) continue;
     const [p, pts] = a;
     s[p] += pts;
-    if (s[p] >= ctx.target) return p === ctx.me ? WIN : -WIN;
+    if (s[p] >= ctx.target) break;
   }
-  return s[ctx.me] - s[other(ctx.me)];
+  return matchValue(s[ctx.me], s[other(ctx.me)], ctx.target);
 }
 
 /** Valor del final de la mano: winner gana el truco por trucoPts; mazoBy = quién se fue al mazo (si fue así). */

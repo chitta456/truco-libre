@@ -22,6 +22,7 @@ import {
   type GameState,
   type PlayerId,
 } from '../engine/types';
+import { matchValue, wantsEnvido } from './equity';
 
 const WIN = 1000;
 /** Manos posibles del rival que se evalúan por decisión. */
@@ -131,9 +132,9 @@ function outcome(s: GameState, me: PlayerId, awards: readonly Pts[]): number {
   }
   for (const [p, pts] of awards) {
     sc[p] += pts;
-    if (sc[p] >= target) return p === me ? WIN : -WIN;
+    if (sc[p] >= target) break;
   }
-  return sc[me] - sc[other(me)];
+  return matchValue(sc[me], sc[other(me)], target);
 }
 
 /** Puntos de flor y envido de este mundo (el truco se suma aparte). */
@@ -367,7 +368,7 @@ export function decideNormal(s: GameState, me: PlayerId, o: Opts): Action | null
       const points = envidoQuieroPoints(s);
       const quiero = ev.play(level, { kind: 'accept', points });
       const noQuiero = ev.play(level, { kind: 'fixed', award: [e.lastCaller!, envidoNoQuieroPoints(e.calls)] });
-      let best: Action = quiero >= noQuiero ? { type: 'quiero' } : { type: 'noQuiero' };
+      let best: Action = wantsEnvido(quiero, noQuiero, s.config.target) ? { type: 'quiero' } : { type: 'noQuiero' };
       let bestV = Math.max(quiero, noQuiero);
       for (const c of av.envido) {
         const v = ev.envidoCall(level, [...e.calls, c]);

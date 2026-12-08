@@ -7,6 +7,7 @@
 import { FULL_DECK, envidoOf, florValue, hasFlor, power, type CardId } from '../engine/cards';
 import { envidoNoQuieroPoints, handWinner, trucoValue } from '../engine/game';
 import {
+  canAsk,
   currentDuel,
   duelPlayer,
   seats,
@@ -24,8 +25,8 @@ import {
 } from '../engine/team';
 import type { AiStyle, BazaResult, EnvidoCall } from '../engine/types';
 import { decide } from './decide';
+import { matchValue, wantsEnvido } from './equity';
 
-const WIN = 1000;
 const WORLDS = 500;
 const POWER: Record<string, number> = Object.fromEntries(FULL_DECK.map((c) => [c, power(c)]));
 
@@ -114,11 +115,27 @@ function makeWorlds(s: TeamState, me: Seat, rng: () => number): World[] {
   const mine = h.hands[me];
   const unknown = s.pool.filter((c) => !mine.includes(c));
   const need = Array.from({ length: n }, (_, q) => (q === me ? 0 : 3 - h.played[q].length));
-  const total = need.reduce((a, b) => a + b, 0);
+
+  // Los compañeros que me dijeron sus tantos: sus cartas salen de las combinaciones que dan justo eso (al azar casi
+  // nunca saldrían, por ejemplo un 33).
+  const told = new Map<Seat, CardId[][]>();
+  for (const x of h.asks ?? [])
+    x.replies.forEach((r, q) => {
+      if (typeof r !== 'number' || q === me || teamOf(q) !== teamOf(me) || need[q] === 0 || told.has(q)) return;
+      const ok = combos(unknown, need[q]).filter((c) => envidoOf([...h.played[q], ...c]) === r);
+      if (ok.length > 0) told.set(q, ok);
+    });
 
   const sample = (weighted: boolean): World | null => {
     const deck = [...unknown];
-    shuffleFirst(deck, total, rng);
+    const fixed = new Map<Seat, CardId[]>();
+    for (const [q, ok] of told) {
+      const c = ok[Math.floor(rng() * ok.length)];
+      if (c.some((x) => !deck.includes(x))) return null;
+      for (const x of c) deck.splice(deck.indexOf(x), 1);
+      fixed.set(q, c);
+    }
+    shuffleFirst(deck, need.reduce((a, b, q) => a + (fixed.has(q) ? 0 : b), 0), rng);
     const hands: CardId[][] = [];
     const dealt: CardId[][] = [];
     let k = 0;
@@ -129,8 +146,11 @@ function makeWorlds(s: TeamState, me: Seat, rng: () => number): World[] {
         dealt.push([...h.dealt[me]]);
         continue;
       }
-      const rest = deck.slice(k, k + need[q]);
-      k += need[q];
+      let rest = fixed.get(q);
+      if (!rest) {
+        rest = deck.slice(k, k + need[q]);
+        k += need[q];
+      }
       hands.push(rest);
       dealt.push([...h.played[q], ...rest]);
       if (weighted) w *= seatWeight(s, me, q, dealt[q], rest);
@@ -143,7 +163,26 @@ function makeWorlds(s: TeamState, me: Seat, rng: () => number): World[] {
     const world = sample(true);
     if (world) out.push(world);
   }
-  if (out.length < WORLDS / 10) for (let i = 0; i < WORLDS; i++) out.push(sample(false)!);
+  for (let i = 0; out.length < WORLDS / 10 && i < WORLDS * 2; i++) {
+    // Si lo que dijeron no cierra con nada, se deja de lado.
+    if (i === WORLDS) told.clear();
+    const world = sample(false);
+    if (world) out.push(world);
+  }
+  return out;
+}
+
+/** Todas las formas de elegir k cartas (k ≤ 3). */
+function combos(cards: readonly CardId[], k: number): CardId[][] {
+  const out: CardId[][] = [];
+  const go = (from: number, acc: CardId[]) => {
+    if (acc.length === k) {
+      out.push(acc);
+      return;
+    }
+    for (let i = from; i < cards.length; i++) go(i + 1, [...acc, cards[i]]);
+  };
+  go(0, []);
   return out;
 }
 
@@ -248,12 +287,13 @@ function rollout(st: Sim): TeamId {
 // ---------------------------------------------------------------------------
 
 /** Equipo con el mejor envido en un mundo (empate: el más cerca del mano). */
-function envidoWinner(s: TeamState, world: World): TeamId {
+function envidoWinner(s: TeamState, world: World, skip: ((q: Seat) => boolean) | null = null): TeamId {
   const n = seats(s);
   let best = -1;
   let team: TeamId = teamOf(s.hand.mano);
   for (let k = 0; k < n; k++) {
     const q = (s.hand.mano + k) % n;
+    if (skip?.(q)) continue;
     const T = envidoOf(world.dealt[q]);
     if (T > best) {
       best = T;
@@ -268,6 +308,16 @@ function teamEnvido(s: TeamState, world: World, t: TeamId): number {
   let best = 0;
   for (let q = 0; q < seats(s); q++) if (teamOf(q) === t) best = Math.max(best, envidoOf(world.dealt[q]));
   return best;
+}
+
+/**
+ * Al contestar un envido vota cada uno y con que uno quiera alcanza: si un compañero tiene tantos, que quiera él. Mi
+ * voto cuenta cuando los demás no quieren, así que no cuento con los tantos de los compañeros que no me los dijeron.
+ */
+function unknownPartners(s: TeamState, me: Seat): (q: Seat) => boolean {
+  const known = new Set<Seat>([me]);
+  for (const x of s.hand.asks ?? []) x.replies.forEach((r, q) => r !== null && known.add(q));
+  return (q) => teamOf(q) === teamOf(me) && !known.has(q);
 }
 
 /** Flor y envido ya definidos en este mundo. */
@@ -304,6 +354,8 @@ class Evaluator {
   /** Por mundo: qué equipo gana la mano jugando la carta elegida (o desde acá, si no me toca tirar). */
   private results: TeamId[] = [];
   private fixed: Pts[][];
+  /** Compañeros cuyos tantos no se cuentan (ver unknownPartners). */
+  skip: ((q: Seat) => boolean) | null = null;
 
   constructor(
     private s: TeamState,
@@ -319,9 +371,9 @@ class Evaluator {
     const sc = [...this.s.scores];
     for (const [t, pts] of awards) {
       sc[t] += pts;
-      if (sc[t] >= this.s.config.target) return t === this.team ? WIN : -WIN;
+      if (sc[t] >= this.s.config.target) break;
     }
-    return sc[this.team] - sc[other(this.team)];
+    return matchValue(sc[this.team], sc[other(this.team)], this.s.config.target);
   }
 
   avg(f: (w: World, i: number) => number): number {
@@ -412,14 +464,16 @@ class Evaluator {
     return this.avg((w, i) => {
       const truco: Pts = [this.winner(i), pts];
       if (teamEnvido(this.s, w, other(this.team)) < threshold) return this.outcome([...this.fixed[i], [this.team, nq], truco]);
-      return this.outcome([...this.fixed[i], [envidoWinner(this.s, w), points], truco]);
+      return this.outcome([...this.fixed[i], [envidoWinner(this.s, w, this.skip), points], truco]);
     });
   }
 
   /** Querer el envido cantado. */
   envidoAccept(level: number, points: number): number {
     const pts = trucoValue(level as 0 | 1 | 2 | 3);
-    return this.avg((w, i) => this.outcome([...this.fixed[i], [envidoWinner(this.s, w), points], [this.winner(i), pts]]));
+    return this.avg((w, i) =>
+      this.outcome([...this.fixed[i], [envidoWinner(this.s, w, this.skip), points], [this.winner(i), pts]]),
+    );
   }
 }
 
@@ -430,6 +484,17 @@ class Evaluator {
 function envidoPoints(s: TeamState, calls: readonly EnvidoCall[]): number {
   if (calls.includes('falta')) return teamFaltaPoints(s);
   return calls.reduce((t, c) => t + (c === 'envido' ? 2 : 3), 0);
+}
+
+/**
+ * Antes de cantar el envido, el pie les pregunta los tantos a los compañeros (si no se los dijeron ya). Con 31 o más
+ * no hace falta: canta igual.
+ */
+function shouldAsk(s: TeamState, me: Seat): boolean {
+  if (teamAvailable(s, me).envido.length === 0 || !canAsk(s, me)) return false;
+  if (envidoOf(s.hand.dealt[me]) >= 31) return false;
+  const unknown = unknownPartners(s, me);
+  return Array.from({ length: seats(s) }, (_, q) => q).some((q) => q !== me && unknown(q));
 }
 
 function openingEnvido(s: TeamState, me: Seat, ev: Evaluator, level: number, o: Opts): EnvidoCall | null {
@@ -457,6 +522,7 @@ export function decideTeamRaw(s: TeamState, me: Seat, o: Opts): TeamAction | nul
 
   const av = teamAvailable(s, me);
   if (av.flor) return { type: 'flor' };
+  if ((h.phase === 'play' || h.phase === 'respondTruco') && shouldAsk(s, me)) return { type: 'ask' };
 
   // Los tantos se dicen de verdad: con el envido exacto, mentir es perderlo.
   if (h.phase === 'declare') {
@@ -498,10 +564,11 @@ export function decideTeamRaw(s: TeamState, me: Seat, o: Opts): TeamAction | nul
 
     case 'respondEnvido': {
       ev.settle();
+      ev.skip = unknownPartners(s, me);
       const level = h.trucoLevel;
       const quiero = ev.envidoAccept(level, envidoPoints(s, e.calls));
       const noQuiero = ev.play(level, [teamOf(e.lastCaller!), envidoNoQuieroPoints(e.calls)]);
-      let best: TeamAction = quiero >= noQuiero ? { type: 'quiero' } : { type: 'noQuiero' };
+      let best: TeamAction = wantsEnvido(quiero, noQuiero, s.config.target) ? { type: 'quiero' } : { type: 'noQuiero' };
       let bestV = Math.max(quiero, noQuiero);
       for (const c of av.envido) {
         const v = ev.envidoCall(level, [...e.calls, c]);

@@ -49,7 +49,14 @@ Diseño de cartas básico al principio.
   decide.ts = cantos/respuestas/declaraciones comparando valores; estilos 'calculadora' (no miente) y 'picara' (BLUFF=0.3).
   Corre en Web Worker (worker.ts). Tests de partidas IA vs IA en todas las variantes. Decisiones hasta ~1 s desde el
   envido exacto (v0.6): con envido por demostrar agrupa cartas por simetría de palo (suitClasses) y las búsquedas
-  hipotéticas tienen tope OBLIG_LIMIT=12000 nodos. `npm test` tarda ~3,5 min.
+  hipotéticas tienen tope OBLIG_LIMIT=12000 nodos. `npm test` tarda ~3,5 min (en contenedores lentos, 8 min y los
+  tests de partidas libres pueden pasarse del tiempo: es la máquina, pasa igual en commits viejos).
+- Valor de un marcador (ai/equity.ts, las 3 IA: normal.ts outcome, search.ts utility, team.ts outcome; no en "a 6
+  exacto"): matchValue = (2·P(ganar la partida) − 1)·scale, con P de un modelo simple (cada mano uno de los dos se
+  lleva 1–5 puntos) y scale tal que 1 punto al empezar ≈ 1. Antes era "ganar = 1000, si no la diferencia de puntos":
+  yendo 25 a 5 quería un falta envido con 5 tantos (el 3% de ganar ya la partida pesaba más que quedar 25 a 10).
+  wantsEnvido: querer un envido solo si supera a no querer por 0,25 (salvo que no querer pierda la partida). La
+  pícara de la elección libre ya no quiere un falta envido de mentira (después no hay nada que asustar).
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
 - `src/ui/`: React (Setup, GameView, CardView, Rules, SettingsPanel). App.tsx guarda la partida en localStorage, tiene
   deshacer (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
@@ -148,7 +155,11 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   querer/subir un envido cantado lo vota todo el equipo. Preguntar tantos: acciones {type:'ask'} (canAsk: 1ª baza,
   envido none/pending, sin flor, una vez por mano cada uno) y {type:'tell', points|null} (pendingAsk; tiene que ser
   la verdad o null = "poco"); hand.asks [{seat, replies[]}], privadas del equipo (redactTeam); la compu contesta
-  sola a los 700 ms (App) y la IA pesa los mundos con lo que dijeron (0.02 si no coincide). UI: botón "🗣️ Tantos" al
+  sola a los 700 ms (App) y la IA pesa los mundos con lo que dijeron (0.02 si no coincide; con número, arma las
+  manos del compañero entre las combinaciones que dan justo eso: al azar casi nunca salía un 33). La compu pie
+  pregunta antes de cantar el envido (shouldAsk: si puede cantar, tiene < 31 y algún compañero no dijo sus tantos)
+  y App espera las respuestas hasta ASK_WAIT = 8 s. Al contestar un envido cada compu vota con sus tantos y los que
+  le dijeron (unknownPartners): con que uno quiera se quiere, así que no cuenta con tantos de compañeros que no sabe. UI: botón "🗣️ Tantos" al
   pie (junto a Señas), AskBar "X pregunta si tenés tantos" [Tengo N] [Poco], tag "tiene N"/"poco". NET_VERSION 4.
   Truco: contesta el equipo de asiento+1; si sube, el del que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes
   de tirar; contesta el equipo de asiento+1 (o el del que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
