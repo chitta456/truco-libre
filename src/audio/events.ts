@@ -15,6 +15,7 @@ export type GameEvent =
   | { type: 'answer'; player: number; yes: boolean }
   | { type: 'declare'; player: number; points: number | 'buenas' }
   | { type: 'mazo'; player: number }
+  | { type: 'sena'; player: number; sign: string }
   | { type: 'handOver' }
   | { type: 'gameOver'; winner: PlayerId };
 
@@ -84,7 +85,7 @@ export function teamEventsBetween(prev: TeamState, next: TeamState, p: number): 
     return ev;
   }
 
-  const ev: GameEvent[] = [];
+  const ev: GameEvent[] = nh.senas.slice(ph.senas.length).map((x) => ({ type: 'sena', player: x.seat, sign: x.sign }));
   if (nh.pendingTruco && (ph.pendingTruco?.level ?? 0) !== nh.pendingTruco.level) {
     ev.push({ type: 'truco', player: p, level: nh.pendingTruco.level });
   }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardId } from '../engine/cards';
 import { createTeamGame, teamActor, teamApply, type TeamConfig, type TeamState } from '../engine/team';
 import type { AiStyle } from '../engine/types';
-import { decideTeam, decideTeamRaw } from './team';
+import { aiSenas, decideTeam, decideTeamRaw } from './team';
 
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
@@ -47,6 +47,8 @@ function selfPlay(cfg: TeamConfig, seed: number) {
       s = teamApply(s, 0, { type: 'nextHand' });
       continue;
     }
+    if (s.hand.senas.length === 0)
+      for (let q = 0; q < s.hand.hands.length; q++) for (const sign of aiSenas(s, q)) s = teamApply(s, q, { type: 'sena', sign });
     const style = cfg.ai[a] as AiStyle;
     const t0 = performance.now();
     const action = decideTeam(s, a, { style, rng });

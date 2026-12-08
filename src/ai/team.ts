@@ -10,11 +10,14 @@ import {
   currentDuel,
   duelPlayer,
   seats,
+  senaMatches,
+  senasFor,
   teamApply,
   teamAvailable,
   teamFaltaPoints,
   teamOf,
   type Seat,
+  type SenaId,
   type TeamAction,
   type TeamId,
   type TeamState,
@@ -68,12 +71,14 @@ function shuffleFirst(cards: CardId[], k: number, rng: () => number): void {
   }
 }
 
-/** Qué tan creíble es lo que le tocó a `q` según lo que cantó, quiso y declaró. */
-function seatWeight(s: TeamState, q: Seat, dealt: CardId[], rest: CardId[]): number {
+/** Qué tan creíble es lo que le tocó a `q` según lo que cantó, quiso, declaró y (si es compañero) las señas. */
+function seatWeight(s: TeamState, me: Seat, q: Seat, dealt: CardId[], rest: CardId[]): number {
   const h = s.hand;
   const e = h.envido;
   let w = 1;
   const T = envidoOf(dealt);
+
+  if (teamOf(q) === teamOf(me)) for (const x of h.senas) if (x.seat === q && !senaMatches(x.sign, dealt)) w *= 0.05;
 
   if (s.config.flor) {
     const flor = hasFlor(dealt);
@@ -121,7 +126,7 @@ function makeWorlds(s: TeamState, me: Seat, rng: () => number): World[] {
       k += need[q];
       hands.push(rest);
       dealt.push([...h.played[q], ...rest]);
-      if (weighted) w *= seatWeight(s, q, dealt[q], rest);
+      if (weighted) w *= seatWeight(s, me, q, dealt[q], rest);
     }
     return w > 0 ? { hands, dealt, w } : null;
   };
@@ -501,6 +506,12 @@ export function decideTeamRaw(s: TeamState, me: Seat, o: Opts): TeamAction | nul
     default:
       return null;
   }
+}
+
+/** Señas que hace la compu al empezar la mano (a sus compañeros). */
+export function aiSenas(s: TeamState, q: Seat): SenaId[] {
+  if (s.hand.kind === 'pica' || s.hand.phase === 'over') return [];
+  return senasFor(s.hand.dealt[q], s.config.flor);
 }
 
 /** Primera acción válida: red de seguridad si la IA falla. */

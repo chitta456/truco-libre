@@ -22,6 +22,7 @@ import {
   type EnvidoCall,
   type GameState,
   type PlayerId,
+  type SenaId,
   type TrucoLevel,
 } from '../engine';
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
@@ -29,6 +30,7 @@ import { eventsBetween, type GameEvent } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
 import type { UiPrefs } from './prefs';
+import { SENA_ICON, SENA_SHORT } from './senas';
 
 interface Props {
   s: GameState;
@@ -105,7 +107,7 @@ export interface Bubble {
   id: number;
   player: number;
   text: string;
-  kind: 'truco' | 'envido' | 'flor' | 'yes' | 'no' | 'tantos' | 'mazo';
+  kind: 'truco' | 'envido' | 'flor' | 'yes' | 'no' | 'tantos' | 'mazo' | 'sena';
 }
 
 export function bubbleOf(e: GameEvent): Omit<Bubble, 'id'> | null {
@@ -122,6 +124,8 @@ export function bubbleOf(e: GameEvent): Omit<Bubble, 'id'> | null {
       return { player: e.player, kind: 'tantos', text: e.points === 'buenas' ? 'Son buenas' : String(e.points) };
     case 'mazo':
       return { player: e.player, kind: 'mazo', text: 'Me voy al mazo' };
+    case 'sena':
+      return { player: e.player, kind: 'sena', text: `${SENA_ICON[e.sign as SenaId]} ${SENA_SHORT[e.sign as SenaId]}` };
     default:
       return null;
   }

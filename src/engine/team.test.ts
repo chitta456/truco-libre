@@ -3,6 +3,8 @@ import type { CardId } from './cards';
 import { IllegalAction } from './game';
 import {
   createTeamGame,
+  senaMatches,
+  senasFor,
   redactTeam,
   teamActor,
   teamApply,
@@ -450,6 +452,35 @@ describe('equipos: señas y red', () => {
     expect(r.hand.hands[3]).toEqual([]);
     expect(r.hand.dealt[0]).toEqual([]);
     expect(r.seed).toBe(0);
+  });
+});
+
+describe('equipos: qué quiere decir cada seña', () => {
+  it('las señas de las cartas buenas, de la más fuerte a la más débil', () => {
+    expect(senasFor(['3-oro', '1-espada', '12-copa'], false)).toEqual(['cejas', 'labio']);
+    expect(senasFor(['7-oro', '2-basto', '1-copa'], false)).toEqual(['boca-der', 'beso', 'cabeza']);
+  });
+
+  it('flor, envido alto y nada', () => {
+    expect(senasFor(['1-oro', '2-oro', '3-oro'], true)[0]).toBe('cachetes');
+    expect(senasFor(['6-copa', '7-copa', '4-basto'], false)).toEqual(['boca-abierta', 'ojos-cerrados']);
+    expect(senasFor(['4-oro', '5-copa', '12-basto'], false)).toEqual(['ojos-cerrados']);
+  });
+
+  it('senaMatches', () => {
+    expect(senaMatches('guiño', ['1-basto', '4-oro', '5-oro'])).toBe(true);
+    expect(senaMatches('guiño', ['1-espada', '4-oro', '5-oro'])).toBe(false);
+    expect(senaMatches('ojos-cerrados', ['2-oro', '4-oro', '5-oro'])).toBe(false);
+  });
+
+  it('en el pica-pica no hay señas', () => {
+    let s = game(3, { picaPica: true });
+    s.scores = [10, 8];
+    s = run(s, [
+      [0, { type: 'mazo' }],
+      [0, { type: 'nextHand' }],
+    ]);
+    expect(() => teamApply(s, 0, { type: 'sena', sign: 'guiño' })).toThrow(IllegalAction);
   });
 });
 

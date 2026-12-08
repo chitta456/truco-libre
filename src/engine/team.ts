@@ -125,7 +125,10 @@ export interface TeamState {
 
 export type TeamAction = Action | { type: 'sena'; sign: string };
 
-/** Señas que se pueden hacer (gestos): cada uno tiene que saber qué quiere decir cada una. */
+/**
+ * Señas (gestos) entre compañeros. En la pantalla solo se ve el gesto: qué quiere decir cada una hay que saberlo
+ * (están en las reglas). Cambian según la zona: esta es una lista común.
+ */
 export const SENAS = [
   'cejas',
   'guiño',
@@ -133,15 +136,14 @@ export const SENAS = [
   'boca-der',
   'labio',
   'beso',
-  'boca-abierta',
-  'cachetes',
   'cabeza',
+  'cachetes',
+  'boca-abierta',
   'ojos-cerrados',
-  'hombros',
 ] as const;
 export type SenaId = (typeof SENAS)[number];
 
-/** Cómo se ve cada seña escrita. */
+/** El gesto, escrito. */
 export const SENA_TEXT: Record<SenaId, string> = {
   cejas: 'Levanta las cejas',
   guiño: 'Guiña un ojo',
@@ -149,12 +151,71 @@ export const SENA_TEXT: Record<SenaId, string> = {
   'boca-der': 'Tuerce la boca a la derecha',
   labio: 'Se muerde el labio',
   beso: 'Tira un beso',
-  'boca-abierta': 'Abre la boca',
-  cachetes: 'Infla los cachetes',
   cabeza: 'Inclina la cabeza',
+  cachetes: 'Infla los cachetes',
+  'boca-abierta': 'Abre la boca',
   'ojos-cerrados': 'Cierra los ojos',
-  hombros: 'Levanta los hombros',
 };
+
+/** Qué quiere decir cada seña (para las reglas y para la compu). */
+export const SENA_MEANING: Record<SenaId, string> = {
+  cejas: 'ancho de espada',
+  guiño: 'ancho de basto',
+  'boca-izq': 'siete de espada',
+  'boca-der': 'siete de oro',
+  labio: 'un tres',
+  beso: 'un dos',
+  cabeza: 'ancho falso (de oro o de copa)',
+  cachetes: 'flor',
+  'boca-abierta': 'envido de 27 o más',
+  'ojos-cerrados': 'nada (ninguna carta buena)',
+};
+
+/** ¿Estas cartas coinciden con la seña? */
+export function senaMatches(sign: string, cards: readonly CardId[]): boolean {
+  const has = (c: CardId) => cards.includes(c);
+  const rank = (r: string) => cards.some((c) => c.startsWith(`${r}-`));
+  switch (sign as SenaId) {
+    case 'cejas':
+      return has('1-espada');
+    case 'guiño':
+      return has('1-basto');
+    case 'boca-izq':
+      return has('7-espada');
+    case 'boca-der':
+      return has('7-oro');
+    case 'labio':
+      return rank('3');
+    case 'beso':
+      return rank('2');
+    case 'cabeza':
+      return has('1-oro') || has('1-copa');
+    case 'cachetes':
+      return hasFlor(cards);
+    case 'boca-abierta':
+      return envidoOf(cards) >= 27;
+    case 'ojos-cerrados':
+      return cards.every((c) => power(c) < 9);
+    default:
+      return true;
+  }
+}
+
+/** Las señas que haría alguien con estas cartas (las más importantes primero). */
+export function senasFor(cards: readonly CardId[], flor: boolean): SenaId[] {
+  const out: SenaId[] = [];
+  if (flor && hasFlor(cards)) out.push('cachetes');
+  const byPower = [...cards].sort((a, b) => power(b) - power(a));
+  for (const c of byPower) {
+    const sign = (['cejas', 'guiño', 'boca-izq', 'boca-der', 'labio', 'beso', 'cabeza'] as SenaId[]).find(
+      (x) => senaMatches(x, [c]),
+    );
+    if (sign && !out.includes(sign)) out.push(sign);
+  }
+  if (!out.includes('cachetes') && envidoOf(cards) >= 27) out.push('boca-abierta');
+  if (out.length === 0 || (out.length === 1 && out[0] === 'boca-abierta')) out.push('ojos-cerrados');
+  return out.slice(0, 3);
+}
 
 export function isTeamState(s: unknown): s is TeamState {
   return typeof s === 'object' && s !== null && (s as { team?: unknown }).team === true;
@@ -499,6 +560,7 @@ export function teamApply(state: TeamState, p: Seat, action: TeamAction): TeamSt
 
   if (action.type === 'sena') {
     if (!(SENAS as readonly string[]).includes(action.sign)) fail('Seña desconocida');
+    if (h.kind === 'pica') fail('En el pica-pica no hay señas');
     if (h.phase === 'over') fail('La mano terminó');
     if (h.senas.filter((x) => x.seat === p).length >= 6) fail('Ya hiciste muchas señas');
     h.senas.push({ seat: p, sign: action.sign });

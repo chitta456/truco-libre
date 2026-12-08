@@ -14,7 +14,9 @@ import {
   type BazaResult,
   type CardId,
   type GameState,
+  SENAS,
   type Seat,
+  type SenaId,
   type TeamAction,
   type TeamAward,
   type TeamId,
@@ -25,6 +27,7 @@ import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
 import { ActionButtons, CardsPanel, bubbleOf, chipsOf, type Bubble } from './GameView';
 import type { UiPrefs } from './prefs';
+import { SENA_ICON, SENA_LABEL, SENA_SHORT } from './senas';
 
 interface Props {
   s: TeamState;
@@ -135,7 +138,8 @@ function tableOf(s: TeamState): Table {
   };
 }
 
-function useTeamBubbles(s: TeamState): Bubble[] {
+/** Globos de lo que se canta; las señas, solo las de tu equipo. */
+function useTeamBubbles(s: TeamState, me: Seat): Bubble[] {
   const prev = useRef(s);
   const next = useRef(1);
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -143,10 +147,12 @@ function useTeamBubbles(s: TeamState): Bubble[] {
   useEffect(() => {
     const p = prev.current;
     prev.current = s;
-    if (p === s || s.log.length <= p.log.length || s.hand.number !== p.hand.number) return;
-    const who = teamActor(p);
-    if (who === null) return;
+    // Deshacer o mano nueva: no se canta nada.
+    if (p === s || s.hand.number !== p.hand.number || s.log.length < p.log.length || s.hand.senas.length < p.hand.senas.length)
+      return;
+    const who = teamActor(p) ?? -1;
     const add = teamEventsBetween(p, s, who)
+      .filter((e) => e.type !== 'sena' || teamOf(e.player) === teamOf(me))
       .map(bubbleOf)
       .filter((b): b is Omit<Bubble, 'id'> => b !== null)
       .map((b) => ({ ...b, id: next.current++ }));
@@ -165,7 +171,10 @@ export function TeamView(props: Props) {
   const a = teamActor(s);
   const av = a === me ? teamAvailable(s, me) : null;
   const [selected, setSelected] = useState<CardId | null>(null);
-  const bubbles = useTeamBubbles(s);
+  const bubbles = useTeamBubbles(s, me);
+  const [senasOpen, setSenasOpen] = useState(false);
+  const mySenas = h.senas.filter((x) => x.seat === me);
+  const canSign = h.kind === 'redondo' && h.phase !== 'over' && s.winner === null && mySenas.length < 6;
   useEffect(() => setSelected(null), [s.log.length, h.number, h.phase, h.duel, s.winner]);
 
   // Tus cartas: en el pica-pica, las del duelo (si ya jugaste o estás jugando).
@@ -196,7 +205,50 @@ export function TeamView(props: Props) {
         onCard={(id) => (!prefs.confirmPlay || selected === id ? play(id) : setSelected(id))}
         onConfirm={() => selected && play(selected)}
         onCancel={() => setSelected(null)}
+        extra={
+          canSign ? (
+            <button type="button" className="deck-btn sena-btn" onClick={() => setSenasOpen(true)}>
+              🤫 Señas
+            </button>
+          ) : null
+        }
       />
+      {senasOpen && (
+        <SenasSheet
+          sent={mySenas.map((x) => x.sign as SenaId)}
+          onSign={(sign) => {
+            dispatch(me, { type: 'sena', sign });
+            setSenasOpen(false);
+          }}
+          onClose={() => setSenasOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Todas las señas: elegís el gesto (lo que quiere decir lo tenés que saber). */
+function SenasSheet({ sent, onSign, onClose }: { sent: SenaId[]; onSign: (s: SenaId) => void; onClose: () => void }) {
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet senas-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Señas">
+        <div className="pool-head">
+          <h3>
+            Señas <small>las ven solo tus compañeros</small>
+          </h3>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Cerrar">
+            ✕
+          </button>
+        </div>
+        <div className="senas-grid">
+          {SENAS.map((x) => (
+            <button key={x} type="button" className={`sena-option ${sent.includes(x) ? 'sent' : ''}`} onClick={() => onSign(x)}>
+              <span className="sena-icon">{SENA_ICON[x]}</span>
+              {SENA_LABEL[x]}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -243,6 +295,15 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
             </span>
           ) : (
             <>
+              {teamOf(q) === us &&
+                h.senas
+                  .filter((x) => x.seat === q)
+                  .map((x, i) => (
+                    <span key={`s${i}`} className="tag tag-sena" title={SENA_SHORT[x.sign as SenaId]}>
+                      {SENA_ICON[x.sign as SenaId]}
+                      {x.sign === 'boca-izq' ? '←' : x.sign === 'boca-der' ? '→' : ''}
+                    </span>
+                  ))}
               {t.flor[q] && <span className="tag tag-flor">flor</span>}
               {d !== null && <span className="tag">{d === 'buenas' ? 'son buenas' : `dijo ${d}`}</span>}
               {t.shown[q].length > 0 && (

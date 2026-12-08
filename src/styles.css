@@ -2397,3 +2397,55 @@ input {
 .seat .bubble::after {
   display: none;
 }
+
+/* Señas. */
+.bubble-sena {
+  border-color: #0e7490;
+  background: #cffafe;
+}
+
+.tag-sena {
+  padding: 0 4px;
+  font-size: 0.78rem;
+  background: rgba(34, 211, 238, 0.25);
+}
+
+.senas-sheet {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.senas-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px 10px 6px;
+}
+
+.sena-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  color: white;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  line-height: 1.15;
+}
+
+.sena-option:active {
+  transform: scale(0.97);
+}
+
+.sena-option.sent {
+  border-color: rgba(34, 211, 238, 0.6);
+}
+
+.sena-icon {
+  flex: none;
+  font-size: 1.5rem;
+}

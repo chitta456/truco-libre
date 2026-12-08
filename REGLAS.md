@@ -131,4 +131,22 @@ computadora.
   (de 5 a 24 jugando a 30), se alterna una mano normal ("redonda") con una de pica-pica. En la de pica-pica cada uno
   juega con el que tiene enfrente, uno por vez, como un 1 contra 1 (con su truco y su envido), y los puntos van al
   equipo. Empieza el duelo del mano.
+- **Señas**: en las manos redondas podés hacerles señas a tus compañeros (botón **Señas**); los rivales no las ven.
+  En pantalla aparece solo el gesto: qué quiere decir cada uno lo tienen que saber. Cambian según la zona; las del
+  juego son:
+
+  | Gesto | Quiere decir |
+  | --- | --- |
+  | Levantar las cejas | ancho de espada |
+  | Guiñar un ojo | ancho de basto |
+  | Torcer la boca a la izquierda | siete de espada |
+  | Torcer la boca a la derecha | siete de oro |
+  | Morderse el labio | un tres |
+  | Tirar un beso | un dos |
+  | Inclinar la cabeza | ancho falso (de oro o de copa) |
+  | Inflar los cachetes | flor |
+  | Abrir la boca | envido de 27 o más |
+  | Cerrar los ojos | nada (ninguna carta buena) |
+
+  La computadora les hace señas a sus compañeros (también a vos) y lee las tuyas.
 

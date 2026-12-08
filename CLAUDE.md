@@ -110,8 +110,15 @@ Equipos 2v2/3v3 (pedido dic 2026). Respuestas del usuario: jugadores "red + comp
 código de sala, la compu completa los lugares vacíos; también solo vos con compañeros IA); en "normal y elección
 libre" (la libre por equipos necesita reglas nuevas: proponérselas ANTES de implementar); pica-pica "que se elija" al
 crear 3v3; señas con botones, pero eligiendo entre TODAS las señas (no sugerir la seña que corresponde a tus cartas:
-hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-pica [HECHO]; 2) señas; 3) en red
-con IA en lugares vacíos; 4) elección libre por equipos (proponer reglas primero).
+hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-pica [HECHO]; 2) señas [HECHO];
+3) en red con IA en lugares vacíos; 4) elección libre por equipos (proponer reglas primero).
+- Señas: acción {type:'sena', sign} (cualquier asiento, cuando sea, en manos redondas, máx. 6 por mano; se guardan en
+  hand.senas). SENAS/SENA_TEXT/SENA_MEANING/senaMatches/senasFor en engine/team.ts; tabla en REGLAS.md (aclara que
+  varían por zona). UI: botón "🤫 Señas" al pie de la mano abre una hoja con los 10 gestos (ui/senas.ts: ícono +
+  "Levantar las cejas"…, SIN el significado); las de tu equipo se ven como fichas con el ícono en cada asiento y en un
+  globo. La compu: App aplica aiSenas (senasFor: flor, cartas buenas de mayor a menor, envido ≥27, "nada"; hasta 3)
+  de todos los asientos de la compu a los 500 ms de empezar la mano (sin historial; si se deshace, se vuelven a
+  hacer); la IA pesa los mundos con las señas de sus compañeros (0.05 si no coinciden).
 - Motor: engine/team.ts (TeamState con `team: true`; isTeamState). Asientos 0..n-1 en orden de juego, equipo =
   asiento % 2, enfrente = asiento+3. teamApply/teamActor/teamAvailable (misma forma Available que 1v1).
   Bazas: gana la más alta; tope de los dos equipos = parda; empieza la siguiente el ganador (parda: el mano).

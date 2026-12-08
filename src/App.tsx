@@ -17,6 +17,7 @@ import {
   type TeamConfig,
   type TeamState,
 } from './engine';
+import { aiSenas } from './ai/team';
 import { eventsBetween, teamEventsBetween } from './audio/events';
 import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
@@ -236,6 +237,29 @@ export function App() {
       setThinking(false);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [team]);
+
+  // Equipos: al empezar la mano, la compu les hace las señas a sus compañeros.
+  useEffect(() => {
+    if (!team || team.hand.kind === 'pica' || team.hand.phase === 'over' || team.winner !== null) return;
+    const pending = team.config.ai.flatMap((style, q) =>
+      style !== null && !team.hand.senas.some((x) => x.seat === q) && aiSenas(team, q).length > 0 ? [q] : [],
+    );
+    if (pending.length === 0) return;
+    const timer = window.setTimeout(() => {
+      let t = teamRef.current;
+      if (!t || t.hand.number !== team.hand.number) return;
+      for (const q of pending)
+        for (const sign of aiSenas(t, q)) {
+          try {
+            t = teamApply(t, q, { type: 'sena', sign });
+          } catch {
+            // si ya no se puede (terminó la mano), no importa
+          }
+        }
+      commitTeam(t);
+    }, 500);
+    return () => clearTimeout(timer);
   }, [team]);
 
   useEffect(() => {
