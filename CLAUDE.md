@@ -73,6 +73,12 @@ Diseño de cartas básico al principio.
   manager.ts (singleton `audio`; arranca con el primer toque por regla del navegador). Ajustes en localStorage
   'truco-libre/v1/sound': música on 0.35, efectos on 0.7, voz off. UI: botón 🔊 (silenciar) y ⚙ Ajustes.
 - Colores de palo: espada azul, basto verde, oro amarillo (fondo #fde68a, el usuario pidió que no se confunda con copa), copa rojo.
+- Ícono y "app" en el celular (dic 2026; el usuario la agregó a la pantalla de inicio del iPhone y el ícono automático
+  era una "T" fea): public/icon.svg (los dos anchos, espada y basto, sobre el paño) -> PNG 180 (apple-touch-icon),
+  192 y 512 renderizados con Playwright; manifest.webmanifest (standalone). index.html con apple-mobile-web-app-capable
+  y status bar black-translucent: desde el ícono abre a pantalla completa; .app y .modal respetan env(safe-area-inset-*).
+  iOS guarda el ícono viejo: hay que borrar el acceso y volver a agregarlo. Ojo: desde el ícono el localStorage es
+  aparte del de Safari.
 - Deploy: GitHub Actions -> GitHub Pages (https://chitta456.github.io/truco-libre/) en cada push a main.
 - Repo: github.com/chitta456/truco-libre (público).
 
