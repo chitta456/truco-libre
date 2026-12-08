@@ -153,22 +153,6 @@ button:disabled {
 
 /* --- Configuración --- */
 
-.name-input {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.name-input.p0 span {
-  color: var(--p0);
-}
-
-.name-input.p1 span {
-  color: var(--p1);
-}
-
 input {
   font: inherit;
   padding: 8px;
@@ -421,6 +405,9 @@ input {
   position: sticky;
   bottom: max(10px, env(safe-area-inset-bottom));
   z-index: 2;
+}
+
+.gold-btn {
   margin-top: 18px;
   border-radius: 14px;
   border: 0;
@@ -431,7 +418,13 @@ input {
   box-shadow: 0 4px 0 #a16207, 0 10px 20px rgba(0, 0, 0, 0.35);
 }
 
-.start-btn:active {
+.gold-btn:disabled {
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: none;
+  color: rgba(253, 246, 227, 0.45);
+}
+
+.gold-btn:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow: 0 2px 0 #a16207, 0 6px 14px rgba(0, 0, 0, 0.35);
 }
@@ -1641,30 +1634,68 @@ input {
   flex: none;
 }
 
-.room-code {
-  margin: 4px 0 8px;
-  font-size: clamp(2.4rem, 12vw, 4rem);
-  font-weight: 800;
-  letter-spacing: 0.2em;
+.room-summary {
+  margin: 0 2px 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fdf6e3;
+}
+
+.room-code-box {
+  margin: 0 0 4px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.35);
   text-align: center;
 }
 
-.lobby .panel .primary.big,
-.lobby .panel .big {
-  width: 100%;
+.room-code-box .field-label {
+  display: block;
+  margin: 0;
+}
+
+.room-code {
+  margin: 2px 0 0;
+  font-size: clamp(2.4rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  /* El espaciado deja aire a la derecha de la última letra: se compensa para que quede centrado. */
+  text-indent: 0.2em;
+  color: #fde68a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.lobby .ghost-btn {
+  margin-top: 12px;
+}
+
+.lobby-cancel {
+  background: rgba(0, 0, 0, 0.25);
 }
 
 .lobby-teams {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 12px 0;
+  margin: 16px 0 0;
 }
 
 .lobby-team h3 {
-  margin: 0 0 4px;
-  font-size: 0.85rem;
-  color: var(--muted);
+  margin: 0 0 6px 2px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lobby-team.ours h3 {
+  color: var(--p0-light);
+}
+
+.lobby-team.theirs h3 {
+  color: var(--p1-light);
 }
 
 .lobby-team ol {
@@ -1672,39 +1703,51 @@ input {
   padding: 0;
   list-style: none;
   display: grid;
-  gap: 4px;
+  gap: 5px;
 }
 
 .lobby-team li {
   display: grid;
-  gap: 4px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.04);
-  font-weight: 600;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+  color: #fdf6e3;
+  overflow-wrap: anywhere;
 }
 
 .lobby-team.ours li {
-  border-left: 3px solid #60a5fa;
+  border-left: 3px solid var(--p0-light);
 }
 
 .lobby-team.theirs li {
-  border-left: 3px solid #f87171;
+  border-left: 3px solid var(--p1-light);
 }
 
 .lobby-team li.cpu {
-  color: var(--muted);
-  font-weight: 400;
+  color: rgba(253, 246, 227, 0.55);
+  font-weight: 500;
   font-style: italic;
 }
 
 .lobby-team li.you span {
-  color: #1d4ed8;
+  color: #fde68a;
 }
 
-.lobby-team button.small {
-  padding: 3px 6px;
-  font-size: 0.75rem;
+.swap-btn {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 233, 200, 0.4);
+  background: none;
+  color: #fdf6e3;
+  font-size: 0.72rem;
+}
+
+.setup-felt .waiting {
+  color: rgba(253, 246, 227, 0.75);
 }
 
 .waiting {

@@ -298,7 +298,7 @@ export function Setup({ initial, initialTeam, onStart, onStartTeam, onHost, onHo
           <Chips options={points_} value={points} onChange={setPoints} />
         </Field>
 
-        <button type="button" className="primary big start-btn" onClick={start}>
+        <button type="button" className="primary big gold-btn start-btn" onClick={start}>
           {onNet ? 'Crear sala' : 'Empezar partida'}
         </button>
       </section>

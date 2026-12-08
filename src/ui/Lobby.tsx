@@ -46,19 +46,28 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap }: 
     }
   }
 
+  const codeBox = (code: string) => (
+    <div className="room-code-box">
+      <span className="field-label">Código de sala</span>
+      <p className="room-code" aria-label={`Código de sala ${code}`}>
+        {code}
+      </p>
+    </div>
+  );
+
   return (
     <div className="setup lobby">
       {view.kind === 'hosting' && (
-        <section className="panel">
-          <h2>Sala</h2>
-          <p className="hint">{view.summary}</p>
+        <section className="setup-felt">
+          <h2 className="field-label">Sala</h2>
+          <p className="room-summary">{view.summary}</p>
           {view.code ? (
             <>
-              <p className="room-code" aria-label={`Código de sala ${view.code}`}>
-                {view.code}
+              {codeBox(view.code)}
+              <p className="field-hint">
+                Pasale el código a la otra persona, o mandale el link. Tiene que entrar a esta misma página.
               </p>
-              <p className="hint">Pasale el código a la otra persona, o mandale el link. Tiene que entrar a esta misma página.</p>
-              <button type="button" className="primary big" onClick={() => void share(view.code!)}>
+              <button type="button" className="primary big gold-btn" onClick={() => void share(view.code!)}>
                 {copied ? '¡Link copiado!' : 'Compartir link'}
               </button>
               <p className="waiting">Esperando que entre…</p>
@@ -70,18 +79,14 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap }: 
       )}
 
       {view.kind === 'teamHosting' && (
-        <section className="panel">
-          <h2>Sala</h2>
-          <p className="hint">{view.summary}</p>
+        <section className="setup-felt">
+          <h2 className="field-label">Sala</h2>
+          <p className="room-summary">{view.summary}</p>
           {view.code ? (
             <>
-              <p className="room-code" aria-label={`Código de sala ${view.code}`}>
-                {view.code}
-              </p>
-              <p className="hint">
-                Pasales el código o el link. Los lugares que queden libres los juega la compu.
-              </p>
-              <button type="button" className="big" onClick={() => void share(view.code!)}>
+              {codeBox(view.code)}
+              <p className="field-hint">Pasales el código o el link. Los lugares que queden libres los juega la compu.</p>
+              <button type="button" className="ghost-btn" onClick={() => void share(view.code!)}>
                 {copied ? '¡Link copiado!' : 'Compartir link'}
               </button>
             </>
@@ -89,42 +94,50 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap }: 
             <p className="waiting">Abriendo la sala…</p>
           )}
           <TeamSeats seats={view.seats} you={0} tokens={view.tokens} onSwap={onSwap} />
-          <button type="button" className="primary big" onClick={onStart} disabled={!view.code}>
+          <button type="button" className="primary big gold-btn" onClick={onStart} disabled={!view.code}>
             Empezar
           </button>
         </section>
       )}
 
       {view.kind === 'teamJoined' && (
-        <section className="panel">
-          <h2>Sala {view.code}</h2>
-          <p className="hint">{view.summary}</p>
+        <section className="setup-felt">
+          <h2 className="field-label">Sala {view.code}</h2>
+          <p className="room-summary">{view.summary}</p>
           <TeamSeats seats={view.seats} you={view.you} />
           <p className="waiting">Esperando que empiece {view.seats[0] ?? 'el que creó la sala'}…</p>
         </section>
       )}
 
       {view.kind === 'joining' && (
-        <section className="panel">
-          <h2>Sala {view.code}</h2>
+        <section className="setup-felt">
+          <h2 className="field-label">Sala {view.code}</h2>
           <p className="waiting">Entrando…</p>
         </section>
       )}
 
       {view.kind === 'invited' && (
-        <section className="panel">
-          <h2>Te invitaron a la sala {view.code}</h2>
-          <label className="name-input p1">
-            <span>Tu nombre</span>
-            <input value={name} maxLength={16} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <button type="button" className="primary big" onClick={() => onJoin(name.trim() || 'Jugador 2')}>
+        <section className="setup-felt">
+          <h2 className="field-label">Te invitaron a jugar</h2>
+          {codeBox(view.code)}
+          <div className="field">
+            <h3 className="field-label">Tu nombre</h3>
+            <input
+              className="setup-name"
+              value={name}
+              maxLength={16}
+              aria-label="Tu nombre"
+              placeholder="Tu nombre"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <button type="button" className="primary big gold-btn" onClick={() => onJoin(name.trim() || 'Jugador 2')}>
             Entrar
           </button>
         </section>
       )}
 
-      <button type="button" onClick={onCancel}>
+      <button type="button" className="ghost-btn lobby-cancel" onClick={onCancel}>
         {view.kind === 'invited' ? 'Volver' : 'Cancelar'}
       </button>
     </div>
@@ -158,7 +171,7 @@ function TeamSeats({
                     {q === you ? ' (vos)' : ''}
                   </span>
                   {tokens?.[q] && onSwap && (
-                    <button type="button" className="small" onClick={() => onSwap(tokens[q]!)}>
+                    <button type="button" className="swap-btn" onClick={() => onSwap(tokens[q]!)}>
                       Cambiar de equipo
                     </button>
                   )}

@@ -171,6 +171,12 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   definidos (lista provisoria, se usa en la etapa 2).
   Reglas que elegí yo (avisarle al usuario, dudosas): quién empieza después de una parda (el mano), el orden de los
   duelos del pica-pica (empieza el del mano), mazo = pierde todo el equipo, la lista de señas.
+- Diseño fuera de la partida (dic 2026, el usuario dijo que la configuración era "horrible"): Setup y Lobby van
+  sobre paños verdes (.setup-felt) como la mesa; etiquetas doradas en mayúsculas (.field-label), opciones con
+  fichas (componente Chips → .picks/.pick, la elegida crema con borde dorado; ojo que .chip ya era del tanteador),
+  interruptores (Switch, role=switch), la explicación solo de la opción elegida debajo (.field-hint), botón dorado
+  (.gold-btn; en Setup además .start-btn, sticky abajo). Sala: código en recuadro oscuro (.room-code-box), equipos
+  con los colores de la mesa. Título "Truco Libre" dorado en itálica.
 - IA: ai/team.ts (500 mundos con las cartas que no ve, pesados por cantos/declaraciones; en cada mundo juega el resto
   de la mano con una política simple —la más baja si gana mi equipo, la más baja que gane, jugarse si es crítica—).
   Carta: la de mayor probabilidad de ganar la mano (entre casi iguales, la más baja). Truco: modelo de aceptación del
