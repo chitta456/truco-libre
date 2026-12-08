@@ -7,6 +7,7 @@ import {
   senasFor,
   redactTeam,
   teamActor,
+  teamActors,
   teamApply,
   teamAvailable,
   type TeamAction,
@@ -149,18 +150,44 @@ describe('equipos: reparto y turnos', () => {
 });
 
 describe('equipos: truco', () => {
-  it('contesta el de al lado; si sube, contesta el que había cantado', () => {
+  it('contesta todo el equipo y vale lo más fuerte; si sube, contesta el equipo que había cantado', () => {
     let s = game(2);
     s = teamApply(s, 0, { type: 'truco' });
-    expect(teamActor(s)).toBe(1);
-    expect(teamAvailable(s, 1).truco).toBe(2);
+    expect(teamActors(s)).toEqual([1, 3]);
+    expect(teamAvailable(s, 3).truco).toBe(2);
+    expect(teamAvailable(s, 2).quiero).toBe(false);
+    // Al contestar no hay mazo: "no quiero" es lo mismo y no deja afuera a los compañeros.
+    expect(teamAvailable(s, 1).mazo).toBe(false);
+    // Contestan en cualquier orden: el 3 no quiere y el 1 sube. Vale el retruco.
+    s = teamApply(s, 3, { type: 'noQuiero' });
+    expect(s.hand.phase).toBe('respondTruco');
+    expect(teamActors(s)).toEqual([1]);
+    expect(() => teamApply(s, 3, { type: 'quiero' })).toThrow();
     s = teamApply(s, 1, { type: 'truco' });
     expect(s.hand.trucoLevel).toBe(1);
-    expect(teamActor(s)).toBe(0);
-    s = teamApply(s, 0, { type: 'quiero' });
+    expect(s.hand.pendingTruco).toMatchObject({ caller: 1, level: 2 });
+    expect(teamActors(s)).toEqual([0, 2]);
+    s = run(s, [
+      [2, { type: 'noQuiero' }],
+      [0, { type: 'quiero' }],
+    ]);
     expect(s.hand.trucoLevel).toBe(2);
     expect(s.hand.trucoHolder).toBe(0);
     expect(teamAvailable(s, 0).truco).toBe(3);
+  });
+
+  it('con que uno quiera, se quiere', () => {
+    let s = game(3);
+    s = run(s, [
+      [0, { type: 'truco' }],
+      [1, { type: 'noQuiero' }],
+      [5, { type: 'noQuiero' }],
+    ]);
+    expect(s.hand.phase).toBe('respondTruco');
+    s = teamApply(s, 3, { type: 'quiero' });
+    expect(s.hand.phase).toBe('play');
+    expect(s.hand.trucoLevel).toBe(1);
+    expect(s.hand.trucoHolder).toBe(1);
   });
 
   it('el equipo que quiso puede subir en el turno de cualquiera de los dos', () => {
@@ -168,6 +195,7 @@ describe('equipos: truco', () => {
     s = run(s, [
       [0, { type: 'truco' }],
       [1, { type: 'quiero' }],
+      [3, { type: 'noQuiero' }],
     ]);
     expect(teamAvailable(s, 0).truco).toBeNull();
     s = teamApply(s, 0, play(s.hand.hands[0][0]));
@@ -176,11 +204,12 @@ describe('equipos: truco', () => {
     expect(teamAvailable(s, 2).truco).toBeNull();
   });
 
-  it('no quiero: el equipo que cantó suma', () => {
+  it('no quiero de todos: el equipo que cantó suma', () => {
     let s = game(2);
     s = run(s, [
       [0, { type: 'truco' }],
       [1, { type: 'noQuiero' }],
+      [3, { type: 'noQuiero' }],
     ]);
     expect(s.hand.phase).toBe('over');
     expect(s.scores).toEqual([1, 0]);
@@ -203,6 +232,7 @@ describe('equipos: envido', () => {
     s = run(s, [
       [0, { type: 'envido', call: 'envido' }],
       [1, { type: 'quiero' }],
+      [3, { type: 'noQuiero' }],
     ]);
     expect(s.hand.phase).toBe('declare');
     expect(teamActor(s)).toBe(0);
@@ -244,6 +274,7 @@ describe('equipos: envido', () => {
     s = run(s, [
       [0, { type: 'envido', call: 'envido' }],
       [1, { type: 'quiero' }],
+      [3, { type: 'noQuiero' }],
       [0, { type: 'declare', points: 27 }],
       [1, { type: 'sonBuenas' }],
     ]);
@@ -258,6 +289,7 @@ describe('equipos: envido', () => {
     s = run(s, [
       [0, { type: 'envido', call: 'envido' }],
       [1, { type: 'quiero' }],
+      [3, { type: 'noQuiero' }],
       [0, { type: 'declare', points: 33 }],
       [1, { type: 'sonBuenas' }],
       [3, { type: 'sonBuenas' }],
@@ -271,29 +303,59 @@ describe('equipos: envido', () => {
     let s = withHands(game(2), ENVIDO_HANDS);
     s = run(s, [
       [0, { type: 'truco' }],
+      [3, { type: 'quiero' }],
       [1, { type: 'envido', call: 'envido' }],
     ]);
-    expect(teamActor(s)).toBe(0);
+    // Vale el envido (está primero): lo contesta el equipo del que cantó truco.
+    expect(teamActors(s)).toEqual([0, 2]);
     s = run(s, [
       [0, { type: 'quiero' }],
+      [2, { type: 'noQuiero' }],
       [0, { type: 'declare', points: 27 }],
       [1, { type: 'declare', points: 30 }],
       [2, { type: 'declare', points: 32 }],
       [3, { type: 'sonBuenas' }],
     ]);
+    // Después del envido el truco se contesta de nuevo: el quiero del 3 ya no vale.
     expect(s.hand.phase).toBe('respondTruco');
-    expect(teamActor(s)).toBe(1);
+    expect(teamActors(s)).toEqual([1, 3]);
   });
 
-  it('subir el envido lo contesta el que lo había cantado', () => {
+  it('subir el envido lo contesta el equipo del que lo había cantado', () => {
     let s = game(2);
     s = run(s, [
       [0, { type: 'envido', call: 'envido' }],
       [1, { type: 'envido', call: 'real' }],
+      [3, { type: 'noQuiero' }],
     ]);
-    expect(teamActor(s)).toBe(0);
-    s = teamApply(s, 0, { type: 'noQuiero' });
+    expect(teamActors(s)).toEqual([0, 2]);
+    s = run(s, [
+      [2, { type: 'noQuiero' }],
+      [0, { type: 'noQuiero' }],
+    ]);
     expect(s.hand.envidoAward).toMatchObject({ team: 1, points: 2 });
+  });
+
+  it('uno quiere, otro no quiere y otro sube: vale la subida', () => {
+    let s = game(3);
+    s = run(s, [
+      [0, { type: 'envido', call: 'envido' }],
+      [1, { type: 'quiero' }],
+      [3, { type: 'noQuiero' }],
+    ]);
+    expect(s.hand.phase).toBe('respondEnvido');
+    s = teamApply(s, 5, { type: 'envido', call: 'real' });
+    expect(s.hand.envido.calls).toEqual(['envido', 'real']);
+    expect(s.hand.envido.lastCaller).toBe(5);
+    expect(teamActors(s)).toEqual([0, 2, 4]);
+    // Si dos suben distinto, vale la más alta.
+    s = run(s, [
+      [0, { type: 'quiero' }],
+      [2, { type: 'envido', call: 'falta' }],
+      [4, { type: 'noQuiero' }],
+    ]);
+    expect(s.hand.envido.calls).toEqual(['envido', 'real', 'falta']);
+    expect(teamActors(s)).toEqual([5, 1, 3]);
   });
 
   it('se canta en la primera baza, antes de tirar', () => {

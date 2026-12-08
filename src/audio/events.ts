@@ -86,19 +86,26 @@ export function teamEventsBetween(prev: TeamState, next: TeamState, p: number): 
   }
 
   const ev: GameEvent[] = nh.senas.slice(ph.senas.length).map((x) => ({ type: 'sena', player: x.seat, sign: x.sign }));
-  if (nh.pendingTruco && (ph.pendingTruco?.level ?? 0) !== nh.pendingTruco.level) {
-    ev.push({ type: 'truco', player: p, level: nh.pendingTruco.level });
+  // Cuando le cantan a un equipo contestan todos: cada respuesta se ve (y se oye) cuando la dicen.
+  const before = ph.answers ?? [];
+  const after = nh.answers ?? [];
+  for (let q = 0; q < n; q++) {
+    const a = after[q];
+    if (!a || before[q]) continue;
+    if (a.type === 'quiero' || a.type === 'noQuiero') ev.push({ type: 'answer', player: q, yes: a.type === 'quiero' });
+    else if (a.type === 'truco' && ph.pendingTruco) ev.push({ type: 'truco', player: q, level: (ph.pendingTruco.level + 1) as 2 | 3 });
+    else if (a.type === 'envido') ev.push({ type: 'envido', player: q, call: a.call });
   }
-  if (nh.envido.calls.length > ph.envido.calls.length) {
-    ev.push({ type: 'envido', player: p, call: nh.envido.calls[nh.envido.calls.length - 1] });
+  // Los cantos que no salieron de una respuesta (los que ya salieron se vieron al decirlos).
+  const caller = nh.pendingTruco?.caller;
+  if (nh.pendingTruco && (ph.pendingTruco?.level ?? 0) !== nh.pendingTruco.level && after[caller!]?.type !== 'truco') {
+    ev.push({ type: 'truco', player: caller!, level: nh.pendingTruco.level });
+  }
+  const envCaller = nh.envido.lastCaller;
+  if (nh.envido.calls.length > ph.envido.calls.length && after[envCaller!]?.type !== 'envido') {
+    ev.push({ type: 'envido', player: envCaller!, call: nh.envido.calls[nh.envido.calls.length - 1] });
   }
   for (let q = 0; q < n; q++) if (nh.florSung[q] && !ph.florSung[q]) ev.push({ type: 'flor', player: q });
-
-  if (ph.pendingTruco && !nh.pendingTruco && nh.endReason !== 'mazo') {
-    ev.push({ type: 'answer', player: p, yes: nh.endReason !== 'noquiero' });
-  }
-  if (ph.envido.status === 'pending' && nh.envido.status === 'declaring') ev.push({ type: 'answer', player: p, yes: true });
-  if (ph.envido.status === 'pending' && nh.envido.status === 'rejected') ev.push({ type: 'answer', player: p, yes: false });
 
   for (let q = 0; q < n; q++) {
     const after = nh.envido.declarations[q];

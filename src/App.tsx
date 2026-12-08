@@ -8,6 +8,7 @@ import {
   isTeamState,
   redactTeam,
   teamActor,
+  teamActors,
   teamApply,
   teamOf,
   type Action,
@@ -242,7 +243,8 @@ export function App() {
   useEffect(() => {
     const id = ++teamRequestRef.current;
     if (!team || netRef.current?.role === 'guest') return;
-    const a = teamActor(team);
+    // Cuando le cantan a un equipo contestan todos: la compu contesta por sus lugares sin esperar a las personas.
+    const a = teamActors(team).find((q) => team.config.ai[q] !== null) ?? null;
     const w = workerRef.current;
     const style = a === null ? null : team.config.ai[a];
     if (a === null || !style || !w) return;
@@ -753,7 +755,7 @@ export function App() {
     // Vuelve hasta la última decisión tuya.
     const rest = [...teamHistory];
     let prev = rest.pop();
-    while (prev && teamActor(prev) !== ME && rest.length > 0) prev = rest.pop();
+    while (prev && !teamActors(prev).includes(ME) && rest.length > 0) prev = rest.pop();
     if (!prev) return;
     setTeamHistory(rest);
     commitTeam(prev);

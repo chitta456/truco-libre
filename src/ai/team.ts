@@ -392,11 +392,14 @@ class Evaluator {
     });
   }
 
-  /** Cantar (o subir) el envido: el rival quiere si tiene tantos acordes a lo que está en juego. */
+  /**
+   * Cantar (o subir) el envido: el rival quiere si tiene tantos acordes a lo que está en juego. Si es una subida, el
+   * rival ya había cantado (tiene tantos y ya arriesga lo cantado): quiere con 3 menos.
+   */
   envidoCall(level: number, calls: EnvidoCall[]): number {
     const falta = calls.includes('falta');
     const points = envidoPoints(this.s, calls);
-    const threshold = envidoThreshold(points, falta);
+    const threshold = envidoThreshold(points, falta) - (calls.length > 1 ? 3 : 0);
     const nq = envidoNoQuieroPoints(calls);
     const pts = trucoValue(level as 0 | 1 | 2 | 3);
     return this.avg((w, i) => {

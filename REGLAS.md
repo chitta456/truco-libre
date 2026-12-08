@@ -118,10 +118,15 @@ sigue la computadora en su lugar; si se le corta la conexión, se lo espera cuan
 - **Bazas**: tiran todos; gana la carta más alta. Si las más altas son de compañeros, gana ese equipo; si son de los
   dos equipos, es **parda**. La siguiente la empieza el que ganó la baza (si fue parda, el mano). La mano la gana el
   equipo que gana dos bazas, con las mismas reglas de pardas que en 1 contra 1.
-- **Truco**: lo canta el que tiene que tirar; contesta el rival de su derecha. Si sube (retruco, vale cuatro),
-  contesta el que había cantado. Después puede subir cualquiera del equipo que quiso, en su turno.
-- **Envido**: se canta en la primera baza, antes de tirar tu carta; contesta el rival de la derecha (o el que cantó,
-  si se sube). Querido, **se dicen los tantos dando una vuelta desde el mano**: cada uno dice un número mayor que el
+- **Contestar un canto**: cuando le cantan a un equipo, **contestan todos los del equipo** (en cualquier orden; se
+  ve lo que dijo cada uno) y recién cuando contestaron todos vale **lo más fuerte**: una subida (retruco, real
+  envido…; si suben distinto, la más alta) le gana a "quiero", y "quiero" le gana a "no quiero". O sea: para no
+  querer tienen que decir que no todos. Mientras contestan no hay mazo ("no quiero" es lo mismo).
+- **Truco**: lo canta el que tiene que tirar; contesta el equipo rival. Si suben (retruco, vale cuatro), contesta el
+  equipo del que había cantado. Después puede subir cualquiera del equipo que quiso, en su turno.
+- **Envido**: se canta en la primera baza, antes de tirar tu carta; contesta el equipo rival (si suben, el equipo del
+  que lo había cantado). El envido está primero: si a tu equipo le cantan truco en la 1ª baza, cualquiera puede
+  contestar con envido; después del envido, el truco se vuelve a contestar entre todos. Querido, **se dicen los tantos dando una vuelta desde el mano**: cada uno dice un número mayor que el
   más alto hasta ahora o "son buenas"; si el que va ganando es de tu equipo, no hablás. El que queda con el número
   más alto muestra al final y tiene que dar exacto (si no, los puntos son del otro equipo). Se puede mentir.
 - **Flor**: si cantan flor solo los de un equipo, 3 por cada flor. Si cantan de los dos equipos, la más alta se

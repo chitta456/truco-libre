@@ -665,6 +665,14 @@ input {
   background: #db2777;
 }
 
+.tag-answer {
+  background: #15803d;
+}
+
+.tag-answer.no {
+  background: #b91c1c;
+}
+
 .thinking {
   font-size: 0.66rem;
   font-style: italic;

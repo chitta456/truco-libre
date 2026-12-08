@@ -8,6 +8,7 @@ import {
   seatName,
   seats,
   teamActor,
+  teamActors,
   teamAvailable,
   teamFaltaPoints,
   teamOf,
@@ -18,6 +19,7 @@ import {
   type Seat,
   type SenaId,
   type TeamAction,
+  type TeamAnswer,
   type TeamAward,
   type TeamId,
   type TeamState,
@@ -25,7 +27,7 @@ import {
 import { teamEventsBetween } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
-import { ActionButtons, CardsPanel, bubbleOf, chipsOf, type Bubble } from './GameView';
+import { ActionButtons, CardsPanel, ENVIDO_SHORT, TRUCO_SHORT, bubbleOf, chipsOf, type Bubble } from './GameView';
 import type { UiPrefs } from './prefs';
 import { SENA_ICON, SENA_LABEL, SENA_SHORT } from './senas';
 
@@ -168,8 +170,7 @@ function useTeamBubbles(s: TeamState, me: Seat): Bubble[] {
 export function TeamView(props: Props) {
   const { s, me, dispatch, prefs, onPrefs } = props;
   const h = s.hand;
-  const a = teamActor(s);
-  const av = a === me ? teamAvailable(s, me) : null;
+  const av = teamActors(s).includes(me) ? teamAvailable(s, me) : null;
   const [selected, setSelected] = useState<CardId | null>(null);
   const bubbles = useTeamBubbles(s, me);
   const [senasOpen, setSenasOpen] = useState(false);
@@ -257,16 +258,18 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
   const n = seats(s);
   const places = PLACES[n];
   const t = tableOf(s);
-  const a = teamActor(s);
+  const actors = teamActors(s);
   const us = teamOf(me);
   const h = s.hand;
   const duel = currentDuel(s);
+  const voting = answeringTeam(s);
 
   const seat = (q: Seat) => {
     const place = places[(q - me + n) % n];
     const side = teamOf(q) === us ? 'p0' : 'p1';
     const d = t.declarations[q];
-    const active = a === q && s.winner === null;
+    const active = actors.includes(q) && s.winner === null;
+    const ans = voting !== null && teamOf(q) === voting ? (h.answers?.[q] ?? null) : null;
     const idle = h.kind === 'pica' && duel !== null && !duel.seats.includes(q);
     const cards = [...t.played[q]];
     return (
@@ -304,6 +307,7 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
                       {x.sign === 'boca-izq' ? '←' : x.sign === 'boca-der' ? '→' : ''}
                     </span>
                   ))}
+              {ans && <span className={`tag tag-answer ${ans.type === 'noQuiero' ? 'no' : ''}`}>{answerText(s, ans)}</span>}
               {t.flor[q] && <span className="tag tag-flor">flor</span>}
               {d !== null && <span className="tag">{d === 'buenas' ? 'son buenas' : `dijo ${d}`}</span>}
               {t.shown[q].length > 0 && (
@@ -364,9 +368,37 @@ function TeamScore({ s, us, children }: { s: TeamState; us: TeamId; children: Re
   );
 }
 
+/** El equipo al que le cantaron y está contestando (null = nadie). */
+function answeringTeam(s: TeamState): TeamId | null {
+  const h = s.hand;
+  if (s.winner !== null || h.kind !== 'redondo') return null;
+  if (h.phase === 'respondTruco') return teamOf(h.pendingTruco!.responder);
+  if (h.phase === 'respondEnvido') return teamOf(h.envido.responder!);
+  return null;
+}
+
+function answerText(s: TeamState, a: TeamAnswer): string {
+  switch (a.type) {
+    case 'quiero':
+      return 'quiero';
+    case 'noQuiero':
+      return 'no quiero';
+    case 'truco':
+      return TRUCO_SHORT[Math.min(3, (s.hand.pendingTruco?.level ?? 0) + 1)];
+    case 'envido':
+      return ENVIDO_SHORT[a.call];
+  }
+}
+
+/** "Ana", "Ana y Beto", "Ana, Beto y Caro". */
+function joinNames(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+}
+
 function statusText(s: TeamState, me: Seat, isHuman: (q: Seat) => boolean): string {
   const h = s.hand;
   const a = teamActor(s);
+  const actors = teamActors(s);
   const us = teamOf(me);
   if (s.winner !== null) return s.winner === us ? '¡Ganaron la partida!' : 'Ganaron ellos';
   if (h.phase === 'duelOver') return `Terminó el pica-pica ${h.duel + 1} de 3`;
@@ -374,9 +406,12 @@ function statusText(s: TeamState, me: Seat, isHuman: (q: Seat) => boolean): stri
   const duel = currentDuel(s);
   const g = duel?.game;
   const name = seatName(s, a);
-  if (a !== me) {
+  if (!actors.includes(me)) {
     if (g && duel && !duel.seats.includes(me)) {
       return `Pica-pica: ${seatName(s, duel.seats[0])} contra ${seatName(s, duel.seats[1])}`;
+    }
+    if (answeringTeam(s) !== null) {
+      return `Esperando que ${actors.length > 1 ? 'contesten' : 'conteste'} ${joinNames(actors.map((q) => seatName(s, q)))}…`;
     }
     return isHuman(a) ? `Esperando a ${name}…` : `Turno de ${name}…`;
   }
@@ -401,9 +436,8 @@ function statusText(s: TeamState, me: Seat, isHuman: (q: Seat) => boolean): stri
 
 function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo, ready }: Props) {
   const h = s.hand;
-  const a = teamActor(s);
   const text = statusText(s, me, isHuman);
-  const mine = a === me;
+  const mine = teamActors(s).includes(me);
   const over = h.phase === 'over' || h.phase === 'duelOver';
   const won = s.winner !== null && s.winner === teamOf(me);
   return (

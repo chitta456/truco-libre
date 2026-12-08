@@ -134,8 +134,16 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 - Motor: engine/team.ts (TeamState con `team: true`; isTeamState). Asientos 0..n-1 en orden de juego, equipo =
   asiento % 2, enfrente = asiento+3. teamApply/teamActor/teamAvailable (misma forma Available que 1v1).
   Bazas: gana la más alta; tope de los dos equipos = parda; empieza la siguiente el ganador (parda: el mano).
-  Truco: contesta asiento+1; si sube, el que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes de tirar;
-  contesta asiento+1 (o el que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
+  Respuestas (pedido dic 2026: "tenía muchísimo y mi compañero dijo no quiero sin que yo pueda opinar"): cuando le
+  cantan a un equipo CONTESTAN TODOS (hand.answers por asiento, teamActors(s) = los que faltan; teamActor = el
+  primero que falta) y al final vale lo más fuerte: subida de envido/"envido está primero" (la más alta) > retruco >
+  quiero > no quiero (empate: el primero desde el que contesta). Sin mazo al contestar. Al subir se borran las
+  respuestas del equipo al que le cantan; con un canto nuevo, todas; después del envido el truco pendiente se vuelve
+  a contestar. Log: "Tito: no quiero" por cada uno y "Quieren el Truco"/"No quieren"/"Vale lo de X: Real envido".
+  App: la compu contesta por sus asientos sin esperar a las personas; TeamView muestra la respuesta de cada uno
+  (tag-answer) y "Esperando que contesten X y Y". NET_VERSION 3.
+  Truco: contesta el equipo de asiento+1; si sube, el del que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes
+  de tirar; contesta el equipo de asiento+1 (o el del que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
   se saltean los del equipo que va ganando, hay que decir más o son buenas. Flor: un equipo 3 c/u; los dos: 6 a la
   más alta (empate: más cerca del mano). Mazo = pierde el equipo. Mazo que se gasta: rearma con < 3n.
   Pica-pica (config.picaPica, solo 3v3): entre 5 y target-5 (máximo de los dos) se alternan redonda/pica; la de pica
@@ -148,7 +156,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   de la mano con una política simple —la más baja si gana mi equipo, la más baja que gane, jugarse si es crítica—).
   Carta: la de mayor probabilidad de ganar la mano (entre casi iguales, la más baja). Truco: modelo de aceptación del
   rival (ACCEPT_LOSING por nivel / ACCEPT_WINNING). Envido: el rival quiere si sus tantos pasan un umbral según lo que
-  está en juego (envidoThreshold). Declara siempre la verdad. Pica-pica: usa la IA 1v1 (decide) sobre el duelo.
+  está en juego (envidoThreshold; ante una subida, 3 menos: ya había cantado. Antes subía siempre con 2 tantos). Declara siempre la verdad. Pica-pica: usa la IA 1v1 (decide) sobre el duelo.
   worker.ts deriva por isTeamState. Gana 20/20 a jugadas al azar (~6 ms por decisión con 240 mundos; ahora 500).
 - UI: ui/TeamView.tsx (tanteador arriba "Nosotros/Ellos" con fósforos y fichas de cantos; mesa con asientos en
   grilla de 3 columnas alrededor (vos abajo al medio; se juega hacia la derecha), cada asiento con sus cartas

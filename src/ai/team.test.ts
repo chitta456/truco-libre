@@ -87,7 +87,7 @@ describe('IA de equipos: decisiones', () => {
     s = teamApply(s, 1, { type: 'play', card: '4-copa' });
     let a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
     if (a?.type === 'truco') {
-      s = teamApply(teamApply(s, 2, a), 3, { type: 'quiero' });
+      s = teamApply(teamApply(teamApply(s, 2, a), 3, { type: 'quiero' }), 1, { type: 'quiero' });
       a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
     }
     expect(a).toEqual({ type: 'play', card: '7-basto' });
@@ -104,7 +104,7 @@ describe('IA de equipos: decisiones', () => {
     s = teamApply(s, 1, { type: 'play', card: '3-copa' });
     let a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
     if (a?.type === 'truco') {
-      s = teamApply(teamApply(s, 2, a), 3, { type: 'quiero' });
+      s = teamApply(teamApply(teamApply(s, 2, a), 3, { type: 'quiero' }), 1, { type: 'quiero' });
       a = decideTeamRaw(s, 2, { style: 'calculadora', rng: seeded(1) });
     }
     expect(a).toEqual({ type: 'play', card: '1-espada' });
@@ -131,6 +131,7 @@ describe('IA de equipos: decisiones', () => {
     ]);
     s = teamApply(s, 0, { type: 'envido', call: 'envido' });
     s = teamApply(s, 1, { type: 'quiero' });
+    s = teamApply(s, 3, { type: 'quiero' });
     expect(decideTeamRaw(s, 0, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'declare', points: 29 });
     s = teamApply(s, 0, { type: 'declare', points: 29 });
     expect(decideTeamRaw(s, 1, { style: 'calculadora', rng: seeded(1) })).toEqual({ type: 'declare', points: 33 });
