@@ -17,6 +17,9 @@ Reglas completas y vigentes: ver REGLAS.md (fuente de verdad; actualizarla con c
 2) Online 1v1 con código de sala (LAN/internet)
 -> usuario elige variante final
 3) IA offline  4) perfiles, amigos, matchmaking aleatorio, rangos  5) app (Capacitor; Play USD 25 único, Apple USD 99/año)
+Publicación (pedido dic 2026): plan completo y con casillas en PUBLICACION.md. Android primero (Capacitor, prueba
+cerrada de 12 personas × 14 días por ser cuenta personal, API 36), después iOS y PC (web/itch.io; Steam USD 100
+cuando haya algo que vender). Arranca 100% gratis; monetizar más adelante sin tocar la jugabilidad.
 
 ## Stack
 TypeScript; motor de reglas puro compartido (cliente/servidor/IA) con tests (Vitest); React + Vite; fase 2 resuelta P2P (WebRTC/PeerJS), sin servidor propio.
@@ -202,6 +205,8 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   deshacer, IA con ids negativos en el worker. Setup: "Jugadores" 1/2/3 contra (solo truco normal), toggle pica-pica.
 
 ## Pendientes antes de lanzar la app
+- Ver PUBLICACION.md (etapa 0): servidor de conexión propio + TURN (0.peerjs.com no garantiza nada y en datos
+  móviles hace falta TURN), política de privacidad, nombre definitivo, dominio propio (recomendado).
 - "Aprendé a jugar al truco" (pedido dic 2026): modo tutorial para gente que no sabe, jugando contra la IA
   (manos guiadas con explicaciones, sugerencias de qué tirar/cantar y por qué). Sin diseñar todavía.
 

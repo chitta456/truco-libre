@@ -44,7 +44,7 @@ relativas (`base: './'`), así que anda tal cual.
   - Cuenta **personal** (lo simple) o de **organización** (pide una empresa con número D-U-N-S). Ver "Decisiones".
 - [ ] **Prueba cerrada obligatoria** (cuentas personales creadas después de nov 2023): **al menos 12 personas
       anotadas durante 14 días seguidos** antes de poder pedir producción. Conviene juntar 15–20 (si alguien se
-      baja, puede que se corte la cuenta) y que la usen de verdad: hay reportes de rechazos por poco uso.
+      baja, según algunas guías se reinician los 14 días) y que la usen de verdad: hay reportes de rechazos por poco uso.
       Necesitan una cuenta de Google y un Android.
 - [ ] Ficha de la tienda: nombre (30 caracteres), descripción corta (80) y larga (4000), ícono 512×512, gráfico
       destacado 1024×500, de 2 a 8 capturas de celular (y de tablet si se ofrece). Categoría: Juegos > Cartas.
@@ -98,8 +98,8 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
 - Comisiones: Google cobra 15% sobre el primer millón de dólares por año; Apple, 15% con su programa para
   pequeños desarrolladores (verificar al momento).
 - Argentina figura como país donde se puede cobrar en Google Play (en USD, por transferencia al banco).
-- Al cobrar con cuenta personal, **Google muestra tu dirección completa** en la ficha de la tienda (y, por la
-  regla de "comerciante", también para quien venda en la UE/Reino Unido). Alternativa: cuenta de organización.
+- Al cobrar con cuenta personal, **Google muestra tu dirección completa** en la ficha de la tienda.
+  Alternativa: cuenta de organización.
 - Impuestos en Argentina (ARCA, ex AFIP): consultar con un contador antes de cobrar el primer dólar.
 - Ojo: torneos con inscripción y premios en plata pueden entrar en la regulación de juegos de azar.
 
