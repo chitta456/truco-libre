@@ -185,6 +185,8 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   pantallas). Al volver de una partida se vuelve a la misma pantalla (nav a nivel de módulo). El nombre vive en
   prefs.name (Personalizar; antes se escribía en cada partida). Aprender: lecciones, interruptor Consejos y reglas. Personalizar:
   nombre + estilo de cartas con muestra. Field/Chips/Switch/More en ui/controls.tsx. Ya no existe Setup.tsx.
+  Capas (z-index): hojas 15, barra de pestañas 20, ventanas .modal (reglas, ajustes) 25, avisos de error 30. Si
+  la barra queda arriba de una ventana, la tapa y se puede cambiar de pestaña con la ventana abierta (bug dic 2026).
 - Aprender a jugar (dic 2026, el usuario eligió "lecciones cortas + consejos"): 5 lecciones en la pestaña Aprender
   (progreso en 'truco-libre/v1/learn'): 1 Las cartas (explicación + escalera de fuerza + 6 "¿cuál gana?"), 2 Las bazas,
   3 El truco (2 manos: cantás y te quieren; te cantan con cartas malas → no quiero), 4 El envido (cómo contar + 4
