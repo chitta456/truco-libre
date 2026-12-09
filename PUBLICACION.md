@@ -73,8 +73,8 @@ relativas (`base: './'`), así que anda tal cual.
 Cuando Android muestre que hay gente que vuelve a jugar.
 
 - [ ] Apple Developer Program: **USD 99 por año** (las exenciones no son para personas).
-- [ ] Hace falta compilar en macOS: una Mac o GitHub Actions con macOS (el repo es público, así que los minutos son
-      gratis). Probar con TestFlight en iPhones de verdad.
+- [ ] Hace falta compilar en macOS: una Mac o GitHub Actions con macOS (con el repo público los minutos son gratis;
+      privado, 2000 min/mes y los de macOS cuentan ×10: unos 10–20 builds por mes). Probar con TestFlight.
 - [ ] Revisión de Apple: la regla 4.2 (funcionalidad mínima) rechaza apps que son "una página web metida en una
       app". Un juego completo, que anda sin internet y sin nada de navegador a la vista, no debería tener problema.
 
@@ -112,15 +112,58 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
 4. ¿Dominio propio? (recomendado)
 5. ¿Hay Mac? (solo para iOS; si no, se compila en GitHub Actions)
 
-## Costos
+## Repo público o privado (decidido dic 2026)
 
-| Qué | Cuánto | Cuándo |
-|---|---|---|
-| Google Play | USD 25, una vez | Etapa 2 |
-| Dominio | pocos USD por año | Etapa 0 (opcional) |
-| Servidor de conexión + TURN | USD 0–5 por mes | Etapa 0 |
-| Apple | USD 99 por año | Etapa 5 |
-| Steam | USD 100 por juego | Etapa 6 |
+Sigue público por ahora. Antes de la prueba cerrada: pasar la web a Cloudflare Pages (gratis con repo privado;
+GitHub Pages gratis solo anda con repos públicos), idealmente junto con el dominio propio para cambiar el link una
+sola vez, y después hacer el repo privado. Riesgos de dejarlo público: clones en Play Store (sin licencia = todos
+los derechos reservados, pero las denuncias las hace uno), trampas más fáciles en red, plan a la vista. Los commits
+no muestran datos personales y no hay claves subidas.
+
+## Costos y rentabilidad (estimación dic 2026)
+
+**Lanzamiento en Android (una vez): ~USD 35–40.** Google Play USD 25 + dominio ~USD 10–15 (opcional).
+
+**Mantenimiento por año, gratis y solo Android: ~USD 10–85.**
+
+| Qué | Por año |
+|---|---|
+| Dominio (renovación) | ~USD 10–15 |
+| Web en Cloudflare Pages | USD 0 |
+| TURN de Cloudflare (1000 GB/mes gratis, después USD 0,05/GB) | USD 0 a nuestra escala |
+| Servidor de conexión (PeerServer) | USD 0 (plan gratis) a ~USD 70 (VPS chico) |
+
+El truco manda muy pocos datos (estimado: menos de 1 MB por partida, y solo una parte pasa por TURN): aun con
+decenas de miles de partidas por mes no se sale del plan gratis.
+
+**Más adelante:**
+
+| Qué | Cuánto |
+|---|---|
+| Apple | USD 99 por año |
+| Steam | USD 100 por juego, una vez |
+| Monotributo, recién al cobrar (cat. A desde ago 2026: ARS 49.527/mes) | ~USD 400 por año si no estás inscripto; ~0 extra si ya lo estás |
+| Contador, comisiones del banco por transferencias del exterior | a consultar |
+
+Mientras sea gratis no hay ingresos, así que no hace falta inscribirse en nada.
+
+**Para recuperar** (modelo: entre el 1% y el 3% de los jugadores activos compra un cosmético de ~USD 2–3 por año;
+Google se queda con el 15%; cada 1000 jugadores activos dejan ~USD 20–60 por año). Son números muy gruesos:
+no encontré datos de juegos de cartas en Latinoamérica, y hay referencias generales que dicen que en LATAM se
+compra bastante menos que en EE. UU.
+
+| Escenario | Costo por año | Ventas de USD 2 | Jugadores activos |
+|---|---|---|---|
+| Solo Android, ya monotributista | ~USD 100 | ~60 | ~2000–5000 |
+| Android + iOS + monotributo nuevo | ~USD 600 | ~350 | ~10 000–30 000 |
+| Que deje USD 500 por mes | USD 6000 + costos | ~3600 | ~100 000+ |
+
+Referencias de mercado: Truco Blyts tiene ~25 millones de descargas en Play (según un rastreador externo), así que
+hay demanda, pero también un competidor enorme. De 190 000 juegos móviles lanzados en 2025, solo 2500 pasaron el
+medio millón de descargas.
+
+Conclusión: arriesgar es barato (lo peor, ~USD 100 el primer año en Android) y cubrir los costos es alcanzable con
+unos miles de jugadores. Vivir de esto necesita un éxito grande. El costo real es el tiempo.
 
 ## Fuentes (dic 2026)
 
@@ -133,3 +176,8 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
 - Apple, cuota y exenciones: https://developer.apple.com/support/fee-waiver
 - Steam Direct: https://partner.steamgames.com/doc/gettingstarted/appfee
 - PeerJS y TURN: https://peerjs.com/peerserver.html y https://peerjs.com/client/faq
+- TURN de Cloudflare: https://developers.cloudflare.com/realtime/turn/
+- Monotributo desde ago 2026: https://www.cotizacion-dolar.com.ar/economia/categorias-monotributo-agosto-2026.html
+- Compras en LATAM vs EE. UU.: https://gamedevreports.substack.com/p/appsflyer-app-monetization-in-2026
+- Descargas de Truco Blyts: https://appgoblin.info/apps/com.blyts.trucolite.activities
+- Juegos de 2025 con más de 500 000 descargas: https://www.pocketgamer.biz/report-only-2500-of-190000-mobile-games-released-in-2025-surpassed-500000-downloads/
