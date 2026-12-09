@@ -81,6 +81,11 @@ Diseño de cartas básico al principio.
   = las dos cartas al 70%, fondo = paño; splash sobre madera #3A2416). SystemBars style DARK (íconos claros).
   .github/workflows/android.yml: APK de prueba (artifact) en cada push; AAB firmado si están los secrets
   ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD/ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD; VERSION_CODE = run_number.
+  APK de prueba con link fijo (pedido dic 2026, el usuario no podía bajar el artifact desde el iPhone):
+  https://github.com/chitta456/truco-libre/releases/download/prueba/truco-libre-prueba.apk (release "prueba",
+  prerelease, se pisa en cada push; deja de ser público si el repo pasa a privado: entonces servirlo desde la web).
+  Firmado con android/app/debug-prueba.keystore (versionado, clave "android"; NO es la de Play) para que cada APK se
+  instale encima del anterior.
   Sin Android SDK en el contenedor: no se compila acá.
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
   (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).

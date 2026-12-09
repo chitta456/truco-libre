@@ -6,7 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # write: para subir el APK de prueba a la versión "prueba" (link fijo).
+  contents: write
 
 concurrency:
   group: android
@@ -21,13 +22,13 @@ jobs:
       # La clave de subida (upload key) va en los secrets; sin ella solo sale el APK de prueba.
       HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           # El CLI de Capacitor 9 pide Node 24.
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21
@@ -38,10 +39,25 @@ jobs:
       - name: APK de prueba (se instala a mano en el celular)
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: truco-libre-apk-prueba
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      # Link fijo, sin zip ni cuenta de GitHub (mientras el repo sea público):
+      # https://github.com/chitta456/truco-libre/releases/download/prueba/truco-libre-prueba.apk
+      - name: Publicar el APK de prueba en el link fijo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk truco-libre-prueba.apk
+          notes="Versión de prueba para Android: se actualiza sola con cada cambio. Para instalarla, abrí el archivo .apk en el celular y aceptá instalar apps de origen desconocido. Última: $(date -u +%Y-%m-%d) (${GITHUB_SHA::7})."
+          if gh release view prueba > /dev/null 2>&1; then
+            gh release edit prueba --notes "$notes"
+          else
+            gh release create prueba --prerelease --title "Truco Libre - versión de prueba (Android)" --notes "$notes"
+          fi
+          gh release upload prueba truco-libre-prueba.apk --clobber
 
       - name: AAB firmado para Play Store
         if: env.HAS_KEY == 'true'
@@ -54,7 +70,7 @@ jobs:
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.HAS_KEY == 'true'
         with:
           name: truco-libre-aab
