@@ -236,6 +236,9 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 
 ## Ideas de monetización (brainstorm, nada decidido)
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.
+- Usuario (dic 2026): cree que llegar a 10 000 jugadores activos es muy viable si el juego es bueno; su duda es la
+  conversión. Prioridad suya: que sea bueno, divertido, cómodo, sencillo y liviano. Estimación con datos de Truco
+  Blyts en PUBLICACION.md (~USD 15–250 por mes con 10 000 activos). Propuso un anotador de truco (sin hacer).
 - Candidatas: cosméticos (mazos, mesas, avatares, voces para cantar), modo historia de pago (gaucho que arranca en el
   colegio y llega a torneos; 1er capítulo gratis; rivales = IA con personalidades), premium/suscripción (análisis de
   partidas con la IA, ligas privadas entre amigos, estadísticas), pase de temporada en ranked (solo cosméticos),

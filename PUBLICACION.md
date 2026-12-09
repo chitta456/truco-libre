@@ -66,6 +66,9 @@ relativas (`base: './'`), así que anda tal cual.
 - [ ] Compartir partida/invitación por WhatsApp (el link de sala ya existe).
 - [ ] Pedir reseña dentro de la app (API oficial de reseñas) después de unas partidas ganadas, nunca a la fuerza.
 - [ ] Difusión: grupos y comunidades de truco, videos cortos de jugadas (TikTok/Reels/Shorts), boca a boca.
+- [ ] Anotador de truco dentro de la app (idea del usuario, dic 2026): para cuando se juega con cartas de verdad.
+  Suma búsquedas en la tienda ("anotador de truco" tiene varias apps chicas, de unas 3000 instalaciones) y es una
+  razón para abrir la app en cada juntada. Barato de hacer.
 - [ ] Escuchar las reseñas y sacar actualizaciones seguido.
 
 ## Etapa 5. iOS
@@ -150,6 +153,7 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 3. ¿Hay 15–20 personas con Android dispuestas a probar 14 días?
 4. ¿Dominio propio? (recomendado)
 5. ¿Hay Mac? (solo para iOS; si no, se compila en GitHub Actions)
+6. ¿Anotador de truco dentro de la app? (idea del usuario; recomendado)
 
 ## Repo público o privado (decidido dic 2026)
 
@@ -204,6 +208,25 @@ medio millón de descargas.
 Conclusión: arriesgar es barato (lo peor, ~USD 100 el primer año en Android) y cubrir los costos es alcanzable con
 unos miles de jugadores. Vivir de esto necesita un éxito grande. El costo real es el tiempo.
 
+### Con 10 000 jugadores activos por mes (meta del usuario, dic 2026)
+
+Referencia real más cercana: Truco Blyts en Android, ~202 000 activos por mes y "más de USD 10 000 por mes"
+(estimación de AppGoblin, mitad compras y mitad publicidad; su compra es "Truco Full" a USD 6,99). Eso da unos
+USD 0,30 por jugador activo por año solo en compras.
+
+| Supuesto | Por año, antes del 15% de Google | Por mes |
+|---|---|---|
+| Bajo: 1–3% compra un cosmético de USD 2–3 | ~USD 200–900 | ~USD 15–75 |
+| Como Truco Blyts, sin publicidad (USD 0,30 por activo) | ~USD 3000 | ~USD 250 |
+
+Cubre los costos con margen, pero no es un sueldo: para ~USD 1000 por mes harían falta entre 50 000 y 250 000
+activos. Otros datos: el mercado de juegos móviles de Argentina factura unos USD 280–300 millones por año (unos
+USD 13–23 por jugador, pero ese promedio lo inflan los juegos grandes y los que gastan mucho). En Argentina los
+precios de Google Play ahora se muestran en pesos y se les suman IVA 21% e Ingresos Brutos (si además se cobra la
+percepción del 30% de Ganancias, las fuentes no se ponen de acuerdo): conviene usar precios por país y bajos.
+Un pase de temporada obliga a sacar contenido nuevo todos los meses, y eso es tiempo; arrancar con cosméticos
+sueltos y un "apoyá el juego" de pago único.
+
 ## Fuentes (dic 2026)
 
 - Prueba cerrada de 12 personas por 14 días: https://support.google.com/googleplay/android-developer/answer/14151465
@@ -218,7 +241,14 @@ unos miles de jugadores. Vivir de esto necesita un éxito grande. El costo real 
 - TURN de Cloudflare: https://developers.cloudflare.com/realtime/turn/
 - Monotributo desde ago 2026: https://www.cotizacion-dolar.com.ar/economia/categorias-monotributo-agosto-2026.html
 - Compras en LATAM vs EE. UU.: https://gamedevreports.substack.com/p/appsflyer-app-monetization-in-2026
-- Descargas de Truco Blyts: https://appgoblin.info/apps/com.blyts.trucolite.activities
+- Descargas, activos e ingresos estimados de Truco Blyts: https://appgoblin.info/apps/com.blyts.trucolite.activities
+- Compra "Truco Full" de Truco Blyts: https://apps.apple.com/uy/app/truco-blyts/id732850167?l=es-MX
+- Mercado de juegos móviles en Argentina: https://allcorrectgames.com/insights/mobile-game-market-index-2025-top-30-markets-growth-trends-opportunities/
+  y https://gamegrowthadvisor.com/blog/2026-05-26-latam-mobile-game-market-entry-guide-2026/
+- Google Play en pesos e impuestos: https://vidas-infinitas.com/2026/09/30/google-play-la-tienda-ahora-muestra-sus-precios-en-pesos-argentinos/
+  y https://impuestito.org/blog/impuestos-2026-en-steam-playstation-xbox-y-nintendo-argentina
+- Apps de anotador de truco: https://appgoblin.info/apps/sincovich.maximiliano.contadoramoled
+  y https://appgoblin.info/apps/com.MgD3s.AnotadorDeTrucoArgentino
 - Precios de Cloudflare Workers / Durable Objects / D1: https://developers.cloudflare.com/workers/platform/pricing/
   y https://developers.cloudflare.com/d1/platform/pricing/
 - Aumento de Hetzner (jun 2026): https://northflank.com/blog/hetzner-cloud-server-price-increases
