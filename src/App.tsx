@@ -36,7 +36,7 @@ import { Lobby, type LobbyView } from './ui/Lobby';
 import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { Rules } from './ui/Rules';
-import { AI_PARTNER_NAMES, AI_RIVAL_NAMES, Setup } from './ui/Setup';
+import { AI_PARTNER_NAMES, AI_RIVAL_NAMES, Home } from './ui/Home';
 import { TeamView, teamConfigLabel } from './ui/TeamView';
 
 const GAME_KEY = 'truco-libre/v1/game';
@@ -879,9 +879,6 @@ export function App() {
               <button type="button" onClick={() => setShowSettings(true)} title="Ajustes" aria-label="Ajustes">
                 ⚙<span className="label-long"> Ajustes</span>
               </button>
-              <button type="button" onClick={() => setShowRules(true)} title="Reglas" aria-label="Reglas">
-                ?<span className="label-long"> Reglas</span>
-              </button>
             </div>
           </header>
         )}
@@ -901,7 +898,7 @@ export function App() {
         {lobby ? (
           <Lobby
             view={lobby}
-            defaultName={lastConfig?.playerNames[0] ?? 'Jugador 2'}
+            defaultName={prefs.name.trim() || 'Jugador 2'}
             onJoin={(name) => invite && joinRoom(invite, name)}
             onCancel={() => (invite ? setInvite(null) : leave())}
             onStart={startNetTeam}
@@ -939,14 +936,17 @@ export function App() {
             onSetup={() => (net ? leave() : commit(null))}
           />
         ) : (
-          <Setup
-            initial={lastConfig}
-            initialTeam={lastTeam}
+          <Home
+            lastConfig={lastConfig}
+            lastTeam={lastTeam}
+            prefs={prefs}
+            onPrefs={setPrefs}
             onStart={start}
             onStartTeam={startTeam}
             onHost={hostRoom}
             onHostTeam={hostTeamRoom}
             onJoin={joinRoom}
+            onRules={() => setShowRules(true)}
           />
         )}
 

@@ -176,11 +176,20 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   definidos (lista provisoria, se usa en la etapa 2).
   Reglas que elegí yo (avisarle al usuario, dudosas): quién empieza después de una parda (el mano), el orden de los
   duelos del pica-pica (empieza el del mano), mazo = pierde todo el equipo, la lista de señas.
-- Diseño fuera de la partida (dic 2026, el usuario dijo que la configuración era "horrible"): Setup y Lobby van
+- Inicio (dic 2026, el usuario: "está todo mezclado… no debería verse toda la configuración apenas abrís la app"):
+  ui/Home.tsx con barra de pestañas abajo (.tabbar): Jugar · Aprender · Personalizar (Historia irá dentro de Jugar y
+  la Tienda dentro de Personalizar cuando existan). Jugar: abanico de cartas + tarjetas (.mode-card) Contra la compu /
+  Con amigos (en red: crear sala + unirse con código) / En este celular (elección libre de a dos). Cada una abre su
+  pantalla (history.pushState: "atrás" vuelve al menú) con lo justo; mazo/flor/pica-pica o variante quedan plegados en
+  "Más opciones" (More, con resumen). Lo elegido se recuerda en 'truco-libre/v1/home' (Choices, compartido entre
+  pantallas). Al volver de una partida se vuelve a la misma pantalla (nav a nivel de módulo). El nombre vive en
+  prefs.name (Personalizar; antes se escribía en cada partida). Aprender: reglas (y las lecciones). Personalizar:
+  nombre + estilo de cartas con muestra. Field/Chips/Switch/More en ui/controls.tsx. Ya no existe Setup.tsx.
+- Diseño fuera de la partida (dic 2026, el usuario dijo que la configuración era "horrible"): Home y Lobby van
   sobre paños verdes (.setup-felt) como la mesa; etiquetas doradas en mayúsculas (.field-label), opciones con
   fichas (componente Chips → .picks/.pick, la elegida crema con borde dorado; ojo que .chip ya era del tanteador),
   interruptores (Switch, role=switch), la explicación solo de la opción elegida debajo (.field-hint), botón dorado
-  (.gold-btn; en Setup además .start-btn, sticky abajo). Sala: código en recuadro oscuro (.room-code-box), equipos
+  (.gold-btn; en Home además .start-btn, sticky arriba de la barra). Sala: código en recuadro oscuro (.room-code-box), equipos
   con los colores de la mesa. Título "Truco Libre" dorado en itálica.
 - Diseño PC del truco normal (dic 2026, el usuario: "los botones podrían estar debajo de las 3 cartas" y el hueco de
   abajo a la izquierda para el anotador o la mesa): @media (min-width: 900px) and (min-height: 600px), 1v1 y

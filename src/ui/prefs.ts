@@ -11,9 +11,17 @@ export interface UiPrefs {
   poolOrder: PoolOrder;
   cardStyle: CardStyle;
   deckView: DeckView;
+  /** Tu nombre (vacío = "Jugador 1"). */
+  name: string;
 }
 
-export const DEFAULT_PREFS: UiPrefs = { confirmPlay: true, poolOrder: 'palo', cardStyle: 'dibujado', deckView: 'boton' };
+export const DEFAULT_PREFS: UiPrefs = {
+  confirmPlay: true,
+  poolOrder: 'palo',
+  cardStyle: 'dibujado',
+  deckView: 'boton',
+  name: '',
+};
 
 const KEY = 'truco-libre/v1/prefs';
 

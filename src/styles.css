@@ -469,6 +469,369 @@ input {
   margin: 8px 0 0;
 }
 
+/* --- Inicio: pestañas abajo (Jugar, Aprender, Personalizar) --- */
+
+.home {
+  --tabbar-h: 62px;
+}
+
+.home-body {
+  padding-bottom: calc(var(--tabbar-h) + 14px);
+}
+
+.home .start-btn {
+  bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom));
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
+  background: linear-gradient(180deg, rgba(46, 25, 10, 0.97), rgba(26, 14, 5, 0.99));
+  border-top: 1px solid rgba(243, 217, 139, 0.28);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: rgba(253, 246, 227, 0.58);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.tab-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 30px;
+  border-radius: 999px;
+  transition: background 0.2s;
+}
+
+.tab svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.tab svg .fill {
+  fill: currentColor;
+  stroke: none;
+}
+
+.tab.on {
+  color: #f3d98b;
+}
+
+.tab.on .tab-icon {
+  background: rgba(243, 217, 139, 0.16);
+}
+
+/* Jugar: cartas en abanico y una tarjeta por modo. */
+.play-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hero-fan {
+  --t: 84px;
+  position: relative;
+  height: 150px;
+  margin: 2px 0 4px;
+}
+
+.hero-fan .card {
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  margin-left: calc(var(--t) / -2);
+  pointer-events: none;
+  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.3), 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+.hero-fan .card:nth-child(1) {
+  transform: translateX(-56px) rotate(-14deg);
+}
+
+.hero-fan .card:nth-child(2) {
+  z-index: 1;
+  transform: translateY(-12px);
+}
+
+.hero-fan .card:nth-child(3) {
+  transform: translateX(56px) rotate(14deg);
+}
+
+.mode-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px 14px;
+  border-radius: 16px;
+  text-align: left;
+  color: #fdf6e3;
+  background:
+    var(--felt-fuzz),
+    radial-gradient(ellipse at 0% 0%, #23804a, var(--felt) 60%, var(--felt-dark));
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 4px 0 rgba(0, 0, 0, 0.25),
+    0 10px 20px rgba(0, 0, 0, 0.3);
+}
+
+.mode-card:active {
+  transform: translateY(2px);
+}
+
+.setup-felt .mode-card {
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.mode-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 1.7rem;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 1.5px rgba(243, 217, 139, 0.35);
+}
+
+.mode-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mode-text strong {
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.mode-text span {
+  font-size: 0.86rem;
+  line-height: 1.3;
+  color: rgba(253, 246, 227, 0.75);
+}
+
+.mode-go {
+  font-style: normal;
+  font-size: 1.9rem;
+  line-height: 1;
+  color: #f3d98b;
+}
+
+.learn-link {
+  align-self: center;
+  border: 0;
+  background: none;
+  color: rgba(253, 233, 200, 0.8);
+  font-size: 0.92rem;
+  padding: 8px;
+}
+
+.learn-link b {
+  color: #f3d98b;
+}
+
+/* Pantalla de un modo: volver + título. */
+.screen-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+}
+
+.screen-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: #fde9c8;
+}
+
+.back-btn {
+  width: 40px;
+  height: 40px;
+  padding: 0 0 3px;
+  border-radius: 999px;
+  border-color: rgba(253, 233, 200, 0.2);
+  background: rgba(0, 0, 0, 0.28);
+  color: #fdf6e3;
+  font-size: 1.7rem;
+  line-height: 1;
+}
+
+.screen-intro {
+  margin: 0 0 14px;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: rgba(253, 246, 227, 0.82);
+}
+
+/* "Más opciones": plegado, con un resumen. */
+.more {
+  margin-top: 16px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.more-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: #fdf6e3;
+  text-align: left;
+}
+
+.more-title {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.more-summary {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: rgba(253, 246, 227, 0.65);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more-toggle i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #f3d98b;
+  transition: transform 0.2s;
+}
+
+.more.open .more-toggle i {
+  transform: rotate(90deg);
+}
+
+.more-body {
+  padding: 0 10px 12px;
+}
+
+.more-body .field:first-child {
+  margin-top: 0;
+}
+
+.play-as {
+  margin: 2px 0 0;
+  text-align: center;
+  font-size: 0.88rem;
+  color: rgba(253, 233, 200, 0.8);
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #f3d98b;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Personalizar: estilos de carta con muestra. */
+.style-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.style-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 10px;
+  border-radius: 14px;
+  cursor: pointer;
+  color: #fdf6e3;
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.1);
+}
+
+.style-tile.on {
+  background: rgba(250, 204, 21, 0.12);
+  box-shadow: inset 0 0 0 2.5px var(--gold);
+}
+
+.tile-fan {
+  --t: 46px;
+  position: relative;
+  width: 100%;
+  height: 84px;
+}
+
+.tile-fan .card {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  margin-left: calc(var(--t) / -2);
+  pointer-events: none;
+}
+
+.tile-fan .card:nth-child(1) {
+  transform: translateX(-30px) rotate(-12deg);
+}
+
+.tile-fan .card:nth-child(2) {
+  z-index: 1;
+  transform: translateY(-6px);
+}
+
+.tile-fan .card:nth-child(3) {
+  transform: translateX(30px) rotate(12deg);
+}
+
+@media (min-width: 900px) {
+  .tabbar {
+    left: 50%;
+    right: auto;
+    width: min(100%, 760px);
+    transform: translateX(-50%);
+    border: 1px solid rgba(243, 217, 139, 0.28);
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+  }
+}
+
 /* --- Pantalla de juego: el paño ocupa toda la pantalla, sin scroll --- */
 
 .app.in-game {
