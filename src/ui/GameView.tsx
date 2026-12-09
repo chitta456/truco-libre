@@ -898,7 +898,7 @@ export function CardsPanel(props: CardsPanelProps) {
       {visible && <Tracker {...tracker} />}
       {!visible && deckOpen && (
         <div className="sheet-backdrop" onClick={() => setDeckOpen(false)}>
-          <div className="sheet deck-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet deck-sheet" role="dialog" aria-label="Mazo" onClick={(e) => e.stopPropagation()}>
             <Tracker {...tracker} onClose={() => setDeckOpen(false)} />
           </div>
         </div>

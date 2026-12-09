@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { parseCode } from '../net/protocol';
+import { readWith, write } from '../storage';
 import {
   DEFAULT_BUDGET,
   type AiStyle,
@@ -79,8 +80,6 @@ interface Choices {
   name2: string;
 }
 
-const CHOICES_KEY = 'truco-libre/v1/home';
-
 function variantOf(c: GameConfig): Variant {
   if (c.budget && c.persistentDeck) return 'AC';
   if (c.budget) return 'A';
@@ -102,12 +101,7 @@ function loadChoices(last: GameConfig | null, team: TeamConfig | null): Choices 
     budget: last?.budget ?? DEFAULT_BUDGET,
     name2: last && !last.ai && last.mode !== 'normal' ? last.playerNames[1] : 'Jugador 2',
   };
-  try {
-    const raw = localStorage.getItem(CHOICES_KEY);
-    return raw ? { ...fromLast, ...(JSON.parse(raw) as Partial<Choices>) } : fromLast;
-  } catch {
-    return fromLast;
-  }
+  return readWith('home', fromLast);
 }
 
 /** Dónde estabas (al volver de una partida se vuelve ahí). */
@@ -168,7 +162,7 @@ export function Home(props: Props) {
   function set(patch: Partial<Choices>) {
     setChoices((old) => {
       const next = { ...old, ...patch };
-      localStorage.setItem(CHOICES_KEY, JSON.stringify(next));
+      write('home', next);
       return next;
     });
   }

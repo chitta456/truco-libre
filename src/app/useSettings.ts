@@ -1,0 +1,40 @@
+import { useEffect, useState } from 'react';
+import { audio } from '../audio/manager';
+import { loadSound, saveSound, type SoundSettings } from '../audio/settings';
+import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
+
+/** Sonido y preferencias: se guardan al cambiar; el audio arranca con el primer toque (regla de los navegadores). */
+export function useSettings() {
+  const [sound, setSound] = useState<SoundSettings>(loadSound);
+  const [prefs, setPrefs] = useState<UiPrefs>(loadPrefs);
+
+  useEffect(() => {
+    saveSound(sound);
+    audio.apply(sound);
+  }, [sound]);
+
+  useEffect(() => savePrefs(prefs), [prefs]);
+
+  useEffect(() => {
+    const unlock = () => audio.unlock();
+    document.addEventListener('pointerdown', unlock);
+    document.addEventListener('keydown', unlock);
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+  }, []);
+
+  return { sound, setSound, prefs, setPrefs };
+}
+
+/** Un aviso de error que se borra solo a los 4 segundos. */
+export function useError() {
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!error) return;
+    const t = window.setTimeout(() => setError(null), 4000);
+    return () => clearTimeout(t);
+  }, [error]);
+  return [error, setError] as const;
+}

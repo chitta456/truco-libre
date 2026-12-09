@@ -2,6 +2,7 @@
  * Lecciones de "Aprender a jugar": pasos con explicación, preguntas y manos armadas contra la compu, que va
  * explicando qué pasa. En las manos vos sos el jugador 0 y la compu el 1.
  */
+import { read, write } from '../storage';
 import {
   actor,
   available,
@@ -36,20 +37,14 @@ export const nextLesson = (id: LessonId): LessonMeta | null => LESSONS[LESSONS.f
 
 // --- Progreso ---
 
-const KEY = 'truco-libre/v1/learn';
-
 export function loadDone(): LessonId[] {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as LessonId[]) : [];
-  } catch {
-    return [];
-  }
+  const done = read<LessonId[]>('learn');
+  return Array.isArray(done) ? done : [];
 }
 
 export function markDone(id: LessonId): void {
   const done = loadDone();
-  if (!done.includes(id)) localStorage.setItem(KEY, JSON.stringify([...done, id]));
+  if (!done.includes(id)) write('learn', [...done, id]);
 }
 
 // --- Pasos ---

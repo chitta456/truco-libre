@@ -1,0 +1,243 @@
+// Prueba de regresión de toda la app en un navegador (Playwright): contra la compu 1v1 y 2v2, elección libre,
+// deshacer, retomar al recargar, consejos, lecciones, anotador, ajustes y juego en red 1v1 y 2v2.
+// Uso (necesita playwright instalado):
+//   node e2e/mini-peer.cjs &
+//   VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 npx vite build --outDir /tmp/e2e && npx vite preview --outDir /tmp/e2e --port 4173 &
+//   node e2e/regress.cjs
+const { chromium } = require('playwright');
+const BASE = process.env.BASE || 'http://localhost:4173/';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fails = [];
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!ok) fails.push(name); };
+const K = (k) => 'truco-libre/v1/' + k;
+
+async function fresh(browser, name, opts = { viewport: { width: 393, height: 780 } }) {
+  const ctx = await browser.newContext({ ...opts, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(name + ': ' + e.message));
+  page.on('console', (m) => { if (m.type() === 'error' && !/WebSocket|ERR_|favicon/.test(m.text())) page.errors.push(name + ' console: ' + m.text()); });
+  page.on('dialog', (d) => d.accept());
+  await page.goto(BASE);
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('truco-libre/v1/prefs', JSON.stringify({ confirmPlay: false }));
+    localStorage.setItem('truco-libre/v1/sound', JSON.stringify({ muted: true, music: false, musicVolume: 0, sfx: false, sfxVolume: 0, voice: false }));
+  });
+  await page.reload();
+  await sleep(600);
+  return page;
+}
+const get = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), K(k));
+
+/** Una jugada si le toca a esta pantalla (cartas o botones al azar). */
+async function step(p) {
+  const next = p.getByRole('button', { name: /^(Siguiente (mano|duelo)|Revancha)$/ });
+  if (await next.count()) { if (await next.first().isEnabled()) { await next.first().click().catch(() => {}); return 'next'; } return null; }
+  const cards = p.locator('.hand-cards .card.selectable, .card-hand.selectable');
+  const btns = p.locator('.actions .btn:not([disabled]):not(.btn-mazo)');
+  const nc = await cards.count();
+  const nb = await btns.count();
+  if (nc && (Math.random() < 0.7 || !nb)) { await cards.nth(Math.floor(Math.random() * nc)).click().catch(() => {}); return 'card'; }
+  if (nb) { await btns.nth(Math.floor(Math.random() * nb)).click().catch(() => {}); return 'btn'; }
+  return null;
+}
+async function play(p, n, others = []) {
+  let done = 0;
+  for (let i = 0; i < n * 12 && done < n; i++) {
+    for (const q of [p, ...others]) if (await step(q)) done++;
+    await sleep(250);
+  }
+  return done;
+}
+async function openCompu(p, { mode = 'Truco normal', size = '1 contra 1' } = {}) {
+  await p.getByRole('button', { name: /Contra la compu/ }).click();
+  await p.getByRole('radio', { name: mode }).or(p.getByRole('button', { name: mode })).first().click();
+  if (mode === 'Truco normal') await p.getByRole('radio', { name: size }).or(p.getByRole('button', { name: size })).first().click();
+  await p.getByRole('button', { name: 'Empezar partida' }).click();
+  await sleep(500);
+}
+async function leaveGame(p) {
+  await p.getByRole('button', { name: 'Menú' }).first().click();
+  await p.getByRole('button', { name: /Nueva partida|Salir de la sala/ }).click();
+  await sleep(400);
+}
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  const errors = [];
+
+  // 1. Contra la compu, 1 contra 1: jugar, deshacer, recargar, salir.
+  {
+    const p = await fresh(browser, 'solo');
+    await openCompu(p);
+    check('1v1: arranca la partida', (await p.locator('.game').count()) > 0);
+    await play(p, 10);
+    const before = await get(p, 'game');
+    check('1v1: se guarda la partida', !!before && !!before.hand);
+    const undo = p.getByRole('button', { name: 'Deshacer' });
+    if (await undo.isEnabled()) { await undo.click(); await sleep(300); }
+    const afterUndo = await get(p, 'game');
+    check('1v1: deshacer cambia el estado', JSON.stringify(afterUndo) !== JSON.stringify(before) || !(await undo.isEnabled()));
+    await sleep(1500);
+    const saved = await get(p, 'game');
+    await p.reload(); await sleep(800);
+    check('1v1: se retoma al recargar', (await p.locator('.game').count()) > 0 && (await get(p, 'game'))?.hand.number === saved.hand.number);
+    check('1v1: se guardan las opciones', (await get(p, 'config'))?.mode === 'normal');
+    await leaveGame(p);
+    check('1v1: salir vuelve al inicio y borra la partida', (await p.locator('.tabbar').count()) > 0 && (await get(p, 'game')) === null);
+    // Elección libre contra la compu.
+    await openCompu(p, { mode: 'Elección libre' });
+    await play(p, 6);
+    check('libre: se juega', (await get(p, 'game'))?.config.mode !== 'normal');
+    await leaveGame(p);
+    errors.push(...p.errors);
+    await p.context().close();
+  }
+
+  // 2. Equipos 2 contra 2 contra la compu.
+  {
+    const p = await fresh(browser, 'team');
+    await openCompu(p, { size: '2 contra 2' });
+    check('2v2: arranca', (await p.locator('.team-mesa').count()) > 0);
+    await play(p, 8);
+    await sleep(3000);
+    const t = await get(p, 'team');
+    check('2v2: se guarda', !!t && t.team === true);
+    check('2v2: se guardan las opciones', (await get(p, 'teamconfig'))?.size === 2);
+    await p.reload(); await sleep(800);
+    check('2v2: se retoma al recargar', (await p.locator('.team-mesa').count()) > 0);
+    await play(p, 4);
+    await leaveGame(p);
+    check('2v2: salir borra la partida', (await get(p, 'team')) === null);
+    errors.push(...p.errors);
+    await p.context().close();
+  }
+
+  // 3. Consejos, lecciones, anotador, nombre y sonido.
+  {
+    const p = await fresh(browser, 'misc');
+    await p.getByRole('button', { name: 'Aprender', exact: true }).click();
+    await p.getByRole('switch', { name: /Consejos/ }).first().click();
+    await sleep(200);
+    check('prefs: consejos guardados', (await get(p, 'prefs'))?.tips === true);
+    await p.getByRole('button', { name: 'Jugar', exact: true }).click();
+    await openCompu(p);
+    let coach = false;
+    for (let i = 0; i < 20 && !coach; i++) {
+      coach = (await p.locator('.coach .coach-text, .coach b, .coach strong').count()) > 0 || ((await p.locator('.coach').count()) > 0 && !(await p.locator('.coach-wait').count()));
+      if (!coach) await sleep(300);
+    }
+    check('consejos: aparece el consejo', coach);
+    await leaveGame(p);
+    // Lección 2 (las bazas): seguir los aros dorados hasta el final.
+    await p.getByRole('button', { name: 'Aprender', exact: true }).click();
+    await p.getByRole('button', { name: /Las bazas/ }).click();
+    for (let k = 0; k < 40 && !(await p.locator('.summary').count()); k++) {
+      const h = p.locator('.hand-cards .card.selectable.hinted, .actions .btn.hinted');
+      if (await h.count()) await h.first().click().catch(() => {});
+      else { const any = p.locator('.hand-cards .card.selectable'); if (await any.count()) await any.first().click().catch(() => {}); }
+      await sleep(400);
+    }
+    await sleep(500);
+    check('lección: se marca hecha', ((await get(p, 'learn')) || []).includes('bazas'));
+    await p.goBack(); await sleep(500);
+    check('lección: "atrás" sale', (await p.locator('.tabbar').count()) > 0);
+    // Anotador.
+    await p.getByRole('button', { name: 'Anotador', exact: true }).click();
+    for (let i = 0; i < 3; i++) await p.locator('.anot-tap').first().click();
+    await p.locator('.anot-name').first().fill('Los de acá');
+    await sleep(200);
+    await p.reload(); await sleep(800);
+    await p.getByRole('button', { name: 'Anotador', exact: true }).click();
+    const an = await get(p, 'anotador');
+    check('anotador: se guarda y se retoma', an?.scores[0] === 3 && an?.names[0] === 'Los de acá' && (await p.locator('.anot-pts').first().textContent()).trim() === '3');
+    // Nombre y sonido.
+    await p.getByRole('button', { name: 'Personalizar' }).click();
+    await p.getByLabel('Tu nombre').fill('Ana');
+    await p.getByRole('button', { name: /Activar sonido|Silenciar/ }).first().click();
+    await sleep(200);
+    await p.reload(); await sleep(800);
+    check('prefs: nombre guardado', (await get(p, 'prefs'))?.name === 'Ana');
+    check('sonido: guardado', (await get(p, 'sound'))?.muted === false);
+    // Elecciones del inicio.
+    await p.getByRole('button', { name: 'Jugar', exact: true }).click();
+    await p.getByRole('button', { name: /Contra la compu/ }).click();
+    await p.getByRole('radio', { name: '3 contra 3' }).or(p.getByRole('button', { name: '3 contra 3' })).first().click();
+    await sleep(200);
+    check('inicio: se recuerdan las opciones', (await get(p, 'home'))?.size === 3);
+    errors.push(...p.errors);
+    await p.context().close();
+  }
+
+  // 4. En red 1 contra 1: crear sala, entrar, jugar, recargar los dos.
+  {
+    const host = await fresh(browser, 'host');
+    const guest = await fresh(browser, 'guest', { viewport: { width: 1366, height: 700 } });
+    await host.getByRole('button', { name: /Con amigos/ }).click();
+    await host.getByRole('radio', { name: '1 contra 1' }).or(host.getByRole('button', { name: '1 contra 1' })).first().click().catch(() => {});
+    await host.getByRole('button', { name: 'Crear sala' }).click();
+    await host.locator('.room-code').waitFor({ timeout: 15000 });
+    const code = (await host.locator('.room-code').textContent()).trim();
+    await guest.goto(BASE + '?sala=' + code);
+    await sleep(600);
+    await guest.locator('.lobby input').fill('Beto');
+    await guest.getByRole('button', { name: 'Entrar' }).click();
+    await guest.locator('.game').waitFor({ timeout: 20000 });
+    check('red 1v1: se conectan', (await host.locator('.game').count()) > 0);
+    const leak = await guest.evaluate(() => { const g = JSON.parse(localStorage.getItem('truco-libre/v1/net')).game; return g.seed === undefined || g.seed === null || g.seed === 0 ? 'ok' : 'seed'; });
+    check('red 1v1: el invitado no ve la semilla', leak === 'ok', leak);
+    await play(host, 12, [guest]);
+    await guest.reload();
+    await guest.locator('.game').waitFor({ timeout: 20000 });
+    await play(host, 6, [guest]);
+    await host.reload();
+    await host.locator('.game').waitFor({ timeout: 20000 });
+    await sleep(4000);
+    await play(host, 8, [guest]);
+    await sleep(1500);
+    const hn = (await get(host, 'net'))?.game?.hand.number;
+    const gn = (await get(guest, 'net'))?.game?.hand.number;
+    check('red 1v1: siguen sincronizados después de recargar', hn === gn && !(await host.locator('.net-banner').count()) && !(await guest.locator('.net-banner').count()), `host ${hn} guest ${gn}`);
+    await leaveGame(host);
+    await sleep(1500);
+    check('red 1v1: al cerrar la sala el invitado vuelve al inicio', (await guest.locator('.tabbar').count()) > 0 && (await get(guest, 'net')) === null);
+    errors.push(...host.errors, ...guest.errors);
+    await host.context().close(); await guest.context().close();
+  }
+
+  // 5. En red 2 contra 2 (anfitrión + 1 invitado + compu).
+  {
+    const host = await fresh(browser, 'thost');
+    const beto = await fresh(browser, 'beto');
+    await host.getByRole('button', { name: /Con amigos/ }).click();
+    await host.getByRole('radio', { name: '2 contra 2' }).or(host.getByRole('button', { name: '2 contra 2' })).first().click();
+    await host.getByRole('button', { name: 'Crear sala' }).click();
+    await host.locator('.room-code').waitFor({ timeout: 15000 });
+    const code = (await host.locator('.room-code').textContent()).trim();
+    await beto.getByRole('button', { name: /Con amigos/ }).click();
+    await beto.getByLabel('Código de sala').fill(code);
+    await beto.getByRole('button', { name: 'Unirme' }).click();
+    await beto.locator('.lobby-teams').waitFor({ timeout: 20000 });
+    await sleep(500);
+    check('red 2v2: el invitado ve el lobby', (await beto.locator('.lobby-teams').count()) > 0);
+    await host.getByRole('button', { name: 'Empezar' }).click();
+    await beto.locator('.team-mesa').waitFor({ timeout: 10000 });
+    await play(host, 10, [beto]);
+    await beto.reload();
+    await beto.locator('.team-mesa').waitFor({ timeout: 20000 });
+    await sleep(3000);
+    await play(host, 6, [beto]);
+    await sleep(2000);
+    const hn = (await get(host, 'net'))?.team?.hand.number;
+    const bn = (await get(beto, 'net'))?.team?.hand.number;
+    check('red 2v2: sincronizados', hn === bn, `host ${hn} beto ${bn}`);
+    errors.push(...host.errors, ...beto.errors);
+    await host.context().close(); await beto.context().close();
+  }
+
+  check('sin errores en la consola', errors.length === 0, errors.slice(0, 5).join(' | '));
+  console.log(fails.length ? `\n${fails.length} FALLAS` : '\nTODO OK');
+  await browser.close();
+  process.exit(fails.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { readWith, write } from '../storage';
 import { Fosforos } from './Fosforos';
 
 /** Anotador para cuando se juega con cartas de verdad: dos lados, a 15 o a 30, con fósforos grandes. */
@@ -19,18 +20,10 @@ interface Saved extends Tally {
   undo: Tally[];
 }
 
-const KEY = 'truco-libre/v1/anotador';
 const DEFAULT: Saved = { names: ['Nosotros', 'Ellos'], target: 30, scores: [0, 0], wins: [0, 0], undo: [] };
 const MAX_UNDO = 100;
 
-function load(): Saved {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? { ...DEFAULT, ...(JSON.parse(raw) as Partial<Saved>) } : DEFAULT;
-  } catch {
-    return DEFAULT;
-  }
-}
+const load = (): Saved => readWith('anotador', DEFAULT);
 
 const tallyOf = ({ names, target, scores, wins }: Saved): Tally => ({ names, target, scores, wins });
 
@@ -68,7 +61,7 @@ export function Anotador() {
   const toastTimer = useRef(0);
   useWakeLock();
 
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(t)), [t]);
+  useEffect(() => write('anotador', t), [t]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const winner: Side | null = t.scores[0] >= t.target ? 0 : t.scores[1] >= t.target ? 1 : null;

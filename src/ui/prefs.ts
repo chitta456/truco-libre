@@ -1,4 +1,6 @@
-/** Preferencias de la interfaz (se guardan en el navegador). */
+import { readWith, write } from '../storage';
+
+/** Preferencias de la interfaz (se guardan en el dispositivo). */
 export type PoolOrder = 'palo' | 'fuerza';
 /** dibujado: estilo naipe español (pintas, figuras). moderno: limpio, número grande. */
 export type CardStyle = 'dibujado' | 'moderno';
@@ -26,17 +28,6 @@ export const DEFAULT_PREFS: UiPrefs = {
   tips: false,
 };
 
-const KEY = 'truco-libre/v1/prefs';
+export const loadPrefs = (): UiPrefs => readWith('prefs', DEFAULT_PREFS);
 
-export function loadPrefs(): UiPrefs {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<UiPrefs>) } : DEFAULT_PREFS;
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
-export function savePrefs(p: UiPrefs): void {
-  localStorage.setItem(KEY, JSON.stringify(p));
-}
+export const savePrefs = (p: UiPrefs): void => write('prefs', p);

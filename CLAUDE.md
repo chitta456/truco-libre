@@ -61,8 +61,22 @@ Diseño de cartas básico al principio.
   wantsEnvido: querer un envido solo si supera a no querer por 0,25 (salvo que no querer pierda la partida). La
   pícara de la elección libre ya no quiere un falta envido de mentira (después no hay nada que asustar).
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
-- `src/ui/`: React (Setup, GameView, CardView, Rules, SettingsPanel). App.tsx guarda la partida en localStorage, tiene
-  deshacer (contra la IA vuelve a la última decisión humana) y maneja el turno de la IA. GameConfig.ai = { player: 1, style }.
+- `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
+  team, teamconfig, net, home, prefs, sound, learn, anotador; claves reales 'truco-libre/v1/<clave>', las de siempre).
+  Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;
+  Capacitor: Preferences, porque el sistema puede borrar el localStorage de la WebView). main.tsx hace initStorage()
+  antes de mostrar. STORAGE_VERSION + MIGRATIONS para cambios de forma. No usar localStorage directo.
+- `src/app/` (dic 2026, App.tsx partido): boot.ts (lo guardado + invitación ?sala, una vez), net.ts (tipos Net/
+  SavedNet, seatNames), useMatch (game/team/net/ready con refs sincrónicas, historial para deshacer, últimas opciones,
+  useAutosave), useNet (anfitrión/invitado, retomar, lobby y avisos de conexión, guestSend), usePlay (empezar, jugar,
+  deshacer —contra la IA vuelve a la última decisión humana—, abandonar), useComputer (worker de IA, turnos, señas y
+  tantos de la compu, ritmo), useCoach, useLesson, useSettings (+useError), sounds.ts. Regla: lo que atiende
+  mensajes de red o temporizadores usa solo refs y set* (puede ser de un render viejo). App.tsx (~170 líneas) solo
+  arma y elige pantalla.
+- `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
+  (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).
+- `src/ui/`: React (Home, GameView, TeamView, CardView, Rules, SettingsPanel, Lobby, Lesson, Anotador, TopBar,
+  LogModal). GameConfig.ai = { player: 1, style }.
   GameView = todo en una pantalla sin scroll (celular parado: apilado; ancho/acostado: mesa izq, mano/pozo der).
   Rediseño dic 2026 (pedido: mejor en celulares, "madera con paño", menos cajas/texto, más movimiento): body de madera
   y .game = paño (texturas SVG feTurbulence en variables CSS --wood-grain/--felt-fuzz, sin imágenes). Sin barra de
@@ -242,11 +256,9 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 
 ## Deuda técnica (revisión dic 2026, el usuario preguntó si el código escala)
 Sólido: engine/ y ai/ puros (sin DOM ni UI; corren igual en un servidor), con azar por semilla y ~120 tests;
-pocas dependencias; protocolo de red versionado y validado. Para ordenar antes de crecer: App.tsx (~1100 líneas,
-~50 hooks: 1v1, equipos, red, lecciones, consejos y deshacer juntos) -> partirlo en hooks por modo; styles.css
-(~4100 líneas globales, ya dio choques de especificidad y de z-index) -> por componente; dos motores (game.ts 1v1 y
-team.ts) con reglas repetidas; localStorage suelto en 6 archivos sin capa ni migraciones (en Capacitor conviene
-@capacitor/preferences); las pruebas de pantalla (Playwright) viven fuera del repo y no corren en CI. La red P2P
+pocas dependencias; protocolo de red versionado y validado. HECHO (dic 2026): capa de guardado (storage.ts) y App.tsx
+partido en src/app/. Falta: styles.css (~4100 líneas globales, ya dio choques de especificidad y de z-index) -> por
+componente; dos motores (game.ts 1v1 y team.ts) con reglas repetidas; e2e/regress.cjs no corre en CI. La red P2P
 con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor puro ya se puede correr ahí).
 
 ## Pendientes antes de lanzar la app
