@@ -203,6 +203,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   botones/cartas), coach (recuadro en el panel del turno), hint (carta o botón con aro dorado que late) y
   summaryButtons. ui/lessons.test.ts recorre TODOS los caminos de cada mano armada (nunca sin opciones, siempre
   termina): si se cambia un guion, correrlo.
+  ai/coach.test.ts tarda ~8 s en GitHub Actions: lleva timeout de 60 s (el de 5 s por defecto rompió el deploy).
 - Consejos (prefs.tips; interruptor en Aprender y en Ajustes; ✕ en el recuadro lo apaga): solo contra la compu en
   truco normal 1 contra 1. En tu turno App le pide a un segundo worker (newAiWorker, kind 'coach') advise() de
   ai/coach.ts: la jugada de decideNormal (calculadora, azar fijo) + el porqué en palabras (carta más baja que gana,

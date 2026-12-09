@@ -39,5 +39,6 @@ describe('consejos', () => {
       }
     }
     expect(checked).toBeGreaterThan(40);
-  });
+    // En los servidores de GitHub tarda ~8 s (acá ~2 s).
+  }, 60000);
 });
