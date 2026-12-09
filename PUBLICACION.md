@@ -157,6 +157,9 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 3. ¿Hay 15–20 personas con Android dispuestas a probar 14 días?
 4. ¿Dominio propio? (recomendado)
 5. ¿Hay Mac? (solo para iOS; si no, se compila en GitHub Actions)
+6. Clave de firma de Android (upload key), para después: la crea Claude y se la pasa al usuario para guardarla, o la
+   crea el usuario con instrucciones. Recién hace falta para subir a Play (con la cuenta creada); el APK de prueba sale igual.
+7. appId definitivo (hoy `com.trucolibre.app`, provisorio): junto con el nombre y el dominio, antes de la primera subida.
 
 ## Repo público o privado (decidido dic 2026)
 
