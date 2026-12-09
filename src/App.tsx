@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { getBoot } from './app/boot';
+import { useBackButton } from './app/useBackButton';
 import { useCoach } from './app/useCoach';
 import { useComputer } from './app/useComputer';
 import { useLesson } from './app/useLesson';
@@ -40,6 +41,19 @@ export function App() {
   const { coachTurn, advice } = useCoach(m.game, m.net, prefs.tips);
   const { lesson, openLesson, closeLesson } = useLesson(startGuided);
   useAutosave(m, netApi.lobbyInfo);
+  // Botón "atrás" de Android: en la sala pregunta si salir; en la partida abre el menú (de ahí se sale).
+  useBackButton(() => {
+    if (netApi.lobby) {
+      if (netApi.invite) netApi.setInvite(null);
+      else if (confirm('¿Salir de la sala?')) netApi.leave();
+      return true;
+    }
+    if (m.game || m.team) {
+      setShowMenu(true);
+      return true;
+    }
+    return false;
+  });
 
   const { game, team, net, ready, me, mySeat } = m;
   const { lobby, disconnected, invite, leave } = netApi;

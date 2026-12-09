@@ -28,12 +28,16 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
 Capacitor mete el build web (React + Vite) en una app nativa; sirve igual para iOS. El build ya usa rutas
 relativas (`base: './'`), así que anda tal cual.
 
-- [ ] Agregar Capacitor (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`) y `npx cap add android`.
-- [ ] Botón "atrás" de Android: cerrar hojas/modales, salir de la partida con confirmación, no cerrar la app de golpe.
-- [ ] Ícono adaptativo, pantalla de carga (splash), barra de estado y bordes seguros (notch).
-- [ ] Que funcione sin internet contra la compu (con Capacitor los archivos van adentro de la app).
+- [x] Agregar Capacitor (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`) y `npx cap add android` (Capacitor 9,
+      dic 2026). **appId provisorio `com.trucolibre.app`: no se puede cambiar después de subirla a Play; definirlo con el
+      nombre y el dominio.**
+- [x] Botón "atrás" de Android: cerrar hojas/modales, salir de la partida con confirmación, no cerrar la app de golpe.
+- [x] Ícono adaptativo, pantalla de carga (splash), barra de estado y bordes seguros (notch). Falta verlo en un celular.
+- [x] Que funcione sin internet contra la compu (con Capacitor los archivos van adentro de la app; no carga nada de afuera).
+- [x] Guardado en Preferences (el sistema puede borrar el localStorage de la WebView).
 - [ ] Links de invitación que abran la app (App Links, necesita el dominio) o, mientras tanto, compartir el código.
-- [ ] Compilar en GitHub Actions: AAB firmado, apuntando a **Android 16 (API 36)**, que es lo que pide Google Play
+- [ ] Compilar en GitHub Actions (.github/workflows/android.yml): el APK de prueba ya sale en cada push; el AAB firmado
+      sale cuando estén los secrets ANDROID_KEYSTORE_BASE64/_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. AAB firmado, apuntando a **Android 16 (API 36)**, que es lo que pide Google Play
       desde el 31/08/2026 para apps nuevas. La clave de firma (upload key) va en los secrets de GitHub y con una
       copia guardada aparte: si se pierde, hay que pedirle a Google que la cambie.
 

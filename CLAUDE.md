@@ -73,6 +73,15 @@ Diseño de cartas básico al principio.
   tantos de la compu, ritmo), useCoach, useLesson, useSettings (+useError), sounds.ts. Regla: lo que atiende
   mensajes de red o temporizadores usa solo refs y set* (puede ser de un render viejo). App.tsx (~170 líneas) solo
   arma y elige pantalla.
+- App de Android (dic 2026): Capacitor 9 (capacitor.config.ts, carpeta android/ versionada; el CLI pide Node 24: acá
+  está en /opt/node24/bin, en Actions se usa 24). appId PROVISORIO com.trucolibre.app (no se cambia después de subirla
+  a Play). src/native.ts: en la app el guardado va a @capacitor/preferences. app/useBackButton.ts (@capacitor/app):
+  "atrás" cierra la última .modal/.sheet-backdrop (les hace click), en la partida abre el menú, en la sala pregunta,
+  si no vuelve en el historial y en el inicio minimiza. Íconos/splash renderizados desde public/icon.svg (primer plano
+  = las dos cartas al 70%, fondo = paño; splash sobre madera #3A2416). SystemBars style DARK (íconos claros).
+  .github/workflows/android.yml: APK de prueba (artifact) en cada push; AAB firmado si están los secrets
+  ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD/ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD; VERSION_CODE = run_number.
+  Sin Android SDK en el contenedor: no se compila acá.
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
   (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).
 - `src/ui/`: React (Home, GameView, TeamView, CardView, Rules, SettingsPanel, Lobby, Lesson, Anotador, TopBar,

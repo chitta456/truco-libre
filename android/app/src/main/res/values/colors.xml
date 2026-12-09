@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Madera oscura, como el fondo de la app. -->
+    <color name="splash_background">#3A2416</color>
+</resources>
