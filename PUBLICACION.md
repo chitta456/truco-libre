@@ -8,7 +8,7 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
 
 ## Etapa 0. Antes de las tiendas (el juego)
 
-- [ ] Tutorial "Aprendé a jugar al truco" (ya estaba como pendiente antes de lanzar).
+- [x] Tutorial "Aprendé a jugar al truco": 5 lecciones + Consejos (dic 2026). Falta probarlo con gente que no sabe jugar.
 - [ ] Pruebas en celulares de verdad (Android gama baja y media, iPhone si hay a mano).
 - [ ] Nombre definitivo ("Truco Libre" es provisorio). Buscar en Play Store que no choque con otra app.
 - [ ] **Juego en red confiable.** Hoy usa el servidor gratis de PeerJS (0.peerjs.com): es comunitario y sin

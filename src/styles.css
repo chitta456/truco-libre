@@ -832,6 +832,349 @@ input {
   }
 }
 
+/* --- Aprender: lista de lecciones --- */
+
+.lessons {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 0;
+  text-align: left;
+  color: #fdf6e3;
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.lesson-row:active {
+  transform: translateY(1px);
+}
+
+.lesson-row.next {
+  box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.7);
+}
+
+.lesson-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #f3d98b;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1.5px rgba(243, 217, 139, 0.4);
+}
+
+.lesson-row.done .lesson-num {
+  color: #3b2506;
+  background: linear-gradient(180deg, #fde047, #eab308);
+  box-shadow: none;
+}
+
+.lesson-row .mode-text strong {
+  font-size: 1.02rem;
+}
+
+.lesson-row .mode-go {
+  font-size: 1.6rem;
+}
+
+/* --- Lección: explicaciones y preguntas --- */
+
+.lesson {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 8px;
+}
+
+.lesson-head h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.lesson-steps {
+  display: flex;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.lesson-steps i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(253, 233, 200, 0.22);
+}
+
+.lesson-steps i.done {
+  background: rgba(250, 204, 21, 0.6);
+}
+
+.lesson-steps i.on {
+  background: var(--gold);
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.3);
+}
+
+.lesson-card h3 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+  color: #fde9c8;
+}
+
+.lesson-card p {
+  margin: 12px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.lesson-cards {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lesson-pick {
+  gap: 18px;
+  padding: 6px 0;
+}
+
+.lesson-pick .card.right,
+.lesson .card.right {
+  box-shadow: 0 0 0 3px #22c55e, 0 6px 14px rgba(0, 0, 0, 0.4);
+  transform: translateY(-4px);
+}
+
+.lesson .card.wrong {
+  box-shadow: 0 0 0 3px #ef4444, 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.lesson .faded {
+  opacity: 0.5;
+}
+
+.btn-parda {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  --b: rgba(0, 0, 0, 0.3);
+  --b-dark: rgba(0, 0, 0, 0.45);
+}
+
+.lesson-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.lesson-options .btn {
+  min-height: 50px;
+  font-size: 1.3rem;
+}
+
+.lesson .btn.right {
+  --b: #16a34a;
+  --b-dark: #14532d;
+  color: white;
+}
+
+.lesson .btn.wrong {
+  --b: #dc2626;
+  --b-dark: #7f1d1d;
+  color: white;
+}
+
+.lesson .btn:disabled {
+  opacity: 1;
+}
+
+.lesson .btn.faded:disabled {
+  opacity: 0.5;
+}
+
+.lesson-feedback {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  animation: fade-up 0.25s ease-out;
+}
+
+.lesson-feedback.ok b {
+  color: #86efac;
+}
+
+.lesson-feedback.no b {
+  color: #fca5a5;
+}
+
+.lesson-next {
+  position: sticky;
+  bottom: 0;
+  min-height: 50px;
+  font-size: 1.1rem;
+}
+
+.lesson-done {
+  text-align: center;
+}
+
+.lesson-medal {
+  font-size: 3.4rem;
+  line-height: 1;
+  margin: 6px 0 10px;
+}
+
+.lesson-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.lesson-actions .btn {
+  min-height: 48px;
+}
+
+.ladder {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  --w: 30px;
+}
+
+.ladder li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.ladder li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ladder li:nth-child(-n + 4) .ladder-name {
+  color: #fde047;
+  font-weight: 800;
+}
+
+.ladder-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.ladder-cards {
+  display: flex;
+  gap: 4px;
+}
+
+/* --- Consejos y profe de las lecciones (en el panel del turno) --- */
+
+.coach {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0 2px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  color: #2b1a07;
+  background: linear-gradient(180deg, #fffaf0, #f5e9cf);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25), 0 6px 14px rgba(0, 0, 0, 0.25);
+  animation: fade-up 0.25s ease-out;
+}
+
+.coach p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.32;
+}
+
+.coach b {
+  color: #7c2d12;
+}
+
+.coach-icon {
+  flex: none;
+  font-size: 1.25rem;
+  line-height: 1.1;
+}
+
+.coach-wait {
+  color: #78716c;
+}
+
+.coach-off {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin: -3px -4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.07);
+  color: #57534e;
+  font-size: 0.8rem;
+}
+
+/* Jugada sugerida: un aro dorado que late alrededor de la carta o el botón (con outline, para no pisar otras animaciones). */
+.hand-cards .card.hinted {
+  outline: 4px solid transparent;
+  outline-offset: 3px;
+  animation: deal 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards, hint-ring 1.3s ease-in-out infinite;
+}
+
+.hand-cards .card.hinted:not(.chosen) {
+  transform: translateY(-8px);
+}
+
+.actions .btn.hinted {
+  outline: 3px solid transparent;
+  outline-offset: 2px;
+  animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1.3) backwards, hint-ring 1.3s ease-in-out infinite;
+}
+
+@keyframes hint-ring {
+  0%,
+  100% {
+    outline-color: rgba(250, 204, 21, 0.2);
+  }
+  50% {
+    outline-color: rgba(250, 204, 21, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-cards .card.hinted,
+  .actions .btn.hinted {
+    outline-color: var(--gold);
+  }
+}
+
 /* --- Pantalla de juego: el paño ocupa toda la pantalla, sin scroll --- */
 
 .app.in-game {

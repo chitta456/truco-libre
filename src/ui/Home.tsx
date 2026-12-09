@@ -10,6 +10,7 @@ import {
 } from '../engine';
 import { CardStyleContext, CardView } from './CardView';
 import { Chips, Field, More, Switch } from './controls';
+import { LESSONS, loadDone, type LessonId } from './lessons';
 import type { CardStyle, UiPrefs } from './prefs';
 
 /*
@@ -122,6 +123,7 @@ interface Props {
   onHostTeam: (config: TeamConfig) => void;
   onJoin: (code: string, name: string) => void;
   onRules: () => void;
+  onLesson: (id: LessonId) => void;
 }
 
 export function Home(props: Props) {
@@ -198,7 +200,7 @@ export function Home(props: Props) {
               {screen === 'celular' && <SameDevice c={c} set={set} me={me} onStart={props.onStart} />}
             </>
           ))}
-        {tab === 'aprender' && <Learn onRules={props.onRules} />}
+        {tab === 'aprender' && <Learn prefs={prefs} onPrefs={onPrefs} onRules={props.onRules} onLesson={props.onLesson} />}
         {tab === 'personalizar' && <Customize prefs={prefs} onPrefs={onPrefs} />}
       </div>
 
@@ -559,9 +561,49 @@ function SameDevice({ c, set, me, onStart }: ScreenProps & Pick<Props, 'onStart'
 
 // --- Aprender ---
 
-function Learn({ onRules }: { onRules: () => void }) {
+interface LearnProps {
+  prefs: UiPrefs;
+  onPrefs: (p: UiPrefs) => void;
+  onRules: () => void;
+  onLesson: (id: LessonId) => void;
+}
+
+function Learn({ prefs, onPrefs, onRules, onLesson }: LearnProps) {
+  const [done] = useState(loadDone);
+  const first = LESSONS.find((l) => !done.includes(l.id));
   return (
     <div className="learn">
+      <section className="setup-felt">
+        <h2 className="field-label">Aprender a jugar</h2>
+        <p className="screen-intro">Cinco lecciones cortas: la compu te explica cada jugada mientras jugás.</p>
+        <ol className="lessons">
+          {LESSONS.map((l, k) => {
+            const ok = done.includes(l.id);
+            return (
+              <li key={l.id}>
+                <button type="button" className={`lesson-row ${ok ? 'done' : ''} ${first?.id === l.id ? 'next' : ''}`} onClick={() => onLesson(l.id)}>
+                  <span className="lesson-num" aria-hidden="true">
+                    {ok ? '✓' : k + 1}
+                  </span>
+                  <span className="mode-text">
+                    <strong>{l.title}</strong>
+                    <span>{l.blurb}</span>
+                  </span>
+                  <i className="mode-go" aria-hidden="true">
+                    ›
+                  </i>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <Switch
+          title="Consejos"
+          text="Contra la compu en truco normal (1 contra 1), te sugiere qué tirar o cantar y por qué."
+          on={prefs.tips}
+          onChange={(tips) => onPrefs({ ...prefs, tips })}
+        />
+      </section>
       <section className="setup-felt">
         <h2 className="field-label">Reglas</h2>
         <button type="button" className="mode-card" onClick={onRules}>

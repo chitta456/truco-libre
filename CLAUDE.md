@@ -183,8 +183,23 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   pantalla (history.pushState: "atrás" vuelve al menú) con lo justo; mazo/flor/pica-pica o variante quedan plegados en
   "Más opciones" (More, con resumen). Lo elegido se recuerda en 'truco-libre/v1/home' (Choices, compartido entre
   pantallas). Al volver de una partida se vuelve a la misma pantalla (nav a nivel de módulo). El nombre vive en
-  prefs.name (Personalizar; antes se escribía en cada partida). Aprender: reglas (y las lecciones). Personalizar:
+  prefs.name (Personalizar; antes se escribía en cada partida). Aprender: lecciones, interruptor Consejos y reglas. Personalizar:
   nombre + estilo de cartas con muestra. Field/Chips/Switch/More en ui/controls.tsx. Ya no existe Setup.tsx.
+- Aprender a jugar (dic 2026, el usuario eligió "lecciones cortas + consejos"): 5 lecciones en la pestaña Aprender
+  (progreso en 'truco-libre/v1/learn'): 1 Las cartas (explicación + escalera de fuerza + 6 "¿cuál gana?"), 2 Las bazas,
+  3 El truco (2 manos: cantás y te quieren; te cantan con cartas malas → no quiero), 4 El envido (cómo contar + 4
+  "¿cuántos tantos?" + mano donde cantás y declarás 33), 5 Partida guiada (partida común contra la calculadora a 15 sin
+  flor con Consejos prendidos; cuenta hecha al terminar una partida con consejos). Contenido y guion en ui/lessons.ts
+  (Step: info/which/count/hand; las manos se arman pisando dealt/hands; la compu de las lecciones es rivalAction,
+  simple y obediente al guion; guide(s) devuelve texto + restrict + hint según el estado). ui/Lesson.tsx las corre
+  (LessonView, App la muestra con estado `lesson`; pushState → "atrás" sale). GameView acepta restrict (limita
+  botones/cartas), coach (recuadro en el panel del turno), hint (carta o botón con aro dorado que late) y
+  summaryButtons. ui/lessons.test.ts recorre TODOS los caminos de cada mano armada (nunca sin opciones, siempre
+  termina): si se cambia un guion, correrlo.
+- Consejos (prefs.tips; interruptor en Aprender y en Ajustes; ✕ en el recuadro lo apaga): solo contra la compu en
+  truco normal 1 contra 1. En tu turno App le pide a un segundo worker (newAiWorker, kind 'coach') advise() de
+  ai/coach.ts: la jugada de decideNormal (calculadora, azar fijo) + el porqué en palabras (carta más baja que gana,
+  "ganás la mano X de cada 10" con trucoChance, envidoChance; exportadas de normal.ts). Tarda 0–120 ms.
 - Diseño fuera de la partida (dic 2026, el usuario dijo que la configuración era "horrible"): Home y Lobby van
   sobre paños verdes (.setup-felt) como la mesa; etiquetas doradas en mayúsculas (.field-label), opciones con
   fichas (componente Chips → .picks/.pick, la elegida crema con borde dorado; ojo que .chip ya era del tanteador),
@@ -216,8 +231,8 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 ## Pendientes antes de lanzar la app
 - Ver PUBLICACION.md (etapa 0): servidor de conexión propio + TURN (0.peerjs.com no garantiza nada y en datos
   móviles hace falta TURN), política de privacidad, nombre definitivo, dominio propio (recomendado).
-- "Aprendé a jugar al truco" (pedido dic 2026): modo tutorial para gente que no sabe, jugando contra la IA
-  (manos guiadas con explicaciones, sugerencias de qué tirar/cantar y por qué). Sin diseñar todavía.
+- "Aprendé a jugar al truco": HECHO (dic 2026, ver "Aprender a jugar" abajo). Falta que lo prueben personas que no
+  saben jugar.
 
 ## Ideas de monetización (brainstorm, nada decidido)
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.

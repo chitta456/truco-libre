@@ -13,6 +13,8 @@ export interface UiPrefs {
   deckView: DeckView;
   /** Tu nombre (vacío = "Jugador 1"). */
   name: string;
+  /** Consejos: contra la compu (truco normal 1 contra 1) sugiere qué hacer y por qué. */
+  tips: boolean;
 }
 
 export const DEFAULT_PREFS: UiPrefs = {
@@ -21,6 +23,7 @@ export const DEFAULT_PREFS: UiPrefs = {
   cardStyle: 'dibujado',
   deckView: 'boton',
   name: '',
+  tips: false,
 };
 
 const KEY = 'truco-libre/v1/prefs';

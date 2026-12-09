@@ -384,3 +384,31 @@ export function decideNormal(s: GameState, me: PlayerId, o: Opts): Action | null
       return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Para los consejos: qué tan buena es tu mano
+// ---------------------------------------------------------------------------
+
+/** En qué parte de las manos posibles del rival ganás las bazas (jugando bien los dos), de 0 a 1. */
+export function trucoChance(s: GameState, me: PlayerId, rng: () => number): number {
+  let t = 0;
+  let n = 0;
+  for (const w of worlds(s, me, rng)) {
+    t += w.w * search(playState(s, me, w), me, (winner) => (winner === me ? 1 : 0));
+    n += w.w;
+  }
+  return t / n;
+}
+
+/** En qué parte de las manos posibles del rival le ganás el envido (empate: gana el mano), de 0 a 1. */
+export function envidoChance(s: GameState, me: PlayerId, rng: () => number): number {
+  const mine = envidoOf(s.hand.dealt![me]);
+  let t = 0;
+  let n = 0;
+  for (const w of worlds(s, me, rng)) {
+    const theirs = envidoOf(w.oppDealt);
+    t += w.w * (mine > theirs || (mine === theirs && s.hand.mano === me) ? 1 : 0);
+    n += w.w;
+  }
+  return t / n;
+}

@@ -78,6 +78,13 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
             : 'La carta se tira apenas la tocás.'}
         </p>
         <div className="setting">
+          <label className="switch">
+            <input type="checkbox" checked={prefs.tips} onChange={(e) => onPrefs({ ...prefs, tips: e.target.checked })} />
+            <span>Consejos</span>
+          </label>
+        </div>
+        <p className="hint">Contra la compu en truco normal (1 contra 1): te sugiere qué tirar o cantar y por qué.</p>
+        <div className="setting">
           <span className="setting-label">Orden del pozo</span>
           <div className="seg" role="group" aria-label="Orden del pozo">
             <button

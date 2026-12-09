@@ -6,6 +6,7 @@ import {
   createGame,
   createTeamGame,
   envidoOf,
+  isNormal,
   isTeamState,
   pendingAsk,
   redactTeam,
@@ -24,6 +25,7 @@ import {
   type TeamState,
 } from './engine';
 import { aiSenas } from './ai/team';
+import type { Advice } from './ai/coach';
 import { eventsBetween, teamEventsBetween } from './audio/events';
 import { audio } from './audio/manager';
 import { loadSound, saveSound, type SoundSettings } from './audio/settings';
@@ -31,7 +33,9 @@ import { GUEST, HOST, parseCode, redact, type LobbyInfo, type Ready } from './ne
 import { GuestSession, HostSession, type GuestStatus } from './net/session';
 import { CardStyleContext } from './ui/CardView';
 import { GameMenu } from './ui/GameMenu';
-import { GameView, configLabel } from './ui/GameView';
+import { CoachTip, GameView, configLabel } from './ui/GameView';
+import { LessonView } from './ui/Lesson';
+import { markDone, type LessonId } from './ui/lessons';
 import { Lobby, type LobbyView } from './ui/Lobby';
 import { loadPrefs, savePrefs, type UiPrefs } from './ui/prefs';
 import { SettingsPanel } from './ui/SettingsPanel';
@@ -50,6 +54,14 @@ const ME: Seat = 0;
 const NET_KEY = 'truco-libre/v1/net';
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
 const AI_DELAY = 700;
+/** Lecciones con mesa o preguntas (la partida guiada es una partida común con consejos). */
+type LessonRun = Exclude<LessonId, 'partida'>;
+
+/** Un worker de IA (Vite necesita ver el `new Worker(new URL(...))` tal cual). */
+function newAiWorker(): Worker {
+  return new Worker(new URL('./ai/worker.ts', import.meta.url), { type: 'module' });
+}
+
 /** Cuánto espera la compu que le contesten los tantos que preguntó. */
 const ASK_WAIT = 8000;
 
@@ -171,6 +183,11 @@ export function App() {
   const workerRef = useRef<Worker | null>(null);
   const requestRef = useRef(0);
   const teamRequestRef = useRef(0);
+  const [lesson, setLesson] = useState<LessonRun | null>(null);
+  /** Consejo para tu jugada: undefined = pensándolo, null = no hay. */
+  const [advice, setAdvice] = useState<Advice | null | undefined>(undefined);
+  const coachRef = useRef<Worker | null>(null);
+  const coachIdRef = useRef(0);
 
   // Copias sincrónicas del estado, para los mensajes que llegan por la red entre un render y otro.
   const gameRef = useRef(game);
@@ -228,13 +245,46 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const w = new Worker(new URL('./ai/worker.ts', import.meta.url), { type: 'module' });
+    const w = newAiWorker();
     workerRef.current = w;
     return () => {
       w.terminate();
       workerRef.current = null;
+      coachRef.current?.terminate();
+      coachRef.current = null;
     };
   }, []);
+
+  // Consejos: en tu turno le pregunta a la IA qué haría y por qué (en un worker aparte, para no demorar a la compu).
+  const coachOn = !!game && !net && !!game.config.ai && isNormal(game) && prefs.tips;
+  const coachTurn = coachOn && game!.winner === null && actor(game!) !== null && actor(game!) !== game!.config.ai!.player;
+  useEffect(() => {
+    setAdvice(undefined);
+    if (!coachTurn || !game) return;
+    const w = (coachRef.current ??= newAiWorker());
+    const id = ++coachIdRef.current;
+    const onMessage = (e: MessageEvent<{ id: number; advice: Advice | null }>) => {
+      if (e.data.id === id) setAdvice(e.data.advice);
+    };
+    w.addEventListener('message', onMessage);
+    w.postMessage({ kind: 'coach', id, state: game, me: actor(game) });
+    return () => w.removeEventListener('message', onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game, coachTurn]);
+
+  // La partida guiada cuenta como hecha al terminar una partida con consejos.
+  useEffect(() => {
+    if (coachOn && game!.winner !== null) markDone('partida');
+  }, [coachOn, game]);
+
+  // Lecciones: el botón "atrás" del celular sale de la lección.
+  const inLesson = lesson !== null;
+  useEffect(() => {
+    if (!inLesson) return;
+    const onPop = () => setLesson(null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [inLesson]);
 
   // Turno de la computadora: le pide la jugada al worker y la aplica después de una pausa.
   useEffect(() => {
@@ -719,6 +769,37 @@ export function App() {
     commit(createGame(config));
   }
 
+  function openLesson(id: LessonId) {
+    if (id === 'partida') {
+      if (window.history.state?.trucoLesson) window.history.replaceState(null, '');
+      setLesson(null);
+      return startGuided();
+    }
+    if (lesson) window.history.replaceState({ trucoLesson: id }, '');
+    else window.history.pushState({ trucoLesson: id }, '');
+    setLesson(id);
+  }
+
+  function closeLesson() {
+    if (window.history.state?.trucoLesson) window.history.back();
+    else setLesson(null);
+  }
+
+  /** Partida guiada: contra la compu calculadora, truco normal a 15 sin flor, con los consejos prendidos. */
+  function startGuided() {
+    setPrefs((p) => ({ ...p, tips: true }));
+    start({
+      mode: 'normal',
+      flor: false,
+      playerNames: [prefs.name.trim() || 'Jugador 1', 'Computadora'],
+      ai: { player: 1, style: 'calculadora' },
+      budget: null,
+      persistentDeck: false,
+      target: 15,
+      exact: false,
+    });
+  }
+
   function startTeam(config: TeamConfig) {
     localStorage.setItem(TEAM_CONFIG_KEY, JSON.stringify(config));
     setLastTeam(config);
@@ -858,7 +939,7 @@ export function App() {
           : null
     : null;
 
-  const inGame = (!!game || !!team) && !lobby;
+  const inGame = ((!!game || !!team) && !lobby) || inLesson;
   const current = team ?? game;
 
   return (
@@ -934,7 +1015,11 @@ export function App() {
             canUndo={history.length > 0}
             onRematch={() => (net ? dispatch(me ?? HOST, { type: 'nextHand' }) : start(game.config))}
             onSetup={() => (net ? leave() : commit(null))}
+            coach={coachTurn ? <CoachTip advice={advice} onOff={() => setPrefs({ ...prefs, tips: false })} /> : undefined}
+            hint={coachTurn ? (advice?.action ?? null) : null}
           />
+        ) : lesson ? (
+          <LessonView key={lesson} id={lesson} prefs={prefs} onPrefs={setPrefs} onNext={openLesson} onExit={closeLesson} />
         ) : (
           <Home
             lastConfig={lastConfig}
@@ -947,6 +1032,7 @@ export function App() {
             onHostTeam={hostTeamRoom}
             onJoin={joinRoom}
             onRules={() => setShowRules(true)}
+            onLesson={openLesson}
           />
         )}
 

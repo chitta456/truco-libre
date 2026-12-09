@@ -25,7 +25,7 @@ import {
   type SenaId,
   type TrucoLevel,
 } from '../engine';
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
 import { eventsBetween, type GameEvent } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
@@ -51,6 +51,14 @@ interface Props {
   me: PlayerId | null;
   /** En red: quién ya tocó "Siguiente mano" / "Revancha". */
   ready?: boolean[] | null;
+  /** Lecciones: limita lo que se puede hacer. */
+  restrict?: (av: Available) => Available;
+  /** Consejo o explicación de la lección, en el panel del turno. */
+  coach?: ReactNode;
+  /** Jugada sugerida: se resalta la carta o el botón. */
+  hint?: Action | null;
+  /** Lecciones: reemplaza los botones del resumen de la mano. */
+  summaryButtons?: ReactNode;
 }
 
 const BY_SUIT: CardId[] = SUITS.flatMap((suit) => FULL_DECK.filter((id) => suitOf(id) === suit));
@@ -160,10 +168,13 @@ function useBubbles(s: GameState): Bubble[] {
   return bubbles;
 }
 
-export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSetup, onMenu, onUndo, canUndo, me: local, ready }: Props) {
+export function GameView(props: Props) {
+  const { s, dispatch, isHuman, prefs, onPrefs, onRematch, onSetup, onMenu, onUndo, canUndo, me: local, ready } = props;
+  const { restrict, coach, hint, summaryButtons } = props;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
-  const av = canAct ? available(s, a) : null;
+  const all = canAct ? available(s, a) : null;
+  const av = all && restrict ? restrict(all) : all;
   const [selected, setSelected] = useState<CardId | null>(null);
   const me: PlayerId = local ?? 0;
   const bubbles = useBubbles(s);
@@ -193,6 +204,7 @@ export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSe
     onCard,
     onConfirm: () => selected && act(selected),
     onCancel: () => setSelected(null),
+    hint: hint?.type === 'play' ? hint.card : null,
   };
 
   return (
@@ -210,6 +222,10 @@ export function GameView({ s, dispatch, isHuman, prefs, onPrefs, onRematch, onSe
         onMenu={onMenu}
         onUndo={onUndo}
         canUndo={canUndo}
+        restrict={restrict}
+        coach={coach}
+        hint={hint ?? null}
+        summaryButtons={summaryButtons}
       />
       {isNormal(s) ? <HandPanel {...cards} /> : <Pool {...cards} />}
     </div>
@@ -392,10 +408,16 @@ interface PanelProps {
   onMenu: () => void;
   onUndo: (() => void) | null;
   canUndo: boolean;
+  restrict?: (av: Available) => Available;
+  coach?: ReactNode;
+  hint: Action | null;
+  summaryButtons?: ReactNode;
 }
 
 /** Qué pasa y qué podés hacer, todo junto. */
-function TurnPanel({ s, isHuman, single, me, ready, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo }: PanelProps) {
+function TurnPanel(props: PanelProps) {
+  const { s, isHuman, single, me, ready, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo } = props;
+  const { restrict, coach, hint, summaryButtons } = props;
   const h = s.hand;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
@@ -421,25 +443,44 @@ function TurnPanel({ s, isHuman, single, me, ready, dispatch, onRematch, onSetup
           </button>
         )}
       </div>
+      {coach && <div className="coach">{coach}</div>}
       {h.phase === 'over' ? (
-        <HandSummary s={s} me={me} ready={ready} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
+        <HandSummary s={s} me={me} ready={ready} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} buttons={summaryButtons} />
       ) : (
-        canAct && <Actions key={`${h.phase}-${s.log.length}`} s={s} p={a} dispatch={dispatch} />
+        canAct && <Actions key={`${h.phase}-${s.log.length}`} s={s} p={a} dispatch={dispatch} restrict={restrict} hint={hint} />
       )}
     </section>
   );
 }
 
-function Actions({ s, p, dispatch }: { s: GameState; p: PlayerId; dispatch: Props['dispatch'] }) {
+interface ActionsProps {
+  s: GameState;
+  p: PlayerId;
+  dispatch: Props['dispatch'];
+  restrict?: (av: Available) => Available;
+  hint: Action | null;
+}
+
+function Actions({ s, p, dispatch, restrict, hint }: ActionsProps) {
   const normal = isNormal(s);
+  const all = available(s, p);
   return (
     <ActionButtons
-      av={available(s, p)}
+      av={restrict ? restrict(all) : all}
       mine={normal ? envidoOf(s.hand.dealt![p]) : null}
       falta={faltaPoints(s)}
       onAction={(a) => dispatch(p, a)}
+      hint={hint}
     />
   );
+}
+
+/** Si dos acciones son la misma (para resaltar la sugerida). */
+function sameAction(a: Action | null | undefined, b: Action): boolean {
+  if (!a || a.type !== b.type) return false;
+  if (a.type === 'envido' && b.type === 'envido') return a.call === b.call;
+  if (a.type === 'declare' && b.type === 'declare') return a.points === b.points;
+  return true;
 }
 
 /**
@@ -451,13 +492,17 @@ export function ActionButtons({
   mine,
   falta,
   onAction,
+  hint,
 }: {
   av: Available;
   mine: number | null;
   falta: number;
   onAction: (a: Action) => void;
+  /** Jugada sugerida (consejos y lecciones). */
+  hint?: Action | null;
 }) {
   const go = (a: Action) => () => onAction(a);
+  const hl = (a: Action) => (sameAction(hint, a) ? ' hinted' : '');
   const buttons: ReactElement[] = [];
   const normal = mine !== null;
   const [lying, setLying] = useState(false);
@@ -484,13 +529,13 @@ export function ActionButtons({
     );
   if (av.flor)
     buttons.push(
-      <button key="f" className="btn btn-flor" onClick={go({ type: 'flor' })}>
+      <button key="f" className={`btn btn-flor${hl({ type: 'flor' })}`} onClick={go({ type: 'flor' })}>
         Flor
       </button>,
     );
   for (const n of normal ? declare : [])
     buttons.push(
-      <button key="d" className="btn btn-yes" onClick={go({ type: 'declare', points: n })}>
+      <button key="d" className={`btn btn-yes${hl({ type: 'declare', points: n })}`} onClick={go({ type: 'declare', points: n })}>
         Tengo {n}
       </button>,
     );
@@ -502,19 +547,19 @@ export function ActionButtons({
     );
   if (av.quiero)
     buttons.push(
-      <button key="q" className="btn btn-yes" onClick={go({ type: 'quiero' })}>
+      <button key="q" className={`btn btn-yes${hl({ type: 'quiero' })}`} onClick={go({ type: 'quiero' })}>
         Quiero
       </button>,
     );
   if (av.noQuiero)
     buttons.push(
-      <button key="nq" className="btn btn-no" onClick={go({ type: 'noQuiero' })}>
+      <button key="nq" className={`btn btn-no${hl({ type: 'noQuiero' })}`} onClick={go({ type: 'noQuiero' })}>
         No quiero
       </button>,
     );
   if (av.sonBuenas)
     buttons.push(
-      <button key="sb" className="btn btn-no" onClick={go({ type: 'sonBuenas' })}>
+      <button key="sb" className={`btn btn-no${hl({ type: 'sonBuenas' })}`} onClick={go({ type: 'sonBuenas' })}>
         Son buenas
       </button>,
     );
@@ -526,13 +571,13 @@ export function ActionButtons({
     );
   if (av.truco)
     buttons.push(
-      <button key="t" className="btn btn-truco" onClick={go({ type: 'truco' })}>
+      <button key="t" className={`btn btn-truco${hl({ type: 'truco' })}`} onClick={go({ type: 'truco' })}>
         {TRUCO_SHORT[av.truco]}
       </button>,
     );
   for (const c of av.envido) {
     buttons.push(
-      <button key={c} className="btn btn-envido" onClick={go({ type: 'envido', call: c })}>
+      <button key={c} className={`btn btn-envido${hl({ type: 'envido', call: c })}`} onClick={go({ type: 'envido', call: c })}>
         {ENVIDO_SHORT[c]}
         {c === 'falta' && <small> {falta}</small>}
       </button>,
@@ -540,7 +585,7 @@ export function ActionButtons({
   }
   if (av.mazo)
     buttons.push(
-      <button key="m" className="btn btn-mazo" onClick={go({ type: 'mazo' })}>
+      <button key="m" className={`btn btn-mazo${hl({ type: 'mazo' })}`} onClick={go({ type: 'mazo' })}>
         Al mazo
       </button>,
     );
@@ -568,9 +613,10 @@ interface SummaryProps {
   dispatch: Props['dispatch'];
   onRematch: () => void;
   onSetup: () => void;
+  buttons?: ReactNode;
 }
 
-function HandSummary({ s, me, ready, dispatch, onRematch, onSetup }: SummaryProps) {
+function HandSummary({ s, me, ready, dispatch, onRematch, onSetup, buttons: custom }: SummaryProps) {
   const h = s.hand;
   const rival = nameOf(s, (1 - me) as PlayerId);
   // En red pasan a la siguiente mano cuando tocaron los dos.
@@ -603,26 +649,30 @@ function HandSummary({ s, me, ready, dispatch, onRematch, onSetup }: SummaryProp
       </ul>
       {h.coin != null && <p className="coin">🪙 Quedaron iguales: se tiró una moneda y salió {nameOf(s, h.coin)}.</p>}
       {rivalReady && <p className="ready-hint">{rival} ya está listo.</p>}
-      <div className="buttons">
-        {waiting ? (
-          <button className="btn btn-primary" disabled>
-            Esperando a {rival}…
-          </button>
-        ) : s.winner === null ? (
-          <button className="btn btn-primary" onClick={() => dispatch(h.mano, { type: 'nextHand' })}>
-            Siguiente mano
-          </button>
-        ) : (
-          <button className="btn btn-primary" onClick={onRematch}>
-            Revancha
-          </button>
-        )}
-        {s.winner !== null && (
-          <button className="btn btn-mazo" onClick={onSetup}>
-            {ready ? 'Salir de la sala' : 'Cambiar opciones'}
-          </button>
-        )}
-      </div>
+      {custom ? (
+        <div className="buttons">{custom}</div>
+      ) : (
+        <div className="buttons">
+          {waiting ? (
+            <button className="btn btn-primary" disabled>
+              Esperando a {rival}…
+            </button>
+          ) : s.winner === null ? (
+            <button className="btn btn-primary" onClick={() => dispatch(h.mano, { type: 'nextHand' })}>
+              Siguiente mano
+            </button>
+          ) : (
+            <button className="btn btn-primary" onClick={onRematch}>
+              Revancha
+            </button>
+          )}
+          {s.winner !== null && (
+            <button className="btn btn-mazo" onClick={onSetup}>
+              {ready ? 'Salir de la sala' : 'Cambiar opciones'}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -637,6 +687,7 @@ interface PoolProps {
   onCard: (id: CardId) => void;
   onConfirm: () => void;
   onCancel: () => void;
+  hint?: CardId | null;
 }
 
 function OrderSeg({ prefs, onPrefs, label }: { prefs: UiPrefs; onPrefs: (p: UiPrefs) => void; label: string }) {
@@ -769,6 +820,7 @@ function HandPanel(props: PoolProps) {
       onCard={onCard}
       onConfirm={onConfirm}
       onCancel={onCancel}
+      hint={props.hint}
     />
   );
 }
@@ -788,6 +840,8 @@ export interface CardsPanelProps {
   onCancel: () => void;
   /** Botones extra al pie (señas). */
   extra?: ReactElement | null;
+  /** Carta sugerida (consejos y lecciones). */
+  hint?: CardId | null;
 }
 
 export function CardsPanel(props: CardsPanelProps) {
@@ -806,7 +860,7 @@ export function CardsPanel(props: CardsPanelProps) {
               key={id}
               id={id}
               size="hand"
-              className="deal"
+              className={`deal${props.hint === id && playable.has(id) ? ' hinted' : ''}`}
               style={{ animationDelay: `${i * 90}ms` }}
               showPower={prefs.poolOrder === 'fuerza'}
               selectable={playable.has(id)}
@@ -850,5 +904,30 @@ export function CardsPanel(props: CardsPanelProps) {
         </div>
       )}
     </section>
+  );
+}
+
+/** Consejos: qué conviene hacer y por qué (undefined = todavía lo está pensando). */
+export function CoachTip({ advice, onOff }: { advice: { label: string; reason: string } | null | undefined; onOff: () => void }) {
+  return (
+    <>
+      <span className="coach-icon" aria-hidden="true">
+        💡
+      </span>
+      <p>
+        {advice ? (
+          <>
+            <b>{advice.label}.</b> {advice.reason}
+          </>
+        ) : advice === null ? (
+          'Esta vez no tengo consejo.'
+        ) : (
+          <span className="coach-wait">Pensando un consejo…</span>
+        )}
+      </p>
+      <button type="button" className="coach-off" onClick={onOff} aria-label="Apagar consejos" title="Apagar consejos">
+        ✕
+      </button>
+    </>
   );
 }
