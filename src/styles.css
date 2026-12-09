@@ -490,7 +490,7 @@ input {
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
   background: linear-gradient(180deg, rgba(46, 25, 10, 0.97), rgba(26, 14, 5, 0.99));
@@ -830,6 +830,265 @@ input {
     border-bottom: 0;
     border-radius: 18px 18px 0 0;
   }
+}
+
+/* --- Anotador: para jugar con cartas de verdad --- */
+
+.anotador {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.anot-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.anot-target {
+  border-color: rgba(253, 233, 200, 0.3);
+  border-radius: 10px;
+}
+
+.anotador .anot-target button {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #fdf6e3;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.anotador .anot-target button + button {
+  border-left-color: rgba(253, 233, 200, 0.3);
+}
+
+.anotador .anot-target button.on {
+  background: linear-gradient(180deg, #fde047, #eab308);
+  color: #3b2506;
+}
+
+.anot-wins,
+.anot-new {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(253, 233, 200, 0.3);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fdf6e3;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.anot-wins b {
+  color: #f3d98b;
+}
+
+.anot-new {
+  margin-left: auto;
+}
+
+.anot-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.anot-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 8px;
+  border-radius: 16px;
+  background:
+    var(--felt-fuzz),
+    radial-gradient(ellipse at 50% 0%, #23804a, var(--felt) 60%, var(--felt-dark));
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 0 0 4px rgba(0, 0, 0, 0.12),
+    0 2px 0 rgba(0, 0, 0, 0.3),
+    0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.anot-side.won {
+  box-shadow:
+    inset 0 0 0 3px var(--gold),
+    0 0 24px rgba(250, 204, 21, 0.35);
+}
+
+.anot-name {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px 5px;
+  border: 0;
+  border-bottom: 2px dashed rgba(253, 233, 200, 0.3);
+  border-radius: 0;
+  background: transparent;
+  color: #fde9c8;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.side-0 .anot-name {
+  border-bottom-color: var(--p0-light);
+}
+
+.side-1 .anot-name {
+  border-bottom-color: var(--p1-light);
+}
+
+.anot-name:focus {
+  outline: none;
+  border-bottom-style: solid;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.anot-tap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-height: 210px;
+  padding: 10px 4px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.16);
+  color: white;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.anot-tap:active:not(:disabled) {
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.anot-tap:disabled {
+  opacity: 1;
+}
+
+.anot-pts {
+  font-size: 3.4rem;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+  animation: bump 0.35s ease-out;
+}
+
+.anotador .fosforos {
+  gap: 6px;
+}
+
+.anotador .fosforos-row {
+  gap: 4px;
+}
+
+.anotador .fosforos.split .buenas {
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 2px solid rgba(253, 233, 200, 0.35);
+}
+
+.anotador .fosforo-sq {
+  width: min(13.5vw, 64px);
+  height: min(13.5vw, 64px);
+}
+
+.anotador .fosforo-ghost {
+  stroke: rgba(255, 255, 255, 0.16);
+  stroke-dasharray: 1.5 1.5;
+}
+
+.anot-zone {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(243, 217, 139, 0.75);
+}
+
+.anot-btns {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 6px;
+}
+
+.anot-btns .btn {
+  min-height: 48px;
+  font-size: 1.2rem;
+}
+
+.anot-btns .btn:disabled {
+  opacity: 0.45;
+}
+
+.anot-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.anot-undo {
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.anot-undo:disabled {
+  opacity: 0.45;
+}
+
+.anot-help {
+  font-size: 0.85rem;
+  color: rgba(253, 246, 227, 0.7);
+}
+
+.anot-win {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 2px rgba(250, 204, 21, 0.6);
+  color: #fdf6e3;
+  font-size: 1.2rem;
+  animation: fade-up 0.3s ease-out;
+}
+
+.anot-win b {
+  color: var(--gold);
+}
+
+.anot-win-btns {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.anot-win-btns .btn {
+  flex: 1;
+  min-height: 48px;
+}
+
+.anot-toast {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047, #eab308);
+  color: #3b2506;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  animation: fade-up 0.25s ease-out;
 }
 
 /* --- Aprender: lista de lecciones --- */

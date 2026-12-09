@@ -177,7 +177,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   Reglas que elegí yo (avisarle al usuario, dudosas): quién empieza después de una parda (el mano), el orden de los
   duelos del pica-pica (empieza el del mano), mazo = pierde todo el equipo, la lista de señas.
 - Inicio (dic 2026, el usuario: "está todo mezclado… no debería verse toda la configuración apenas abrís la app"):
-  ui/Home.tsx con barra de pestañas abajo (.tabbar): Jugar · Aprender · Personalizar (Historia irá dentro de Jugar y
+  ui/Home.tsx con barra de pestañas abajo (.tabbar): Jugar · Anotador · Aprender · Personalizar (Historia irá dentro de Jugar y
   la Tienda dentro de Personalizar cuando existan). Jugar: abanico de cartas + tarjetas (.mode-card) Contra la compu /
   Con amigos (en red: crear sala + unirse con código) / En este celular (elección libre de a dos). Cada una abre su
   pantalla (history.pushState: "atrás" vuelve al menú) con lo justo; mazo/flor/pica-pica o variante quedan plegados en
@@ -185,6 +185,11 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   pantallas). Al volver de una partida se vuelve a la misma pantalla (nav a nivel de módulo). El nombre vive en
   prefs.name (Personalizar; antes se escribía en cada partida). Aprender: lecciones, interruptor Consejos y reglas. Personalizar:
   nombre + estilo de cartas con muestra. Field/Chips/Switch/More en ui/controls.tsx. Ya no existe Setup.tsx.
+  Anotador (dic 2026, pedido del usuario: "hay gente que entra solo para anotar"): pestaña propia, la app igual abre
+  en Jugar (lo eligió el usuario). ui/Anotador.tsx: dos lados con nombre editable (Nosotros/Ellos), a 15 o a 30
+  (cambiar = otra partida), fósforos grandes (Fosforos con .anotador), tocar el lado suma 1, −1/+1, deshacer (pila de
+  estados, también deshace "Otra partida"), aviso al entrar en las buenas, "Partida para X" al llegar, partidas
+  ganadas, pantalla siempre prendida (Wake Lock). Se guarda en 'truco-libre/v1/anotador'.
   Capas (z-index): hojas 15, barra de pestañas 20, ventanas .modal (reglas, ajustes) 25, avisos de error 30. Si
   la barra queda arriba de una ventana, la tapa y se puede cambiar de pestaña con la ventana abierta (bug dic 2026).
 - Aprender a jugar (dic 2026, el usuario eligió "lecciones cortas + consejos"): 5 lecciones en la pestaña Aprender
@@ -240,7 +245,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 - Usuario NO quiere: vidas (pagar por jugar) ni publicidad forzada.
 - Usuario (dic 2026): cree que llegar a 10 000 jugadores activos es muy viable si el juego es bueno; su duda es la
   conversión. Prioridad suya: que sea bueno, divertido, cómodo, sencillo y liviano. Estimación con datos de Truco
-  Blyts en PUBLICACION.md (~USD 15–250 por mes con 10 000 activos). Propuso un anotador de truco (sin hacer).
+  Blyts en PUBLICACION.md (~USD 15–250 por mes con 10 000 activos). Propuso un anotador de truco (hecho, ver Inicio).
 - Candidatas: cosméticos (mazos, mesas, avatares, voces para cantar), modo historia de pago (gaucho que arranca en el
   colegio y llega a torneos; 1er capítulo gratis; rivales = IA con personalidades), premium/suscripción (análisis de
   partidas con la IA, ligas privadas entre amigos, estadísticas), pase de temporada en ranked (solo cosméticos),

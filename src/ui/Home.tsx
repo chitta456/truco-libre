@@ -10,6 +10,7 @@ import {
 } from '../engine';
 import { CardStyleContext, CardView } from './CardView';
 import { Chips, Field, More, Switch } from './controls';
+import { Anotador } from './Anotador';
 import { LESSONS, loadDone, type LessonId } from './lessons';
 import type { CardStyle, UiPrefs } from './prefs';
 
@@ -21,7 +22,7 @@ import type { CardStyle, UiPrefs } from './prefs';
 type Variant = 'original' | 'A' | 'C' | 'AC';
 type Size = 1 | 2 | 3;
 type Points = '15' | '30' | '6';
-export type Tab = 'jugar' | 'aprender' | 'personalizar';
+export type Tab = 'jugar' | 'anotador' | 'aprender' | 'personalizar';
 type Screen = 'menu' | 'compu' | 'amigos' | 'celular';
 
 const AI_NAME = 'Computadora';
@@ -200,6 +201,7 @@ export function Home(props: Props) {
               {screen === 'celular' && <SameDevice c={c} set={set} me={me} onStart={props.onStart} />}
             </>
           ))}
+        {tab === 'anotador' && <Anotador />}
         {tab === 'aprender' && <Learn prefs={prefs} onPrefs={onPrefs} onRules={props.onRules} onLesson={props.onLesson} />}
         {tab === 'personalizar' && <Customize prefs={prefs} onPrefs={onPrefs} />}
       </div>
@@ -208,6 +210,7 @@ export function Home(props: Props) {
         {(
           [
             ['jugar', 'Jugar', <IconCards key="i" />],
+            ['anotador', 'Anotador', <IconMatches key="i" />],
             ['aprender', 'Aprender', <IconBook key="i" />],
             ['personalizar', 'Personalizar', <IconPalette key="i" />],
           ] as [Tab, string, ReactNode][]
@@ -680,6 +683,19 @@ function IconCards() {
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <rect x="3.2" y="5.5" width="10" height="14" rx="1.8" transform="rotate(-12 8.2 12.5)" />
       <rect x="10.5" y="4" width="10" height="14" rx="1.8" transform="rotate(9 15.5 11)" />
+    </svg>
+  );
+}
+
+/** Un cuadrado de fósforos, como en el anotador. */
+function IconMatches() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 19V5.5M5 5h13.5M19 5v13.5M19 19H5.5M6.5 17.5l11-11" />
+      <circle cx="5" cy="5" r="1.6" className="fill" />
+      <circle cx="19" cy="5" r="1.6" className="fill" />
+      <circle cx="19" cy="19" r="1.6" className="fill" />
+      <circle cx="5" cy="19" r="1.6" className="fill" />
     </svg>
   );
 }

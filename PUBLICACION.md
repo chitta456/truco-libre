@@ -66,7 +66,7 @@ relativas (`base: './'`), así que anda tal cual.
 - [ ] Compartir partida/invitación por WhatsApp (el link de sala ya existe).
 - [ ] Pedir reseña dentro de la app (API oficial de reseñas) después de unas partidas ganadas, nunca a la fuerza.
 - [ ] Difusión: grupos y comunidades de truco, videos cortos de jugadas (TikTok/Reels/Shorts), boca a boca.
-- [ ] Anotador de truco dentro de la app (idea del usuario, dic 2026): para cuando se juega con cartas de verdad.
+- [x] Anotador de truco dentro de la app (idea del usuario, hecho dic 2026): para cuando se juega con cartas de verdad.
   Suma búsquedas en la tienda ("anotador de truco" tiene varias apps chicas, de unas 3000 instalaciones) y es una
   razón para abrir la app en cada juntada. Barato de hacer.
 - [ ] Escuchar las reseñas y sacar actualizaciones seguido.
@@ -153,7 +153,6 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 3. ¿Hay 15–20 personas con Android dispuestas a probar 14 días?
 4. ¿Dominio propio? (recomendado)
 5. ¿Hay Mac? (solo para iOS; si no, se compila en GitHub Actions)
-6. ¿Anotador de truco dentro de la app? (idea del usuario; recomendado)
 
 ## Repo público o privado (decidido dic 2026)
 
