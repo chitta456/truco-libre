@@ -218,3 +218,6 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   mazos patrocinados por marcas. Regla: nada que dé ventaja en ranked (no pay-to-win).
 - Ojo: torneos con inscripción y premio en plata pueden caer en regulación de juegos de azar (consultar antes).
 - Requisito previo: cuentas/perfiles (fase 4) para guardar compras. Monetizar recién cuando haya jugadores que vuelvan.
+- Modo competitivo con arenas por copas, cosméticos por arena y medallas al top (pedido dic 2026): ver
+  PUBLICACION.md. Necesita servidor que mande (hoy el anfitrión P2P ve todo), cuentas con borrado y gente suficiente
+  conectada a la vez. Servidor estimado USD 0–5/mes al arrancar (Cloudflare Workers + Durable Objects + D1).

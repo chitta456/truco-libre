@@ -103,6 +103,45 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
 - Impuestos en Argentina (ARCA, ex AFIP): consultar con un contador antes de cobrar el primer dólar.
 - Ojo: torneos con inscripción y premios en plata pueden entrar en la regulación de juegos de azar.
 
+## Modo competitivo (idea dic 2026, sin decidir)
+
+Pedido: ranked con arenas por copas (estilo Clash Royale), cosméticos que se desbloquean al subir, medallas para el
+top. Encaja con la regla de monetización: lo que se gana o se compra es cosmético, nunca ventaja.
+
+**Qué hace falta** (es la pieza más grande del proyecto, más que todo lo de tiendas):
+- **Servidor que mande en la partida.** Hoy, en red, el anfitrión tiene todas las cartas en su celular: en ranked
+  hacer trampa sería trivial. El servidor reparte, guarda las cartas ocultas, valida cada jugada y le manda a cada
+  uno solo lo que puede ver. El motor ya es TypeScript puro y existe redactTeam, así que corre casi tal cual.
+- Cuentas: con Google/Apple, o anónima por dispositivo con opción de vincular. Play exige poder **borrar la cuenta
+  desde la app y desde una página web**, y cambia la sección de seguridad de datos y la política de privacidad.
+- Emparejamiento por copas, reloj por turno, reconexión, abandonar = perder.
+- Copas, arenas, temporadas, ranking (global y por país), medallas al cierre de temporada, cosméticos guardados en
+  la cuenta, nombres moderados.
+
+**El problema principal no es la plata, son los jugadores.** El ranked necesita gente conectada a la misma hora; con
+pocos jugadores las colas quedan vacías y la gente se va. Lanzarlo cuando haya del orden de 50–100 personas
+conectadas en el horario pico; mientras, rangos de copas amplios y mostrar cuántos están jugando.
+
+**Atajo:** el mismo servidor (Cloudflare Workers + Durable Objects, una sala por partida, D1 para cuentas y
+copas) puede reemplazar a PeerJS + TURN para el juego en red común. Conviene evaluarlo en la etapa 0 en lugar de
+montar PeerServer + TURN, y queda como base del ranked.
+
+**Costo del servidor** (estimación gruesa; verificar con una prueba de carga). El truco manda pocos mensajes:
+una partida son unos cientos de mensajes chicos.
+
+| Escala | Costo por mes |
+|---|---|
+| Arranque (hasta ~5000 jugadores por día) | USD 0–5 (plan gratis o plan pago de Workers de USD 5) |
+| Mediana (~5000–50 000 por día) | USD 5–30 |
+| Grande (50 000+ por día) | USD 30–150 (a esa escala ya debería entrar plata) |
+
+Alternativa: un VPS propio (Hetzner CX23, ~EUR 5,49 por mes desde jun 2026) con Node + base de datos; más barato a
+gran escala, pero hay que mantenerlo (actualizaciones, copias de seguridad, que no se caiga). Google Play Games
+y Game Center dan rankings y logros gratis, pero cada uno en su plataforma.
+
+Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego en red (reemplaza PeerJS) + cuentas;
+3) ranked con arenas cuando haya gente suficiente; 4) pase de temporada cosmético para monetizar.
+
 ## Decisiones pendientes del usuario
 
 1. Nombre definitivo.
@@ -180,4 +219,8 @@ unos miles de jugadores. Vivir de esto necesita un éxito grande. El costo real 
 - Monotributo desde ago 2026: https://www.cotizacion-dolar.com.ar/economia/categorias-monotributo-agosto-2026.html
 - Compras en LATAM vs EE. UU.: https://gamedevreports.substack.com/p/appsflyer-app-monetization-in-2026
 - Descargas de Truco Blyts: https://appgoblin.info/apps/com.blyts.trucolite.activities
+- Precios de Cloudflare Workers / Durable Objects / D1: https://developers.cloudflare.com/workers/platform/pricing/
+  y https://developers.cloudflare.com/d1/platform/pricing/
+- Aumento de Hetzner (jun 2026): https://northflank.com/blog/hetzner-cloud-server-price-increases
+- Borrado de cuentas en Play: https://support.google.com/googleplay/android-developer/answer/13327111
 - Juegos de 2025 con más de 500 000 descargas: https://www.pocketgamer.biz/report-only-2500-of-190000-mobile-games-released-in-2025-surpassed-500000-downloads/
