@@ -190,6 +190,10 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   (cambiar = otra partida), fósforos grandes (Fosforos con .anotador), tocar el lado suma 1, −1/+1, deshacer (pila de
   estados, también deshace "Otra partida"), aviso al entrar en las buenas, "Partida para X" al llegar, partidas
   ganadas, pantalla siempre prendida (Wake Lock). Se guarda en 'truco-libre/v1/anotador'.
+  Ocupa todo el alto (.app:has(.anotador) a 100dvh; pedido dic 2026: "sobra mucho espacio abajo"): los fósforos van
+  en columna (a 30: malas arriba, raya, buenas abajo) y el tamaño del cuadrado sale del alto del lado (.anot-tap con
+  container-type: size, unidades cqh); si no entran 6 de ~46px (@container max-height 424px), malas y buenas van en
+  dos columnas.
   Capas (z-index): hojas 15, barra de pestañas 20, ventanas .modal (reglas, ajustes) 25, avisos de error 30. Si
   la barra queda arriba de una ventana, la tapa y se puede cambiar de pestaña con la ventana abierta (bug dic 2026).
 - Aprender a jugar (dic 2026, el usuario eligió "lecciones cortas + consejos"): 5 lecciones en la pestaña Aprender

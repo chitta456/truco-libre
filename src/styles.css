@@ -834,8 +834,31 @@ input {
 
 /* --- Anotador: para jugar con cartas de verdad --- */
 
+/* Ocupa toda la pantalla entre la barra de arriba y las pestañas, para que los fósforos sean lo más grandes posible. */
+.app:has(.anotador) {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.app:has(.anotador) .home,
+.app:has(.anotador) .home-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app:has(.anotador) .home-body {
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 10px);
+}
+
 .anotador {
   position: relative;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -891,12 +914,15 @@ input {
 }
 
 .anot-sides {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
 .anot-side {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -949,12 +975,13 @@ input {
 
 .anot-tap {
   flex: 1;
+  min-height: 210px;
+  container-type: size;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
-  min-height: 210px;
   padding: 10px 4px 12px;
   border: 0;
   border-radius: 12px;
@@ -981,23 +1008,52 @@ input {
   animation: bump 0.35s ease-out;
 }
 
+/* Los fósforos en columna, como en el anotador de papel: a 30, las malas arriba y las buenas abajo, separadas por
+   una raya. El tamaño sale del alto que queda (restando número, texto, márgenes y separaciones). */
 .anotador .fosforos {
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+  align-items: center;
   gap: 6px;
 }
 
 .anotador .fosforos-row {
+  flex-direction: column;
   gap: 4px;
 }
 
 .anotador .fosforos.split .buenas {
-  margin-top: 2px;
   padding-top: 8px;
   border-top: 2px solid rgba(253, 233, 200, 0.35);
 }
 
 .anotador .fosforo-sq {
-  width: min(13.5vw, 64px);
-  height: min(13.5vw, 64px);
+  --sq: min(56cqw, 96px, calc((100cqh - 148px) / 6));
+  width: var(--sq);
+  height: var(--sq);
+}
+
+.anotador .fosforos:not(.split) .fosforo-sq {
+  --sq: min(56cqw, 96px, calc((100cqh - 124px) / 3));
+}
+
+/* Si no entra una columna de 6 con cuadrados de ~46px, malas y buenas van en dos columnas una al lado de la otra. */
+@container (max-height: 424px) {
+  .anotador .fosforos.split {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .anotador .fosforos.split .buenas {
+    padding: 0 0 0 6px;
+    border-top: 0;
+    border-left: 2px solid rgba(253, 233, 200, 0.35);
+  }
+
+  .anotador .fosforos.split .fosforo-sq {
+    --sq: min(38cqw, 80px, calc((100cqh - 128px) / 3));
+  }
 }
 
 .anotador .fosforo-ghost {
