@@ -240,6 +240,15 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   App.tsx: estado `team` aparte ('truco-libre/v1/team', opciones en 'truco-libre/v1/teamconfig'), vos = asiento 0,
   deshacer, IA con ids negativos en el worker. Setup: "Jugadores" 1/2/3 contra (solo truco normal), toggle pica-pica.
 
+## Deuda técnica (revisión dic 2026, el usuario preguntó si el código escala)
+Sólido: engine/ y ai/ puros (sin DOM ni UI; corren igual en un servidor), con azar por semilla y ~120 tests;
+pocas dependencias; protocolo de red versionado y validado. Para ordenar antes de crecer: App.tsx (~1100 líneas,
+~50 hooks: 1v1, equipos, red, lecciones, consejos y deshacer juntos) -> partirlo en hooks por modo; styles.css
+(~4100 líneas globales, ya dio choques de especificidad y de z-index) -> por componente; dos motores (game.ts 1v1 y
+team.ts) con reglas repetidas; localStorage suelto en 6 archivos sin capa ni migraciones (en Capacitor conviene
+@capacitor/preferences); las pruebas de pantalla (Playwright) viven fuera del repo y no corren en CI. La red P2P
+con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor puro ya se puede correr ahí).
+
 ## Pendientes antes de lanzar la app
 - Ver PUBLICACION.md (etapa 0): servidor de conexión propio + TURN (0.peerjs.com no garantiza nada y en datos
   móviles hace falta TURN), política de privacidad, nombre definitivo, dominio propio (recomendado).
