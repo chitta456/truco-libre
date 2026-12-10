@@ -108,6 +108,12 @@ Diseño de cartas básico al principio.
   worker.js en "Edit code" del panel, o deploy.sh con un token. Sin el binding LIMITER por ahora. Desde el
   contenedor no se llega a workers.dev (proxy): lo prueba el usuario.
   Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
+- Mazo en primera (pedido dic 2026 por el formulario de reportes): GameConfig/TeamConfig.mazoEnvido (ausente = sí):
+  irse al mazo con bazas.length 0, trucoLevel 0 (sin truco querido), envido 'none' y sin flor cantada -> envidoAward
+  de 1 para el otro (endHand de game.ts y team.ts; pica-pica lo pasa al duelo). Opción en "Más opciones" (Home,
+  Choices.mazoEnvido). NET_VERSION 5. Los reportes ahora mandan también la fase de la mano y los puntos (un reporte
+  "después de un mazo" mostraba solo "Mano 1 · es mano Pedro": el motor SÍ anota el mazo; lo más probable es que
+  se haya deshecho la jugada o empezado otra partida antes de mandarlo).
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
@@ -220,7 +226,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   rápido… para simular a un humano"): teamPace en App, al azar: tirar 1,3–2,6 s, cantar 1,1–2 s, contestar/declarar
   0,9–1,7 s y, si un compañero ya votó ese canto, 0,3–0,7 s (votan casi a la vez). El 1v1 sigue con AI_DELAY 700 ms. Al contestar un envido cada compu vota con sus tantos y los que
   le dijeron (unknownPartners): con que uno quiera se quiere, así que no cuenta con tantos de compañeros que no sabe. UI: botón "🗣️ Tantos" al
-  pie (junto a Señas), AskBar "X pregunta si tenés tantos" [Tengo N] [Poco], tag "tiene N"/"poco". NET_VERSION 4.
+  pie (junto a Señas), AskBar "X pregunta si tenés tantos" [Tengo N] [Poco], tag "tiene N"/"poco". NET_VERSION 4 (5 desde mazo en primera).
   Truco: contesta el equipo de asiento+1; si sube, el del que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes
   de tirar; contesta el equipo de asiento+1 (o el del que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
   se saltean los del equipo que va ganando, hay que decir más o son buenas. Flor: un equipo 3 c/u; los dos: 6 a la

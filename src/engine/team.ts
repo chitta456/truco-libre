@@ -37,6 +37,8 @@ export interface TeamConfig {
   names: string[];
   /** Estilo de la compu en cada asiento; null = persona. */
   ai: (AiStyle | null)[];
+  /** Irse al mazo en la primera baza sin envido ni flor: el otro equipo suma 1 más (ver GameConfig). Ausente = sí. */
+  mazoEnvido?: boolean;
 }
 
 export interface TeamAward {
@@ -391,6 +393,7 @@ function startDuel(s: TeamState): void {
   const g = createGame({
     mode: 'normal',
     flor: s.config.flor,
+    mazoEnvido: s.config.mazoEnvido,
     persistentDeck: false,
     target: s.config.target,
     exact: false,
@@ -941,6 +944,15 @@ function endHand(s: TeamState, winner: TeamId, reason: 'bazas' | 'noquiero' | 'm
   h.trucoAward = { team: winner, points, reason: why };
   resolveFlor(s);
   resolveEnvido(s);
+  // Mazo en primera sin envido (cuando todavía se podía cantar: sin truco querido): el envido vale 1 para el otro.
+  const mazoEnvido =
+    reason === 'mazo' &&
+    s.config.mazoEnvido !== false &&
+    h.bazas.length === 0 &&
+    h.trucoLevel === 0 &&
+    h.envido.status === 'none' &&
+    !h.florSung.some(Boolean);
+  if (mazoEnvido) h.envidoAward = { team: winner, points: 1, reason: 'envido (se fueron al mazo en primera)' };
   finalizeHand(s);
 }
 

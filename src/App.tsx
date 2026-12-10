@@ -192,7 +192,10 @@ export function App() {
               current
                 ? {
                     modo: team ? teamConfigLabel(team.config) : configLabel(game!.config),
-                    mano: String(current.hand.number),
+                    mano: `${current.hand.number} (${current.hand.phase})`,
+                    puntos: team
+                      ? `Nosotros ${team.scores[0]} · Ellos ${team.scores[1]}`
+                      : `${game!.config.playerNames[0]} ${game!.scores[0]} · ${game!.config.playerNames[1]} ${game!.scores[1]}`,
                     red: net ? `sí (${net.role}${net.code ? `, sala ${net.code}` : ''})` : 'no',
                     'últimas jugadas': current.log.slice(-8).join(' | '),
                   }

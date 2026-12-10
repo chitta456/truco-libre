@@ -523,6 +523,18 @@ function awardEnvido(s: GameState, player: PlayerId, reason: string): void {
   s.hand.envidoAward = { player, points: s.hand.envido.points, reason };
 }
 
+/** Mazo en primera sin envido (cuando todavía se podía cantar: sin truco querido): el envido vale 1 para el otro. */
+export function mazoGivesEnvido(s: GameState): boolean {
+  const h = s.hand;
+  return (
+    s.config.mazoEnvido !== false &&
+    h.bazas.length === 0 &&
+    h.trucoLevel === 0 &&
+    h.envido.status === 'none' &&
+    !h.florSung?.some(Boolean)
+  );
+}
+
 function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 'mazo', points: number): void {
   const h = s.hand;
   const e = h.envido;
@@ -531,13 +543,16 @@ function endHand(s: GameState, winner: PlayerId, reason: 'bazas' | 'noquiero' | 
   h.pendingTruco = null;
   const why = reason === 'bazas' ? 'mano' : reason === 'noquiero' ? 'truco no querido' : 'se fueron al mazo';
   h.trucoAward = { player: winner, points, reason: why };
+  const mazoEnvido = reason === 'mazo' && mazoGivesEnvido(s);
 
   if (isNormal(s)) {
     resolveFlor(s);
     resolveEnvidoNormal(s);
+    if (mazoEnvido) h.envidoAward = { player: winner, points: 1, reason: 'envido (se fue al mazo en primera)' };
     finalizeHand(s);
     return;
   }
+  if (mazoEnvido) h.envidoAward = { player: winner, points: 1, reason: 'envido (se fue al mazo en primera)' };
 
   if (e.status === 'accepted') {
     if (reason === 'mazo') {

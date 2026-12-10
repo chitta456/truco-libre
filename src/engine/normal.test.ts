@@ -117,6 +117,45 @@ describe('modo normal: envido', () => {
   });
 });
 
+describe('modo normal: mazo en primera', () => {
+  it('sin envido cantado, el rival suma 2 (1 por el envido) y queda en el historial', () => {
+    let s = game({ playerNames: ['Pedro', 'Compu'] });
+    const p = s.hand.mano;
+    s = applyAction(s, p, { type: 'mazo' });
+    expect(s.hand.envidoAward).toMatchObject({ player: 1 - p, points: 1 });
+    expect(s.scores[1 - p]).toBe(2);
+    expect(s.log).toContain(`${s.config.playerNames[p]} se va al mazo`);
+  });
+
+  it('con la opción apagada, solo 1', () => {
+    let s = game({ mazoEnvido: false });
+    s = applyAction(s, s.hand.mano, { type: 'mazo' });
+    expect(s.hand.envidoAward).toBeNull();
+    expect(s.scores[0] + s.scores[1]).toBe(1);
+  });
+
+  it('con truco querido no suma el envido (ya no se podía cantar)', () => {
+    let s = game();
+    const p = s.hand.mano;
+    s = run(s, [
+      [p, { type: 'truco' }],
+      [(1 - p) as PlayerId, { type: 'quiero' }],
+      [p, { type: 'mazo' }],
+    ]);
+    expect(s.scores[1 - p]).toBe(2);
+  });
+
+  it('contestando un truco con el mazo, sí (el envido estaba primero)', () => {
+    let s = game();
+    const p = s.hand.mano;
+    s = run(s, [
+      [p, { type: 'truco' }],
+      [(1 - p) as PlayerId, { type: 'mazo' }],
+    ]);
+    expect(s.scores[p]).toBe(2);
+  });
+});
+
 describe('modo normal: flor', () => {
   it('sin flor activada no se puede cantar', () => {
     const s = withHands(game({ flor: false }), ['7-copa', '6-copa', '5-copa'], ['1-espada', '1-basto', '12-oro']);

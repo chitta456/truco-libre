@@ -9,6 +9,7 @@ import {
   available,
   envidoNoQuieroPoints,
   faltaPoints,
+  mazoGivesEnvido,
   trucoValue,
 } from '../engine/game';
 import { other, type Action, type AiStyle, type EnvidoCall, type GameState, type PlayerId } from '../engine/types';
@@ -62,7 +63,9 @@ class Brain {
 
   /** Valor de terminar la mano ahora. */
   end(winner: PlayerId, pts: number, env: EnvCtx, mazoBy: PlayerId | null): number {
-    return finalValue(makeCtx(this.s, this.me, pts, env, 0), winner, pts, mazoBy);
+    // Mazo en primera sin envido: 1 más para el otro.
+    const total = mazoBy !== null && mazoGivesEnvido(this.s) ? pts + 1 : pts;
+    return finalValue(makeCtx(this.s, this.me, total, env, 0), winner, total, mazoBy);
   }
 
   /** Valor de un truco cantado por `caller` al nivel `level`, con respuestas óptimas de los dos. */

@@ -218,13 +218,36 @@ describe('equipos: truco', () => {
   });
 
   it('al mazo pierde todo el equipo', () => {
-    let s = game(2);
+    let s = game(2, { mazoEnvido: false });
     s = run(s, [
       [0, play(s.hand.hands[0][0])],
       [1, { type: 'mazo' }],
     ]);
     expect(s.hand.winner).toBe(0);
     expect(s.scores).toEqual([1, 0]);
+  });
+
+  it('mazo en primera sin envido: el otro equipo suma 2 (1 por el envido)', () => {
+    let s = game(2);
+    s = run(s, [
+      [0, play(s.hand.hands[0][0])],
+      [1, { type: 'mazo' }],
+    ]);
+    expect(s.hand.envidoAward).toMatchObject({ team: 0, points: 1 });
+    expect(s.scores).toEqual([2, 0]);
+    expect(s.log).toContain('J1 se va al mazo');
+  });
+
+  it('mazo después de la primera baza: solo lo del truco', () => {
+    let s = game(2);
+    for (let q = 0; q < 4; q++) {
+      const a = teamActor(s)!;
+      s = teamApply(s, a, play(s.hand.hands[a][0]));
+    }
+    expect(s.hand.bazas).toHaveLength(1);
+    s = teamApply(s, teamActor(s)!, { type: 'mazo' });
+    expect(s.hand.envidoAward).toBeNull();
+    expect(s.scores[0] + s.scores[1]).toBe(1);
   });
 });
 
@@ -512,7 +535,7 @@ describe('equipos: mazo que se gasta', () => {
 
 describe('equipos: pica-pica', () => {
   function toPica(): TeamState {
-    let s = game(3, { picaPica: true });
+    let s = game(3, { picaPica: true, mazoEnvido: false });
     s.scores = [10, 8];
     s = teamApply(s, 0, { type: 'mazo' });
     return teamApply(s, 0, { type: 'nextHand' });

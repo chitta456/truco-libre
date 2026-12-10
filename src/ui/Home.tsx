@@ -74,6 +74,8 @@ interface Choices {
   deck: boolean;
   flor: boolean;
   pica: boolean;
+  /** Mazo en primera sin envido: el rival suma 2 (1 por el envido). */
+  mazoEnvido: boolean;
   variant: Variant;
   budget: BudgetConfig;
   /** El otro jugador en el mismo celular. */
@@ -97,6 +99,7 @@ function loadChoices(last: GameConfig | null, team: TeamConfig | null): Choices 
     deck: team ? team.persistentDeck : last?.mode === 'normal' ? last.persistentDeck : true,
     flor: team ? team.flor : !!last?.flor,
     pica: team?.picaPica ?? true,
+    mazoEnvido: team?.mazoEnvido ?? last?.mazoEnvido ?? true,
     variant: last && last.mode !== 'normal' ? variantOf(last) : 'original',
     budget: last?.budget ?? DEFAULT_BUDGET,
     name2: last && !last.ai && last.mode !== 'normal' ? last.playerNames[1] : 'Jugador 2',
@@ -283,6 +286,7 @@ function teamConfig(c: Choices, me: string, style: AiStyle): TeamConfig {
     persistentDeck: c.deck,
     target: teamPoints(c.points),
     picaPica: size === 3 && c.pica,
+    mazoEnvido: c.mazoEnvido,
     names: Array.from({ length: n }, (_, q) =>
       q === 0 ? me : q % 2 === 0 ? AI_PARTNER_NAMES[partner++] : AI_RIVAL_NAMES[rival++],
     ),
@@ -302,6 +306,7 @@ function pointsRules(p: Points): Pick<GameConfig, 'target' | 'exact'> {
 function normalSummary(c: Choices, teams: boolean): string {
   const parts = [c.deck ? 'Mazo que se gasta' : 'Mazo completo', c.flor ? 'con flor' : 'sin flor'];
   if (teams && c.size === 3) parts.push(c.pica ? 'pica-pica' : 'sin pica-pica');
+  if (!c.mazoEnvido) parts.push('mazo en primera: 1');
   return parts.join(' · ');
 }
 
@@ -323,6 +328,16 @@ function NormalOptions({ c, set, teams }: { c: Choices; set: ScreenProps['set'];
         onChange={(deck) => set({ deck })}
       />
       <Switch title="Flor" text="Tres del mismo palo: vale 3 y anula el envido." on={c.flor} onChange={(flor) => set({ flor })} />
+      <Switch
+        title="Mazo en primera: 2 puntos"
+        text={
+          c.mazoEnvido
+            ? 'Si alguien se va al mazo en la primera baza sin que se haya cantado envido, el rival suma 2 (1 por el envido).'
+            : 'Irse al mazo da solo los puntos del truco (1 si no se cantó), también en la primera baza.'
+        }
+        on={c.mazoEnvido}
+        onChange={(mazoEnvido) => set({ mazoEnvido })}
+      />
     </div>
   );
 }
@@ -394,6 +409,7 @@ function VsCompu({ c, set, me, onStart, onStartTeam }: ScreenProps & Pick<Props,
       ai: { player: 1, style: c.style },
       mode: c.mode,
       flor: normal && c.flor,
+      mazoEnvido: c.mazoEnvido,
       ...(normal ? { budget: null, persistentDeck: c.deck } : libreRules(c)),
       ...pointsRules(pts),
     });
@@ -447,6 +463,7 @@ function WithFriends({
       ai: null,
       mode: 'normal',
       flor: c.flor,
+      mazoEnvido: c.mazoEnvido,
       budget: null,
       persistentDeck: c.deck,
       ...pointsRules(pts),
@@ -515,6 +532,7 @@ function SameDevice({ c, set, me, onStart }: ScreenProps & Pick<Props, 'onStart'
       ai: null,
       mode: 'libre',
       flor: false,
+      mazoEnvido: c.mazoEnvido,
       ...libreRules(c),
       ...pointsRules(c.points),
     });
