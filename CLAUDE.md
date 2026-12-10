@@ -10,6 +10,7 @@ Reglas completas y vigentes: ver REGLAS.md (fuente de verdad; actualizarla con c
 - Modos de puntos: 15, 30, 6 exacto (pasarse = perder, sin falta envido).
 - Variantes a testear: Original, A (fichas: fijas por mano o con recarga tipo "elixir" por mano), C (mazo que se gasta). A+C combinables.
 - Opciones configurables por los jugadores al crear partida.
+- Idioma: responder SIEMPRE en español rioplatense (en dic 2026 se pasó al inglés después de un resumen de contexto).
 - Nota: el usuario dicta por voz; "en vivo"/"en Vido" = envido, "regalen Vido" = real envido.
 
 ## Plan por fases
