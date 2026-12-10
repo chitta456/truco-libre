@@ -15,7 +15,11 @@ no están en el repo ni en la app.
 3. Publicar el Worker (`deploy.sh`) y anotar la dirección `https://truco-libre-reportes.<subdominio>.workers.dev/`.
 4. En Cloudflare: Workers & Pages → truco-libre-reportes → Settings → Variables and Secrets → agregar como
    **Secret**: `RESEND_API_KEY` (la clave de Resend) y `REPORT_TO` (el mail que recibe).
-5. Poner la dirección en `FEEDBACK_URL` (src/feedback.ts) y publicar: recién ahí aparece el botón en el menú.
+5. En GitHub: Settings → Secrets and variables → Actions → secret `FEEDBACK_URL` con la dirección del Worker. Los
+   workflows la pasan al compilar (`VITE_FEEDBACK_URL`); recién ahí aparece el botón en el menú.
+
+Sin token también se puede: en el panel, Create application → Start with Hello World! → nombre
+`truco-libre-reportes` → Deploy → Edit code → pegar `worker.js` → Deploy (así se publicó la primera vez).
 
 ## Límites (plan gratis)
 

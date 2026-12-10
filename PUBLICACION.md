@@ -163,6 +163,8 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 6. Clave de firma de Android (upload key), para después: la crea Claude y se la pasa al usuario para guardarla, o la
    crea el usuario con instrucciones. Recién hace falta para subir a Play (con la cuenta creada); el APK de prueba sale igual.
 7. appId definitivo (hoy `com.trucolibre.app`, provisorio): junto con el nombre y el dominio, antes de la primera subida.
+8. Servidor de reportes: hoy en el workers.dev de la cuenta personal de Cloudflare (la dirección lleva el nombre del
+   usuario). Con el dominio propio, pasarlo a reportes.<dominio> (o a una cuenta de Cloudflare del juego).
 
 ## Repo público o privado (decidido dic 2026)
 

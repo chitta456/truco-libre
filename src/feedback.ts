@@ -3,10 +3,10 @@ import { read, write } from './storage';
 
 /**
  * "¿Algo que debamos mejorar?": el mensaje va a nuestro servidor (Cloudflare Worker, server/reportes/), que lo manda
- * por mail. La app no sabe a qué mail: eso vive en el servidor. Vacío = todavía no hay servidor y el botón no aparece
- * (VITE_FEEDBACK_URL pisa la dirección, para probar con un servidor local).
+ * por mail. La app no sabe a qué mail: eso vive en el servidor. La dirección llega al compilar en VITE_FEEDBACK_URL
+ * (en GitHub Actions, del secret FEEDBACK_URL; para probar, un servidor local). Vacía = el botón no aparece.
  */
-export const FEEDBACK_URL: string = import.meta.env.VITE_FEEDBACK_URL ?? '';
+export const FEEDBACK_URL: string = import.meta.env.VITE_FEEDBACK_URL || '';
 
 /** Lo que se manda (el servidor valida los mismos límites). */
 export interface Report {

@@ -34,6 +34,9 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: npm run build
+        env:
+          # Dirección del servidor de reportes (secret del repo; vacío = sin botón de reportes).
+          VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
       - run: npx cap sync android
 
       - name: APK de prueba (se instala a mano en el celular)

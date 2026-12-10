@@ -99,7 +99,14 @@ Diseño de cartas básico al principio.
   Android), pantalla, idioma, modo, mano, red y últimas 8 líneas del log. Sin internet / 429 / 5xx: queda en
   storage 'feedback' (máx. 20) y se reintenta al abrir y con el evento 'online'. CORS: github.io, https://localhost
   (Android), capacitor://localhost (iOS), localhost:5173/4173. Límite opcional 3 por minuto por IP (binding LIMITER).
-  VITE_FEEDBACK_URL pisa la dirección (pruebas locales: el Worker corre en Node con un Resend falso).
+  La dirección entra al compilar por VITE_FEEDBACK_URL: en Actions sale del secret del repo FEEDBACK_URL (la carga el
+  usuario en GitHub; el proxy de este contenedor no deja tocar secrets). Pruebas locales: el Worker corre en Node con
+  un Resend falso. Publicado (dic 2026) desde el panel de Cloudflare: Worker truco-libre-reportes en el workers.dev de
+  la cuenta del usuario, que lleva su nombre: NO escribir esa dirección en el repo; el usuario aceptó que vaya dentro
+  de la app mientras la prueben amigos y familia, y la quiere sacar más adelante (dominio propio). En esa cuenta está
+  "tera", otro proyecto del usuario: no tocarlo ni cambiar el subdominio. Para actualizar el Worker: pegar
+  worker.js en "Edit code" del panel, o deploy.sh con un token. Sin el binding LIMITER por ahora. Desde el
+  contenedor no se llega a workers.dev (proxy): lo prueba el usuario.
   Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
   (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).

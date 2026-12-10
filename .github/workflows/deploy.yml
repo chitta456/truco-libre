@@ -26,6 +26,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          # Dirección del servidor de reportes (secret del repo; vacío = sin botón de reportes).
+          VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
