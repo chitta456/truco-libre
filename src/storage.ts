@@ -25,7 +25,9 @@ export type StoreKey =
   | 'learn'
   | 'anotador'
   /** Reportes que no se pudieron mandar (sin internet): se reintentan solos. */
-  | 'feedback';
+  | 'feedback'
+  /** Tienda: monedas y lo comprado (lo que se usa va en prefs). */
+  | 'inventory';
 
 const PREFIX = 'truco-libre/v1/';
 const VERSION_KEY = 'truco-libre/version';

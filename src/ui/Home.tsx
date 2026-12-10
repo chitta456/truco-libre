@@ -9,11 +9,13 @@ import {
   type GameMode,
   type TeamConfig,
 } from '../engine';
-import { CardStyleContext, CardView } from './CardView';
+import { CardView } from './CardView';
 import { Chips, Field, More, Switch } from './controls';
 import { Anotador } from './Anotador';
 import { LESSONS, loadDone, type LessonId } from './lessons';
-import type { CardStyle, UiPrefs } from './prefs';
+import type { UiPrefs } from './prefs';
+import { Shop } from './Shop';
+import type { Inventory } from '../shop';
 
 /*
  * Pantalla de inicio: pestañas abajo (Jugar, Aprender, Personalizar). En Jugar se elige cómo jugar y cada modo abre
@@ -58,11 +60,6 @@ const POINTS: { id: Points; title: string; text: string }[] = [
   { id: '15', title: 'A 15', text: '' },
   { id: '30', title: 'A 30', text: '' },
   { id: '6', title: 'A 6 exacto', text: 'Se suma todo al final de la mano; si te pasás, perdés. Sin mazo ni falta envido.' },
-];
-
-const CARD_STYLES: { id: CardStyle; title: string }[] = [
-  { id: 'dibujado', title: 'Dibujadas' },
-  { id: 'moderno', title: 'Modernas' },
 ];
 
 /** Lo último que se eligió (vale para todas las pantallas de Jugar). */
@@ -115,6 +112,8 @@ interface Props {
   lastTeam: TeamConfig | null;
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
+  inventory: Inventory;
+  onInventory: (inv: Inventory) => void;
   onStart: (config: GameConfig) => void;
   onStartTeam: (config: TeamConfig) => void;
   onHost: (config: GameConfig) => void;
@@ -200,7 +199,9 @@ export function Home(props: Props) {
           ))}
         {tab === 'anotador' && <Anotador />}
         {tab === 'aprender' && <Learn prefs={prefs} onPrefs={onPrefs} onRules={props.onRules} onLesson={props.onLesson} />}
-        {tab === 'personalizar' && <Customize prefs={prefs} onPrefs={onPrefs} />}
+        {tab === 'personalizar' && (
+          <Customize prefs={prefs} onPrefs={onPrefs} inventory={props.inventory} onInventory={props.onInventory} />
+        )}
       </div>
 
       <nav className="tabbar" aria-label="Secciones">
@@ -640,7 +641,17 @@ function Learn({ prefs, onPrefs, onRules, onLesson }: LearnProps) {
 
 // --- Personalizar ---
 
-function Customize({ prefs, onPrefs }: { prefs: UiPrefs; onPrefs: (p: UiPrefs) => void }) {
+function Customize({
+  prefs,
+  onPrefs,
+  inventory,
+  onInventory,
+}: {
+  prefs: UiPrefs;
+  onPrefs: (p: UiPrefs) => void;
+  inventory: Inventory;
+  onInventory: (inv: Inventory) => void;
+}) {
   return (
     <div className="customize">
       <section className="setup-felt">
@@ -654,36 +665,8 @@ function Customize({ prefs, onPrefs }: { prefs: UiPrefs; onPrefs: (p: UiPrefs) =
             onChange={(e) => onPrefs({ ...prefs, name: e.target.value })}
           />
         </Field>
-        <Field label="Cartas">
-          <div className="style-tiles" role="radiogroup" aria-label="Estilo de cartas">
-            {CARD_STYLES.map((st) => (
-              <div
-                key={st.id}
-                role="radio"
-                tabIndex={0}
-                aria-checked={prefs.cardStyle === st.id}
-                className={`style-tile ${prefs.cardStyle === st.id ? 'on' : ''}`}
-                onClick={() => onPrefs({ ...prefs, cardStyle: st.id })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onPrefs({ ...prefs, cardStyle: st.id });
-                  }
-                }}
-              >
-                <CardStyleContext.Provider value={st.id}>
-                  <div className="tile-fan" aria-hidden="true">
-                    {(['3-copa', '1-espada', '12-oro'] as const).map((id) => (
-                      <CardView key={id} id={id} size="table" />
-                    ))}
-                  </div>
-                </CardStyleContext.Provider>
-                <strong>{st.title}</strong>
-              </div>
-            ))}
-          </div>
-        </Field>
       </section>
+      <Shop prefs={prefs} onPrefs={onPrefs} inventory={inventory} onInventory={onInventory} />
       <a className="legal-link" href="./privacidad.html">
         Política de privacidad
       </a>

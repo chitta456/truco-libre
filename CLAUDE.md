@@ -114,6 +114,16 @@ Diseño de cartas básico al principio.
   Choices.mazoEnvido). NET_VERSION 5. Los reportes ahora mandan también la fase de la mano y los puntos (un reporte
   "después de un mazo" mostraba solo "Mano 1 · es mano Pedro": el motor SÍ anota el mazo; lo más probable es que
   se haya deshecho la jugada o empezado otra partida antes de mandarlo).
+- Tienda e inventario (pedido dic 2026: "que todos tengan infinitas monedas porque son los que van a probarla"):
+  src/shop.ts (CATALOG: 6 mazos, 6 dorsos, 6 manteles; lo de precio 0 se tiene siempre; UNLIMITED_COINS = true:
+  se ve "🪙 ∞" y comprar no descuenta; storage 'inventory' {coins, owned: ['mantel:azul'…]}; usable() vuelve a lo de
+  por defecto si lo elegido no se tiene). Lo que se usa va en prefs: cardStyle (= id del mazo), dorso, mantel.
+  ui/Shop.tsx en Personalizar: Tienda | Inventario, Cartas | Dorsos | Manteles, ficha con muestra y "Comprar por"
+  -> "Usar ahora". Ajustes > Aspecto muestra solo los mazos que tenés. Mazos nuevos = el dibujado con otros colores
+  (.card.style-antiguo/acuarela/noche/lujo en styles.css); dorsos: CardBack lee DorsoContext (back-<id>, dibujo
+  propio en BackPattern); manteles: html[data-mantel] cambia --mesa-hi/--mesa/--mesa-dark/--mesa-texture/
+  --mesa-pattern (los usan .game y .sheet; .mantel-swatch para las muestras). Todo local: en red el otro no ve tus
+  cosas. Pendiente: ganar monedas (no se decidió cómo), cuentas para no perder lo comprado, más artículos.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
@@ -238,14 +248,14 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   Reglas que elegí yo (avisarle al usuario, dudosas): quién empieza después de una parda (el mano), el orden de los
   duelos del pica-pica (empieza el del mano), mazo = pierde todo el equipo, la lista de señas.
 - Inicio (dic 2026, el usuario: "está todo mezclado… no debería verse toda la configuración apenas abrís la app"):
-  ui/Home.tsx con barra de pestañas abajo (.tabbar): Jugar · Anotador · Aprender · Personalizar (Historia irá dentro de Jugar y
-  la Tienda dentro de Personalizar cuando existan). Jugar: abanico de cartas + tarjetas (.mode-card) Contra la compu /
+  ui/Home.tsx con barra de pestañas abajo (.tabbar): Jugar · Anotador · Aprender · Personalizar (Historia irá dentro de Jugar; la Tienda
+  ya está dentro de Personalizar). Jugar: abanico de cartas + tarjetas (.mode-card) Contra la compu /
   Con amigos (en red: crear sala + unirse con código) / En este celular (elección libre de a dos). Cada una abre su
   pantalla (history.pushState: "atrás" vuelve al menú) con lo justo; mazo/flor/pica-pica o variante quedan plegados en
   "Más opciones" (More, con resumen). Lo elegido se recuerda en 'truco-libre/v1/home' (Choices, compartido entre
   pantallas). Al volver de una partida se vuelve a la misma pantalla (nav a nivel de módulo). El nombre vive en
   prefs.name (Personalizar; antes se escribía en cada partida). Aprender: lecciones, interruptor Consejos y reglas. Personalizar:
-  nombre + estilo de cartas con muestra. Field/Chips/Switch/More en ui/controls.tsx. Ya no existe Setup.tsx.
+  nombre + tienda/inventario (ver Tienda). Field/Chips/Switch/More en ui/controls.tsx. Ya no existe Setup.tsx.
   Anotador (dic 2026, pedido del usuario: "hay gente que entra solo para anotar"): pestaña propia, la app igual abre
   en Jugar (lo eligió el usuario). ui/Anotador.tsx: dos lados con nombre editable (Nosotros/Ellos), a 15 o a 30
   (cambiar = otra partida), fósforos grandes (Fosforos con .anotador), tocar el lado suma 1, −1/+1, deshacer (pila de

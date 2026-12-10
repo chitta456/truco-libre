@@ -159,6 +159,16 @@ async function leaveGame(p) {
     await sleep(200);
     await p.reload(); await sleep(800);
     check('prefs: nombre guardado', (await get(p, 'prefs'))?.name === 'Ana');
+    // Tienda: comprar un mantel, usarlo y que siga después de recargar.
+    await p.getByRole('button', { name: 'Personalizar' }).click();
+    await p.getByRole('radio', { name: 'Manteles' }).click();
+    await p.getByRole('button', { name: /Paño azul/ }).click();
+    await p.getByRole('button', { name: /Comprar por/ }).click();
+    await p.getByRole('button', { name: 'Usar ahora' }).click();
+    await sleep(200);
+    await p.reload(); await sleep(800);
+    check('tienda: compra guardada', (await get(p, 'inventory'))?.owned?.includes('mantel:azul'));
+    check('tienda: mantel en uso', (await p.evaluate(() => document.documentElement.dataset.mantel)) === 'azul');
     check('sonido: guardado', (await get(p, 'sound'))?.muted === false);
     // Elecciones del inicio.
     await p.getByRole('button', { name: 'Jugar', exact: true }).click();

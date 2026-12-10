@@ -2,11 +2,9 @@ import type { SoundSettings } from '../audio/settings';
 import { speak } from '../audio/voice';
 import { CardStyleContext, CardView } from './CardView';
 import type { CardStyle, DeckView, UiPrefs } from './prefs';
+import { CATALOG, owns, type Inventory } from '../shop';
+import { lookOf } from './Shop';
 
-const STYLES: [CardStyle, string][] = [
-  ['dibujado', 'Dibujadas'],
-  ['moderno', 'Modernas'],
-];
 const DECK: [DeckView, string][] = [
   ['boton', 'Con botón'],
   ['visible', 'Siempre'],
@@ -17,10 +15,14 @@ interface Props {
   onChange: (s: SoundSettings) => void;
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
+  inventory: Inventory;
   onClose: () => void;
 }
 
-export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Props) {
+export function SettingsPanel({ value, onChange, prefs, onPrefs, inventory, onClose }: Props) {
+  // Los mazos que tenés (los demás, en la tienda de Personalizar).
+  const decks = CATALOG.filter((i) => i.kind === 'mazo' && owns(inventory, i));
+  const deck = lookOf(prefs, inventory).mazo as CardStyle;
   const set = (patch: Partial<SoundSettings>) => onChange({ ...value, ...patch });
   return (
     <div className="modal" role="dialog" aria-modal="true" onClick={onClose}>
@@ -33,15 +35,20 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
         <h3>Aspecto</h3>
         <div className="setting">
           <span className="setting-label">Cartas</span>
-          <div className="seg" role="group" aria-label="Estilo de cartas">
-            {STYLES.map(([v, label]) => (
-              <button key={v} type="button" className={prefs.cardStyle === v ? 'on' : ''} onClick={() => onPrefs({ ...prefs, cardStyle: v })}>
-                {label}
+          <div className="seg seg-wrap" role="group" aria-label="Mazo">
+            {decks.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className={deck === d.id ? 'on' : ''}
+                onClick={() => onPrefs({ ...prefs, cardStyle: d.id as CardStyle })}
+              >
+                {d.name}
               </button>
             ))}
           </div>
         </div>
-        <CardStyleContext.Provider value={prefs.cardStyle}>
+        <CardStyleContext.Provider value={deck}>
           <div className="style-preview" aria-hidden="true">
             {(['1-espada', '7-oro', '11-copa', '12-basto'] as const).map((id) => (
               <CardView key={id} id={id} size="table" />

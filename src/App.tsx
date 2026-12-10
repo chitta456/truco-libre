@@ -10,7 +10,9 @@ import { usePlay } from './app/usePlay';
 import { useError, useSettings } from './app/useSettings';
 import { FEEDBACK_URL, flushReports } from './feedback';
 import { HOST } from './net/protocol';
-import { CardStyleContext } from './ui/CardView';
+import { CardStyleContext, DorsoContext } from './ui/CardView';
+import type { CardStyle } from './ui/prefs';
+import { lookOf } from './ui/Shop';
 import { GameMenu } from './ui/GameMenu';
 import { FeedbackModal } from './ui/FeedbackModal';
 import { CoachTip, GameView, configLabel } from './ui/GameView';
@@ -29,7 +31,11 @@ import { TopBar } from './ui/TopBar';
  */
 export function App() {
   const boot = getBoot();
-  const { sound, setSound, prefs, setPrefs } = useSettings();
+  const { sound, setSound, prefs, setPrefs, inventory, setInventory } = useSettings();
+  const look = lookOf(prefs, inventory);
+  useEffect(() => {
+    document.documentElement.dataset.mantel = look.mantel;
+  }, [look.mantel]);
   const [error, setError] = useError();
   const [showRules, setShowRules] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -88,7 +94,8 @@ export function App() {
   const current = team ?? game;
 
   return (
-    <CardStyleContext.Provider value={prefs.cardStyle}>
+    <CardStyleContext.Provider value={look.mazo as CardStyle}>
+      <DorsoContext.Provider value={look.dorso}>
       <div className={`app ${inGame ? 'in-game' : ''}`}>
         {!inGame && <TopBar muted={sound.muted} onMute={toggleMute} onSettings={() => setShowSettings(true)} />}
 
@@ -156,6 +163,8 @@ export function App() {
             lastTeam={m.lastTeam}
             prefs={prefs}
             onPrefs={setPrefs}
+            inventory={inventory}
+            onInventory={setInventory}
             onStart={play.start}
             onStartTeam={play.startTeam}
             onHost={netApi.hostRoom}
@@ -183,7 +192,14 @@ export function App() {
         )}
         {showRules && <Rules onClose={() => setShowRules(false)} />}
         {showSettings && (
-          <SettingsPanel value={sound} onChange={setSound} prefs={prefs} onPrefs={setPrefs} onClose={() => setShowSettings(false)} />
+          <SettingsPanel
+            value={sound}
+            onChange={setSound}
+            prefs={prefs}
+            onPrefs={setPrefs}
+            inventory={inventory}
+            onClose={() => setShowSettings(false)}
+          />
         )}
         {showLog && current && <LogModal log={current.log} onClose={() => setShowLog(false)} />}
         {showFeedback && (
@@ -205,6 +221,7 @@ export function App() {
           />
         )}
       </div>
+      </DorsoContext.Provider>
     </CardStyleContext.Provider>
   );
 }

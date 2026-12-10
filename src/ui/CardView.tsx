@@ -2,8 +2,10 @@ import { createContext, useContext, type ReactElement } from 'react';
 import { cardName, cost, power, rankOf, suitOf, type CardId, type Suit } from '../engine';
 import type { CardStyle } from './prefs';
 
-/** Estilo de las cartas grandes (mesa y mano); lo elige cada uno en Ajustes. */
+/** Mazo de las cartas grandes (mesa y mano); lo elige cada uno (tienda / Ajustes). */
 export const CardStyleContext = createContext<CardStyle>('dibujado');
+/** Dorso de las cartas (de la tienda). */
+export const DorsoContext = createContext<string>('rojo');
 
 /** Dibujo del palo en un cuadro de 24 x 24 (color = currentColor). */
 function SuitShape({ suit }: { suit: Suit }) {
@@ -288,13 +290,48 @@ export function EmptySlot({ size = 'table' }: { size?: 'pool' | 'table' | 'hand'
   return <div className={`card card-${size} card-empty`} />;
 }
 
+/** Dibujo del dorso arriba del fondo (cuadro de 20 x 30). */
+function BackPattern({ dorso }: { dorso: string }) {
+  switch (dorso) {
+    case 'guarda':
+      return <path className="back-line" d="M10 4.5l3.4 5.2L10 15l-3.4-5.3zM10 15l3.4 5.3L10 25.5l-3.4-5.2zM4.5 15h2.1M13.4 15h2.1" />;
+    case 'celeste':
+      return (
+        <>
+          <rect x="2.5" y="11" width="15" height="8" className="back-band" />
+          <circle cx="10" cy="15" r="2.5" className="back-sun" />
+        </>
+      );
+    case 'oro':
+      return (
+        <>
+          <rect x="4.3" y="4.3" width="11.4" height="21.4" rx="1" className="back-line" />
+          <path className="back-gem" d="M10 10.5l2.8 4.5-2.8 4.5-2.8-4.5z" />
+        </>
+      );
+    case 'fileteado':
+      return (
+        <>
+          <path className="back-curl c1" d="M4.6 9.5c-.4-3 2.6-5 4.8-3.4 1.6 1.2.6 3.4-1 2.8" />
+          <path className="back-curl c2" d="M15.4 20.5c.4 3-2.6 5-4.8 3.4-1.6-1.2-.6-3.4 1-2.8" />
+          <path className="back-curl c3" d="M15.4 9.5c.4-3-2.6-5-4.8-3.4" />
+          <path className="back-curl c4" d="M4.6 20.5c-.4 3 2.6 5 4.8 3.4" />
+          <path className="back-gem" d="M10 12.5l1.8 2.5-1.8 2.5-1.8-2.5z" />
+        </>
+      );
+    default:
+      return <path className="back-line" d="M4 6l12 18M16 6L4 24M10 4v22" />;
+  }
+}
+
 /** Dorso de carta (las del rival que todavía no tiró). */
 export function CardBack({ className }: { className?: string }) {
+  const dorso = useContext(DorsoContext);
   return (
-    <svg viewBox="0 0 20 30" className={`card-back ${className ?? ''}`} aria-hidden="true">
+    <svg viewBox="0 0 20 30" className={`card-back back-${dorso} ${className ?? ''}`} aria-hidden="true">
       <rect x="0.5" y="0.5" width="19" height="29" rx="2.5" className="back-bg" />
       <rect x="2.5" y="2.5" width="15" height="25" rx="1.5" className="back-inner" />
-      <path className="back-line" d="M4 6l12 18M16 6L4 24M10 4v22" />
+      <BackPattern dorso={dorso} />
     </svg>
   );
 }

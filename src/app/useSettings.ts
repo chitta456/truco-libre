@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { audio } from '../audio/manager';
 import { loadSound, saveSound, type SoundSettings } from '../audio/settings';
+import { loadInventory, saveInventory, type Inventory } from '../shop';
 import { loadPrefs, savePrefs, type UiPrefs } from '../ui/prefs';
 
-/** Sonido y preferencias: se guardan al cambiar; el audio arranca con el primer toque (regla de los navegadores). */
+/** Sonido, preferencias e inventario (tienda): se guardan al cambiar; el audio arranca con el primer toque (regla de los navegadores). */
 export function useSettings() {
   const [sound, setSound] = useState<SoundSettings>(loadSound);
   const [prefs, setPrefs] = useState<UiPrefs>(loadPrefs);
+  const [inventory, setInventory] = useState<Inventory>(loadInventory);
 
   useEffect(() => {
     saveSound(sound);
@@ -14,6 +16,7 @@ export function useSettings() {
   }, [sound]);
 
   useEffect(() => savePrefs(prefs), [prefs]);
+  useEffect(() => saveInventory(inventory), [inventory]);
 
   useEffect(() => {
     const unlock = () => audio.unlock();
@@ -25,7 +28,7 @@ export function useSettings() {
     };
   }, []);
 
-  return { sound, setSound, prefs, setPrefs };
+  return { sound, setSound, prefs, setPrefs, inventory, setInventory };
 }
 
 /** Un aviso de error que se borra solo a los 4 segundos. */

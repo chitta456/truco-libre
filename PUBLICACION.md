@@ -149,6 +149,10 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
 
 - Candidatas (ya anotadas): cosméticos (mazos, mesas, voces), modo historia, premium con estadísticas/ligas,
   pase de temporada solo cosmético.
+- [x] Tienda e inventario dentro de Personalizar (dic 2026): 6 mazos, 6 dorsos, 6 manteles. Durante la prueba
+      las monedas son infinitas.
+- [ ] Decidir cómo se ganan monedas (partidas, lecciones, logros) y si algunas cosas se pagan con plata.
+- [ ] Antes de cobrar: que lo comprado no se pierda al cambiar de celular (compras de la tienda o cuentas).
 - Los cosméticos se pueden vender como compras únicas con Google Play Billing / compras de Apple, que se
   recuperan solas con la cuenta de la tienda: no hace falta tener cuentas propias para arrancar (sí para tenerlas
   en Android y iPhone a la vez).
