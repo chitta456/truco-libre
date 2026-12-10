@@ -63,7 +63,7 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
 
         <h3>Juego</h3>
         <div className="setting">
-          <label className="switch">
+          <label className="check">
             <input
               type="checkbox"
               checked={prefs.confirmPlay}
@@ -78,7 +78,7 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
             : 'La carta se tira apenas la tocás.'}
         </p>
         <div className="setting">
-          <label className="switch">
+          <label className="check">
             <input type="checkbox" checked={prefs.tips} onChange={(e) => onPrefs({ ...prefs, tips: e.target.checked })} />
             <span>Consejos</span>
           </label>
@@ -107,7 +107,7 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
         <h3>Sonido</h3>
 
         <div className="setting">
-          <label className="switch">
+          <label className="check">
             <input type="checkbox" checked={value.music} onChange={(e) => set({ music: e.target.checked })} />
             <span>Música de fondo</span>
           </label>
@@ -124,7 +124,7 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
         </div>
 
         <div className="setting">
-          <label className="switch">
+          <label className="check">
             <input type="checkbox" checked={value.sfx} onChange={(e) => set({ sfx: e.target.checked })} />
             <span>Efectos de sonido</span>
           </label>
@@ -141,7 +141,7 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
         </div>
 
         <div className="setting">
-          <label className="switch">
+          <label className="check">
             <input type="checkbox" checked={value.voice} onChange={(e) => set({ voice: e.target.checked })} />
             <span>Voz en los cantos</span>
           </label>
@@ -152,7 +152,7 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, onClose }: Prop
         <p className="hint">La voz es la de tu dispositivo: según el celular o navegador puede sonar robótica.</p>
 
         <div className="setting">
-          <label className="switch">
+          <label className="check">
             <input type="checkbox" checked={value.muted} onChange={(e) => set({ muted: e.target.checked })} />
             <span>Silenciar todo</span>
           </label>

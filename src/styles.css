@@ -3800,7 +3800,8 @@ input {
   border-bottom: 1px solid #eee7d6;
 }
 
-.switch {
+/* Casillas de Ajustes (ojo: .switch es el interruptor del inicio, ui/controls.tsx). */
+.check {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -3808,7 +3809,7 @@ input {
   cursor: pointer;
 }
 
-.switch input {
+.check input {
   width: 20px;
   height: 20px;
   accent-color: var(--felt);
