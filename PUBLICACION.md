@@ -16,7 +16,8 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
       servidor TURN que pase los datos. Antes de lanzar:
   - [ ] PeerServer propio (el paquete `peer`; el código ya lee VITE_PEER_HOST/PORT/SECURE).
   - [ ] TURN: coturn en un VPS chico (~USD 5/mes) o un servicio con plan gratis.
-  - [ ] Aviso claro si no conecta ("no se pudo conectar con X, probá con wifi").
+  - [x] Aviso claro si no conecta (dic 2026): sin servidor, "Fijate tu internet"; si la conexión directa no se abre
+        en 12 s, "si alguno usa datos móviles, prueben los dos con wifi" (el TURN propio lo resolvería de verdad).
 - [ ] Política de privacidad (la piden las tiendas aunque no se junten datos). Casi todo queda en el celular; en
       red, el servidor de conexión ve las IP. Publicarla como página en el sitio. Ojo: los reportes de "¿Algo que
       debamos mejorar?" SÍ juntan datos (mensaje, contacto opcional, modelo/navegador, pantalla, idioma, últimas
@@ -55,11 +56,57 @@ relativas (`base: './'`), así que anda tal cual.
       Necesitan una cuenta de Google y un Android.
 - [ ] Ficha de la tienda: nombre (30 caracteres), descripción corta (80) y larga (4000), ícono 512×512, gráfico
       destacado 1024×500, de 2 a 8 capturas de celular (y de tablet si se ofrece). Categoría: Juegos > Cartas.
+      Borrador de textos (dic 2026, con el nombre provisorio): ver "Ficha de la tienda (borrador)" más abajo.
 - [ ] Clasificación de contenido (cuestionario IARC): sin apuestas ni plata en juego, debería quedar apta para todo
       público. Público objetivo: 13+ (si incluye menores de 13 entran las reglas de Familias, más exigentes).
-- [ ] Sección de seguridad de datos: "no se recopilan datos" (si no se agrega nada que los junte).
+- [ ] Sección de seguridad de datos: ya NO es "no se recopilan datos" (están los reportes). Borrador de respuestas
+      en "Seguridad de los datos (borrador)" más abajo. Política de privacidad: public/privacidad.html (se publica en
+      <web>/privacidad.html y hay link en Personalizar); faltan el nombre del responsable y el correo de contacto.
 - [ ] Declaración de "comerciante" (trader): según noticias de nov 2026 hay tiempo hasta el 01/02/2027 para
       responder. Sin cobrar nada, "no comerciante". Verificar en Play Console.
+
+### Ficha de la tienda (borrador)
+
+- Nombre (≤30): "Truco Libre" (provisorio).
+- Descripción corta (78/80): Truco argentino contra la compu, con amigos en red, en equipos y con anotador.
+- Descripción larga (~1300/4000):
+
+> Jugá al truco argentino como en la mesa de siempre: contra la computadora, con amigos o en equipos.
+>
+> • Contra la compu: una rival que piensa sus jugadas, canta y hasta miente. Dos estilos: Calculadora y Pícara.
+> • Con amigos: creá una sala, pasá el código o el link y jueguen cada uno desde su celular, en la misma casa o a
+> distancia.
+> • En equipos: 2 contra 2 y 3 contra 3, con pica-pica, señas a tu compañero y la pregunta de "¿tenés tantos?". Si
+> faltan jugadores, la compu completa la mesa.
+> • Truco completo: envido, real envido, falta envido, truco, retruco, vale cuatro y flor (opcional). A 15 o a 30.
+> • Mazo que se gasta: las cartas que salen no vuelven hasta rearmar el mazo. Una vuelta de tuerca para los que
+> cuentan cartas.
+> • Elección libre: un modo distinto, con las 40 cartas a la vista, para jugar de a dos en el mismo celular.
+> • Anotador: si jugás con cartas de verdad, anotá los puntos con fósforos grandes y la pantalla siempre prendida.
+> • Aprendé a jugar: lecciones cortas y consejos en tu turno que te explican qué conviene y por qué.
+> • Cartas españolas dibujadas, música de milonga y sonidos de la mesa.
+>
+> Sin publicidad, sin cuentas y sin pedir datos. Funciona sin internet contra la compu.
+>
+> ¿Algo que debamos mejorar? Escribinos desde el menú de la partida: leemos todo.
+
+- Categoría: Juegos > Cartas. Etiquetas: truco, cartas, naipes españoles.
+- Falta: gráfico destacado 1024×500 y capturas (se pueden sacar con Playwright cuando el diseño esté cerrado).
+
+### Seguridad de los datos (borrador; confirmar en Play Console al llenarlo)
+
+- ¿Recopila o comparte datos? Sí (solo los reportes que manda el usuario).
+- Tipos, todos "recopilados", opcionales, para "Asistencia de la app"/"Estadísticas y diagnóstico", no compartidos
+  con terceros (Cloudflare y Resend son proveedores que procesan en nombre del desarrollador):
+  - Mensajes en la app / otro contenido generado por el usuario: el texto del reporte.
+  - Información personal > Nombre / Dirección de correo: el contacto, si lo deja.
+  - Información y rendimiento de la app > Diagnóstico / Otros datos de rendimiento: versión, modelo, pantalla,
+    últimas jugadas.
+  - Ubicación aproximada: el país por IP que agrega el servidor. Para no declararlo, sacar el país de
+    server/reportes/worker.js (formatEmail) y volver a pegarlo en Cloudflare.
+- ¿Cifrados en tránsito? Sí (HTTPS). ¿Se pueden borrar a pedido? Sí (por "¿Algo que debamos mejorar?" o el correo).
+- Juego en red: la IP que ven el servidor de conexión y STUN/TURN es para conectar y no se guarda (procesamiento
+  efímero); según la guía de Google eso no se declara, pero confirmarlo.
 
 ## Etapa 3. Lanzamiento en Android
 

@@ -666,6 +666,9 @@ function Customize({ prefs, onPrefs }: { prefs: UiPrefs; onPrefs: (p: UiPrefs) =
           </div>
         </Field>
       </section>
+      <a className="legal-link" href="./privacidad.html">
+        Política de privacidad
+      </a>
     </div>
   );
 }

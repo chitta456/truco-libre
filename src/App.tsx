@@ -101,12 +101,14 @@ export function App() {
         {disconnected && (
           <div className="net-banner" role="status">
             {disconnected}
+            {!lobby && netApi.hint && <small>{netApi.hint}</small>}
           </div>
         )}
 
         {lobby ? (
           <Lobby
             view={lobby}
+            hint={netApi.hint}
             defaultName={prefs.name.trim() || 'Jugador 2'}
             onJoin={(name) => invite && netApi.joinRoom(invite, name)}
             onCancel={() => (invite ? netApi.setInvite(null) : leave())}

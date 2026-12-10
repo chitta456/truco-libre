@@ -34,6 +34,11 @@ async function makePeer(id?: string): Promise<Peer> {
 }
 
 const RETRY_MS = 2500;
+
+/** Avisos cuando la conexión tarda (se sigue intentando solo). */
+export const HINT_SERVER = 'No hay conexión con el servidor del juego. Fijate tu internet: se sigue intentando solo.';
+export const HINT_DIRECT =
+  'No se puede conectar directo con el otro celular. Si alguno usa datos móviles, prueben los dos con wifi.';
 /** Errores de la conexión con el servidor de encuentro: se reintenta solo. */
 const SERVER_ERRORS = new Set(['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected']);
 
@@ -108,6 +113,8 @@ export interface HostCallbacks {
   onReady(token: string): void;
   onBye(token: string): void;
   onFail(message: string): void;
+  /** Aviso mientras la conexión tarda (null = ya está). */
+  onHint?(hint: string | null): void;
 }
 
 /** El que crea la sala: corre el motor y le manda el estado a cada invitado. */
@@ -149,6 +156,7 @@ export class HostSession extends Session {
     this.keepAlive(peer);
     peer.on('open', () => {
       this.retries = 0;
+      this.cb.onHint?.(null);
       this.cb.onOpen(this.code);
     });
     peer.on('connection', (c) => this.accept(c));
@@ -160,6 +168,7 @@ export class HostSession extends Session {
         // Código ocupado: si es una sala nueva se elige otro; si se está retomando (se recargó la página),
         // el servidor tarda unos segundos en liberarlo.
         if (type === 'unavailable-id' && !this.resuming) this.code = randomCode();
+        if (type !== 'unavailable-id' && this.retries >= 1) this.cb.onHint?.(HINT_SERVER);
         if (this.retries++ < 30) this.later(() => void this.open(), type === 'unavailable-id' && !this.resuming ? 0 : 3000);
         else this.cb.onFail('No se pudo abrir la sala. Fijate la conexión a internet.');
       } else if (type === 'browser-incompatible') {
@@ -257,12 +266,15 @@ export interface GuestCallbacks {
   /** No se puede seguir: la sala no existe, está llena o son versiones distintas. */
   onFail(message: string): void;
   onBye(): void;
+  /** Aviso mientras la conexión tarda (null = ya está). */
+  onHint?(hint: string | null): void;
 }
 
 /** El que entra con el código: manda sus jugadas y muestra lo que le manda el anfitrión. */
 export class GuestSession extends Session {
   private everConnected: boolean;
   private attempts = 0;
+  private serverFails = 0;
   private openTimer = 0;
 
   constructor(
@@ -292,7 +304,11 @@ export class GuestSession extends Session {
     }
     this.peer = peer;
     this.keepAlive(peer);
-    peer.on('open', () => this.connect());
+    peer.on('open', () => {
+      this.serverFails = 0;
+      this.cb.onHint?.(null);
+      this.connect();
+    });
     peer.on('error', (err) => {
       if (this.closed || peer !== this.peer) return;
       const type = String(err.type);
@@ -301,6 +317,7 @@ export class GuestSession extends Session {
         if (!this.everConnected && this.attempts >= 2) this.cb.onFail(`No se encontró la sala ${this.code}. Fijate el código.`);
         else this.retry();
       } else if (!peer.open && SERVER_ERRORS.has(type)) {
+        if (++this.serverFails >= 2) this.cb.onHint?.(HINT_SERVER);
         peer.destroy();
         this.peer = null;
         this.later(() => void this.start(), 3000);
@@ -324,7 +341,10 @@ export class GuestSession extends Session {
     clearTimeout(this.openTimer);
     // Si la conexión directa no se abre en un rato, se prueba de nuevo.
     this.openTimer = window.setTimeout(() => {
-      if (c === this.conn && !c.open) this.retry();
+      if (c !== this.conn || c.open) return;
+      // Sin TURN, con datos móviles muchas veces no hay forma de conectarse directo.
+      this.cb.onHint?.(HINT_DIRECT);
+      this.retry();
     }, 12000);
     c.on('open', () => {
       clearTimeout(this.openTimer);
@@ -336,13 +356,19 @@ export class GuestSession extends Session {
       if (!m) return;
       switch (m.t) {
         case 'state':
-          if (!this.everConnected || this.attempts > 0) this.cb.onStatus('connected');
+          if (!this.everConnected || this.attempts > 0) {
+            this.cb.onStatus('connected');
+            this.cb.onHint?.(null);
+          }
           this.everConnected = true;
           this.attempts = 0;
           this.cb.onState(m.state, m.ready, m.seat, m.away);
           break;
         case 'lobby':
-          if (!this.everConnected || this.attempts > 0) this.cb.onStatus('connected');
+          if (!this.everConnected || this.attempts > 0) {
+            this.cb.onStatus('connected');
+            this.cb.onHint?.(null);
+          }
           this.everConnected = true;
           this.attempts = 0;
           this.cb.onLobby(m.lobby);

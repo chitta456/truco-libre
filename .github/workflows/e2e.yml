@@ -1,0 +1,40 @@
+name: Prueba completa en el navegador
+
+# Corre e2e/regress.cjs (toda la app en Chromium, incluido el juego en red con un servidor de encuentro local).
+# No frena la publicación: si falla, avisa con la cruz roja en el commit.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Playwright no está en package.json (en el contenedor de desarrollo viene instalado aparte).
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Compilar apuntando al servidor de encuentro local
+        run: npx vite build --outDir /tmp/e2e
+        env:
+          VITE_PEER_HOST: localhost
+          VITE_PEER_PORT: '9000'
+      - name: Servidores (encuentro y la página)
+        run: |
+          node e2e/mini-peer.cjs > /tmp/peer.log 2>&1 &
+          npx vite preview --outDir /tmp/e2e --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:4173/ && break; sleep 1; done
+      - run: node e2e/regress.cjs

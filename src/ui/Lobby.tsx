@@ -22,9 +22,11 @@ interface Props {
   onStart: () => void;
   /** Sala de equipos: pasar a un invitado al otro equipo. */
   onSwap: (token: string) => void;
+  /** Aviso si la conexión tarda (sin internet, o no se puede conectar directo). */
+  hint?: string | null;
 }
 
-export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap }: Props) {
+export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hint }: Props) {
   const [name, setName] = useState(defaultName);
   const [copied, setCopied] = useState(false);
 
@@ -57,6 +59,11 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap }: 
 
   return (
     <div className="setup lobby">
+      {hint && (
+        <p className="net-hint" role="status">
+          {hint}
+        </p>
+      )}
       {view.kind === 'hosting' && (
         <section className="setup-felt">
           <h2 className="field-label">Sala</h2>

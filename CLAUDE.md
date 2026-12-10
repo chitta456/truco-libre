@@ -108,8 +108,14 @@ Diseño de cartas básico al principio.
   worker.js en "Edit code" del panel, o deploy.sh con un token. Sin el binding LIMITER por ahora. Desde el
   contenedor no se llega a workers.dev (proxy): lo prueba el usuario.
   Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
+- Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
+  HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
+  -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
+- Política de privacidad: public/privacidad.html (borrador; faltan nombre del responsable y correo), link en
+  Personalizar (.legal-link). Textos de la ficha de Play y respuestas de Seguridad de los datos: PUBLICACION.md.
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
   (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).
+  En CI: .github/workflows/e2e.yml en cada push (instala playwright 1.63.0 sin tocar package.json; no frena el deploy).
 - `src/ui/`: React (Home, GameView, TeamView, CardView, Rules, SettingsPanel, Lobby, Lesson, Anotador, TopBar,
   LogModal). GameConfig.ai = { player: 1, style }.
   GameView = todo en una pantalla sin scroll (celular parado: apilado; ancho/acostado: mesa izq, mano/pozo der).
@@ -293,7 +299,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 Sólido: engine/ y ai/ puros (sin DOM ni UI; corren igual en un servidor), con azar por semilla y ~120 tests;
 pocas dependencias; protocolo de red versionado y validado. HECHO (dic 2026): capa de guardado (storage.ts) y App.tsx
 partido en src/app/. Falta: styles.css (~4100 líneas globales, ya dio choques de especificidad y de z-index) -> por
-componente; dos motores (game.ts 1v1 y team.ts) con reglas repetidas; e2e/regress.cjs no corre en CI. La red P2P
+componente; dos motores (game.ts 1v1 y team.ts) con reglas repetidas. (e2e en CI: HECHO dic 2026.) La red P2P
 con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor puro ya se puede correr ahí).
 
 ## Pendientes antes de lanzar la app

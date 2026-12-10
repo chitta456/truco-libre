@@ -40,6 +40,8 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
   const [lobbyInfo, setLobbyInfo] = useState<LobbyInfo | null>(null);
   /** Invitado: lugares de personas que se desconectaron (según el anfitrión). */
   const [awaySeats, setAwaySeats] = useState<number[]>([]);
+  /** Aviso cuando la conexión tarda (sin internet, o no hay forma de conectarse directo). */
+  const [hint, setHint] = useState<string | null>(null);
   const hostRef = useRef<HostSession | null>(null);
   const guestRef = useRef<GuestSession | null>(null);
   /** El invitado mandó una jugada y espera la respuesta (evita mandar dos por un doble toque). */
@@ -84,6 +86,7 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
     hostRef.current = new HostSession(
       {
         onOpen: (code) => updateNet((x) => (x.role !== 'guest' ? { ...x, code } : x)),
+        onHint: setHint,
         onGuest: (name, token) => {
           const x = netRef.current;
           if (x?.role === 'teamHost') return teamGuest(x, name, token);
@@ -317,6 +320,7 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
           updateNet((x) => (x.role === 'guest' ? { ...x, seat: info.you } : x));
         },
         onStatus: (status) => updateNet((x) => (x.role === 'guest' ? { ...x, status } : x)),
+        onHint: setHint,
         onError: (msg) => {
           pendingRef.current = false;
           setError(msg);
@@ -374,6 +378,7 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
     setReady([false, false]);
     setLobbyInfo(null);
     setAwaySeats([]);
+    setHint(null);
     commit(null);
     if (wasNet) commitTeam(null);
     if (message) setError(message);
@@ -418,6 +423,7 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
     : null;
 
   return {
+    hint: net ? hint : null,
     invite,
     setInvite,
     lobbyInfo,
