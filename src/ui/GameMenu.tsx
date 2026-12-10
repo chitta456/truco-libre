@@ -8,11 +8,13 @@ interface Props {
   onSettings: () => void;
   onRules: () => void;
   onLeave: () => void;
+  /** null = no hay a dónde mandar reportes todavía (no se muestra). */
+  onFeedback: (() => void) | null;
   onClose: () => void;
 }
 
 /** Menú de la partida (reemplaza la barra de arriba para dejarle la pantalla a la mesa). */
-export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettings, onRules, onLeave, onClose }: Props) {
+export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettings, onRules, onLeave, onFeedback, onClose }: Props) {
   const then = (f: () => void) => () => {
     onClose();
     f();
@@ -46,6 +48,12 @@ export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettin
             <span aria-hidden="true">❓</span>
             Reglas
           </button>
+          {onFeedback && (
+            <button type="button" className="menu-wide" onClick={then(onFeedback)}>
+              <span aria-hidden="true">💬</span>
+              ¿Algo que debamos mejorar?
+            </button>
+          )}
           <button type="button" className="menu-leave" onClick={then(onLeave)}>
             <span aria-hidden="true">🚪</span>
             {net ? 'Salir de la sala' : 'Nueva partida'}

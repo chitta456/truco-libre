@@ -23,7 +23,9 @@ export type StoreKey =
   | 'sound'
   /** Lecciones hechas. */
   | 'learn'
-  | 'anotador';
+  | 'anotador'
+  /** Reportes que no se pudieron mandar (sin internet): se reintentan solos. */
+  | 'feedback';
 
 const PREFIX = 'truco-libre/v1/';
 const VERSION_KEY = 'truco-libre/version';

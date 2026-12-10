@@ -62,7 +62,7 @@ Diseño de cartas básico al principio.
   pícara de la elección libre ya no quiere un falta envido de mentira (después no hay nada que asustar).
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
-  team, teamconfig, net, home, prefs, sound, learn, anotador; claves reales 'truco-libre/v1/<clave>', las de siempre).
+  team, teamconfig, net, home, prefs, sound, learn, anotador, feedback; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;
   Capacitor: Preferences, porque el sistema puede borrar el localStorage de la WebView). main.tsx hace initStorage()
   antes de mostrar. STORAGE_VERSION + MIGRATIONS para cambios de forma. No usar localStorage directo.
@@ -87,6 +87,19 @@ Diseño de cartas básico al principio.
   Firmado con android/app/debug-prueba.keystore (versionado, clave "android"; NO es la de Play) para que cada APK se
   instale encima del anterior.
   Sin Android SDK en el contenedor: no se compila acá.
+- Reportes "¿Algo que debamos mejorar?" (pedido dic 2026: que el jugador no salga de la app, solo toque Enviar):
+  ítem en el menú de la partida (GameMenu, solo si FEEDBACK_URL no está vacío) -> ui/FeedbackModal.tsx (mensaje,
+  contacto opcional, campo trampa para robots) -> src/feedback.ts hace POST a un Cloudflare Worker
+  (server/reportes/worker.js, un archivo sin dependencias, tests en worker.test.js, deploy.sh con la API de
+  Cloudflare) que lo manda por mail con Resend (gratis: 100/día, 3000/mes; sin dominio propio sale de
+  onboarding@resend.dev y solo llega al mail de la cuenta de Resend). Secretos del Worker RESEND_API_KEY y REPORT_TO
+  (los carga el usuario en el panel; el mail del usuario NUNCA en el repo). Adjunta versión (__APP_VERSION__ de
+  package.json + __BUILD_ID__ = commit, definidos en vite.config.ts), plataforma, userAgent (trae el modelo en
+  Android), pantalla, idioma, modo, mano, red y últimas 8 líneas del log. Sin internet / 429 / 5xx: queda en
+  storage 'feedback' (máx. 20) y se reintenta al abrir y con el evento 'online'. CORS: github.io, https://localhost
+  (Android), capacitor://localhost (iOS), localhost:5173/4173. Límite opcional 3 por minuto por IP (binding LIMITER).
+  VITE_FEEDBACK_URL pisa la dirección (pruebas locales: el Worker corre en Node con un Resend falso).
+  Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
   (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).
 - `src/ui/`: React (Home, GameView, TeamView, CardView, Rules, SettingsPanel, Lobby, Lesson, Anotador, TopBar,

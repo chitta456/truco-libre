@@ -17,8 +17,11 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
   - [ ] PeerServer propio (el paquete `peer`; el código ya lee VITE_PEER_HOST/PORT/SECURE).
   - [ ] TURN: coturn en un VPS chico (~USD 5/mes) o un servicio con plan gratis.
   - [ ] Aviso claro si no conecta ("no se pudo conectar con X, probá con wifi").
-- [ ] Política de privacidad (la piden las tiendas aunque no se junten datos). Hoy no se junta nada: todo queda en
-      el celular (localStorage); en red, el servidor de conexión ve las IP. Publicarla como página en el sitio.
+- [ ] Política de privacidad (la piden las tiendas aunque no se junten datos). Casi todo queda en el celular; en
+      red, el servidor de conexión ve las IP. Publicarla como página en el sitio. Ojo: los reportes de "¿Algo que
+      debamos mejorar?" SÍ juntan datos (mensaje, contacto opcional, modelo/navegador, pantalla, idioma, últimas
+      jugadas, país por IP) y pasan por Cloudflare y Resend: declararlo en la política y en "Seguridad de los datos"
+      de Play (envío opcional, iniciado por el usuario, para soporte/diagnóstico).
 - [ ] (Recomendado) Dominio propio (.com.ar o .com, pocos dólares por año). Sirve para la política de
       privacidad, para que los links de invitación abran la app (Android App Links necesita un archivo en
       la raíz del dominio, cosa que con chitta456.github.io/truco-libre no se puede) y para el TURN.

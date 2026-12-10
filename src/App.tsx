@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getBoot } from './app/boot';
 import { useBackButton } from './app/useBackButton';
 import { useCoach } from './app/useCoach';
@@ -8,9 +8,11 @@ import { useAutosave, useMatch } from './app/useMatch';
 import { useNet } from './app/useNet';
 import { usePlay } from './app/usePlay';
 import { useError, useSettings } from './app/useSettings';
+import { FEEDBACK_URL, flushReports } from './feedback';
 import { HOST } from './net/protocol';
 import { CardStyleContext } from './ui/CardView';
 import { GameMenu } from './ui/GameMenu';
+import { FeedbackModal } from './ui/FeedbackModal';
 import { CoachTip, GameView, configLabel } from './ui/GameView';
 import { Home } from './ui/Home';
 import { LessonView } from './ui/Lesson';
@@ -33,6 +35,7 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   const m = useMatch(boot);
   const netApi = useNet(m, boot, setError);
@@ -41,6 +44,13 @@ export function App() {
   const { coachTurn, advice } = useCoach(m.game, m.net, prefs.tips);
   const { lesson, openLesson, closeLesson } = useLesson(startGuided);
   useAutosave(m, netApi.lobbyInfo);
+  // Reportes que quedaron sin mandar (sin internet): al abrir y cuando vuelve la conexión.
+  useEffect(() => {
+    const flush = () => void flushReports();
+    flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, []);
   // Botón "atrás" de Android: en la sala pregunta si salir; en la partida abre el menú (de ahí se sale).
   useBackButton(() => {
     if (netApi.lobby) {
@@ -165,6 +175,7 @@ export function App() {
             onSettings={() => setShowSettings(true)}
             onRules={() => setShowRules(true)}
             onLeave={play.newGame}
+            onFeedback={FEEDBACK_URL ? () => setShowFeedback(true) : null}
             onClose={() => setShowMenu(false)}
           />
         )}
@@ -173,6 +184,21 @@ export function App() {
           <SettingsPanel value={sound} onChange={setSound} prefs={prefs} onPrefs={setPrefs} onClose={() => setShowSettings(false)} />
         )}
         {showLog && current && <LogModal log={current.log} onClose={() => setShowLog(false)} />}
+        {showFeedback && (
+          <FeedbackModal
+            extra={
+              current
+                ? {
+                    modo: team ? teamConfigLabel(team.config) : configLabel(game!.config),
+                    mano: String(current.hand.number),
+                    red: net ? `sí (${net.role}${net.code ? `, sala ${net.code}` : ''})` : 'no',
+                    'últimas jugadas': current.log.slice(-8).join(' | '),
+                  }
+                : {}
+            }
+            onClose={() => setShowFeedback(false)}
+          />
+        )}
       </div>
     </CardStyleContext.Provider>
   );
