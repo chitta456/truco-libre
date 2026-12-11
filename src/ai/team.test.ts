@@ -89,11 +89,12 @@ describe('IA de equipos: partidas enteras', () => {
     ['3 contra 3 con pica-pica', config(3, { picaPica: true })],
     ['3 contra 3 con flor a 15', config(3, { flor: true, target: 15 })],
   ] as const) {
+    // Partidas enteras: en GitHub Actions a veces pasan los 5 s por defecto (dic 2026 tardó 5,2 s y frenó el deploy).
     it(name, () => {
       const { s, slowest } = selfPlay(cfg as TeamConfig, 3);
       expect(s.winner).not.toBeNull();
       expect(slowest).toBeLessThan(3000);
-    });
+    }, 60_000);
   }
 });
 
