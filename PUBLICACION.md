@@ -11,7 +11,8 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
 - [x] Tutorial "Aprendé a jugar al truco": 5 lecciones + Consejos (dic 2026). Falta probarlo con gente que no sabe jugar.
 - [ ] Pruebas en celulares de verdad (Android gama baja y media, iPhone si hay a mano).
 - [x] Nombre definitivo: **Trucardo** (11/12/2026; antes "Truco Libre"). No aparecieron apps con ese nombre.
-      Falta: marca en INPI (clases 9 y 41).
+      INPI 11/12/2026: sin registros con el nombre idéntico. Falta: búsqueda fonética (paga) y registrar la marca
+      (clases 9 y 41) antes de lanzar o de invertir en publicidad.
 - [ ] **Juego en red confiable.** Hoy usa el servidor gratis de PeerJS (0.peerjs.com): es comunitario y sin
       garantías, y solo sirve para conectar. Con datos móviles muchas conexiones directas fallan y hace falta un
       servidor TURN que pase los datos. Antes de lanzar:

@@ -8,7 +8,8 @@ responsable que dio el usuario para la política). Dominio: **trucardo.com.ar**,
 se renueva cada año, NIC avisa por mail; trucardo.ar también estaba libre y no se sacó). Zona agregada en Cloudflare (plan
 Free, misma cuenta que el Worker) el 11/12/2026; nameservers riya.ns.cloudflare.com y vicky.ns.cloudflare.com
 (se cargan en nic.ar → Delegaciones). Después: web, reportes/cuentas (api.) y correo (Email Routing) en el dominio y marca en INPI
-(clases 9 y 41). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
+(clases 9 y 41; búsqueda por nombre idéntico en portaltramites.inpi.gob.ar → MARCAS → Consultas, 11/12/2026: "No se
+encontraron registros"; falta la fonética y registrarla antes de lanzar). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
 Lo INTERNO sigue con el nombre viejo a propósito (no romper nada): repo y dirección de Pages /truco-libre/,
 proyecto de Firebase truco-libre, Worker truco-libre-reportes, D1 truco-libre, claves 'truco-libre/v1/…', peer id
 'truco-libre-CODE', name de package.json y el APK de prueba truco-libre-prueba.apk (link fijo).
