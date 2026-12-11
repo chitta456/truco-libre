@@ -120,7 +120,7 @@ Diseño de cartas básico al principio.
   por defecto si lo elegido no se tiene). Lo que se usa va en prefs: cardStyle (= id del mazo), dorso, mantel.
   ui/Shop.tsx en Personalizar: Tienda | Inventario, Cartas | Dorsos | Manteles, ficha con muestra y "Comprar por"
   -> "Usar ahora". Ajustes > Aspecto muestra solo los mazos que tenés. Mazos nuevos = el dibujado con otros colores
-  (.card.style-antiguo/acuarela/noche/lujo en styles.css); dorsos: CardBack lee DorsoContext (back-<id>, dibujo
+  (.card.style-antiguo/acuarela/noche/lujo en styles/shop.css); dorsos: CardBack lee DorsoContext (back-<id>, dibujo
   propio en BackPattern); manteles: html[data-mantel] cambia --mesa-hi/--mesa/--mesa-dark/--mesa-texture/
   --mesa-pattern (los usan .game y .sheet; .mantel-swatch para las muestras). Todo local: en red el otro no ve tus
   cosas. Pendiente: ganar monedas (no se decidió cómo), cuentas para no perder lo comprado, más artículos.
@@ -314,8 +314,12 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
 ## Deuda técnica (revisión dic 2026, el usuario preguntó si el código escala)
 Sólido: engine/ y ai/ puros (sin DOM ni UI; corren igual en un servidor), con azar por semilla y ~120 tests;
 pocas dependencias; protocolo de red versionado y validado. HECHO (dic 2026): capa de guardado (storage.ts) y App.tsx
-partido en src/app/. Falta: styles.css (~4100 líneas globales, ya dio choques de especificidad y de z-index) -> por
-componente; dos motores (game.ts 1v1 y team.ts) con reglas repetidas. (e2e en CI: HECHO dic 2026.) La red P2P
+partido en src/app/. HECHO (dic 2026): styles.css partido en src/styles/ (16 archivos por pantalla: base, topbar,
+controls, home, anotador, learn, game, turn, sheets, net, cards, modals, layout, settings, team, shop), importados EN
+ORDEN desde styles/index.css (siguen siendo globales: a igual especificidad gana el que viene después; layout.css pisa
+a game.css en pantallas anchas). Se verificó que el CSS compilado salió idéntico. Para mover reglas entre archivos:
+comparar el conjunto de reglas del CSS compilado antes y después. Falta: dos motores (game.ts 1v1 y team.ts) con
+reglas repetidas. (e2e en CI: HECHO dic 2026.) La red P2P
 con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor puro ya se puede correr ahí).
 
 ## Pendientes antes de lanzar la app

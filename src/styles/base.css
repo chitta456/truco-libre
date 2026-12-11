@@ -1,0 +1,76 @@
+/* Variables (colores, texturas de madera y paño, mantel), base de la página y .app. */
+
+:root {
+  --felt: #17613a;
+  --felt-dark: #0f4428;
+  --wood: #5a3519;
+  --wood-dark: #2e190a;
+  --paper: #fffaf0;
+  --ink: #1f2937;
+  --muted: #6b7280;
+  --p0: #2563eb;
+  --p0-soft: #dbeafe;
+  --p0-light: #93c5fd;
+  --p1: #ea580c;
+  --p1-soft: #ffedd5;
+  --p1-light: #fdba74;
+  --espada: #1d4ed8;
+  --basto: #15803d;
+  --oro: #854d0e;
+  --copa: #b91c1c;
+  --gold: #facc15;
+  --radius: 10px;
+  /* Vetas de madera y pelusa del paño (SVG generado, sin imágenes). */
+  --wood-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.004 0.11' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12 0 0 0 0 0.06 0 0 0 0 0.02 1.9 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23w)'/%3E%3C/svg%3E");
+  --felt-fuzz: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.5 0 0 0 -0.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Mantel de la mesa (paño verde; los otros en [data-mantel], al final). */
+  --mesa-hi: #23804a;
+  --mesa: var(--felt);
+  --mesa-dark: var(--felt-dark);
+  --mesa-texture: var(--felt-fuzz);
+  --mesa-pattern: none;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--wood-dark);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    var(--wood-grain),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.25)),
+    linear-gradient(180deg, #6b4220, #573317 45%, #4a2a12);
+  background-attachment: fixed;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid #d1d5db;
+  background: white;
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.app {
+  max-width: 880px;
+  margin: 0 auto;
+  /* Abierta desde el ícono del iPhone la página va debajo de la barra de estado: se respeta la zona segura. */
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom))
+    max(10px, env(safe-area-inset-left));
+}

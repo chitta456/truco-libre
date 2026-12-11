@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { deviceBackend } from './native';
 import { initStorage } from './storage';
-import './styles.css';
+import './styles/index.css';
 
 // Primero lo guardado (en la app de celular se lee de forma asincrónica), después la pantalla.
 void deviceBackend()

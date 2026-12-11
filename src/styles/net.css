@@ -1,0 +1,183 @@
+/* Juego en red: sala, avisos de conexión. */
+
+/* --- En red --- */
+
+.join-row {
+  display: flex;
+  gap: 8px;
+}
+
+.join-row input {
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  font-weight: 700;
+}
+
+.join-row input::placeholder {
+  letter-spacing: normal;
+  text-transform: none;
+  font-weight: 400;
+}
+
+.join-row button {
+  flex: none;
+}
+
+.room-summary {
+  margin: 0 2px 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #fdf6e3;
+}
+
+.room-code-box {
+  margin: 0 0 4px;
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+
+.room-code-box .field-label {
+  display: block;
+  margin: 0;
+}
+
+.room-code {
+  margin: 2px 0 0;
+  font-size: clamp(2.4rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  /* El espaciado deja aire a la derecha de la última letra: se compensa para que quede centrado. */
+  text-indent: 0.2em;
+  color: #fde68a;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+
+.lobby .ghost-btn {
+  margin-top: 12px;
+}
+
+.lobby-cancel {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.lobby-teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+
+.lobby-team h3 {
+  margin: 0 0 6px 2px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.lobby-team.ours h3 {
+  color: var(--p0-light);
+}
+
+.lobby-team.theirs h3 {
+  color: var(--p1-light);
+}
+
+.lobby-team ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+
+.lobby-team li {
+  display: grid;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-weight: 700;
+  color: #fdf6e3;
+  overflow-wrap: anywhere;
+}
+
+.lobby-team.ours li {
+  border-left: 3px solid var(--p0-light);
+}
+
+.lobby-team.theirs li {
+  border-left: 3px solid var(--p1-light);
+}
+
+.lobby-team li.cpu {
+  color: rgba(253, 246, 227, 0.55);
+  font-weight: 500;
+  font-style: italic;
+}
+
+.lobby-team li.you span {
+  color: #fde68a;
+}
+
+.swap-btn {
+  justify-self: start;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(253, 233, 200, 0.4);
+  background: none;
+  color: #fdf6e3;
+  font-size: 0.72rem;
+}
+
+.setup-felt .waiting {
+  color: rgba(253, 246, 227, 0.75);
+}
+
+.waiting {
+  margin: 12px 0 0;
+  text-align: center;
+  color: var(--muted);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.net-banner {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 0.85rem;
+  text-align: center;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+/* El aviso de por qué tarda no late (se lee mejor quieto). */
+.net-banner small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+}
+
+.net-hint {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fef3c7;
+  color: #78350f;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}

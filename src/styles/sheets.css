@@ -1,0 +1,84 @@
+/* Hojas que suben desde abajo (mazo, menú). */
+
+/* --- Hojas que suben desde abajo (mazo, menú) --- */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  animation: fade 0.2s ease-out;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 720px;
+  color: white;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: var(--mesa-texture), linear-gradient(180deg, var(--mesa-hi), var(--mesa-dark));
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  animation: slide-up 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.deck-sheet .pool-body {
+  flex: none;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  max-height: 50vh;
+}
+
+.menu-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.menu-head strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.menu-head span {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.menu-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.menu-items button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.22);
+  color: white;
+  font-weight: 700;
+  text-align: left;
+}
+
+.menu-items button span {
+  font-size: 1.15rem;
+}
+
+.menu-items .menu-wide {
+  grid-column: 1 / -1;
+}
+
+.menu-items .menu-leave {
+  grid-column: 1 / -1;
+  background: rgba(220, 38, 38, 0.3);
+  border-color: rgba(252, 165, 165, 0.35);
+}

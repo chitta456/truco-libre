@@ -1,0 +1,21 @@
+/*
+ * Estilos de toda la app, uno por pantalla o pieza. EL ORDEN IMPORTA: son globales y, a igual especificidad, gana
+ * el que viene después (por ejemplo layout.css pisa a game.css en pantallas anchas). Para algo nuevo, agregarlo al
+ * archivo de su pantalla; si pisa reglas de otro archivo, que vaya después.
+ */
+@import './base.css';
+@import './topbar.css';
+@import './controls.css';
+@import './home.css';
+@import './anotador.css';
+@import './learn.css';
+@import './game.css';
+@import './turn.css';
+@import './sheets.css';
+@import './net.css';
+@import './cards.css';
+@import './modals.css';
+@import './layout.css';
+@import './settings.css';
+@import './team.css';
+@import './shop.css';

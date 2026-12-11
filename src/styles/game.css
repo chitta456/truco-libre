@@ -1,0 +1,545 @@
+/* Partida: paño, mesa, globos de los cantos, tanteador, fósforos. */
+
+/* --- Pantalla de juego: el paño ocupa toda la pantalla, sin scroll --- */
+
+.app.in-game {
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
+}
+
+.app.in-game .game {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.game {
+  --score-w: 122px;
+  --t-max: 78px;
+  --t-max-h: 11.5dvh;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-areas: 'mesa' 'turn' 'hand';
+  gap: 4px;
+  padding: 8px;
+  border-radius: 20px;
+  color: white;
+  /* El mantel (tienda): ver [data-mantel] al final. */
+  background:
+    var(--mesa-pattern),
+    var(--mesa-texture),
+    radial-gradient(ellipse at 50% 30%, var(--mesa-hi), var(--mesa) 55%, var(--mesa-dark));
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.5),
+    inset 0 4px 22px rgba(0, 0, 0, 0.5),
+    0 0 0 3px #2b1607,
+    0 0 0 4px rgba(255, 220, 170, 0.18),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+}
+
+/* Costura del paño. */
+.game::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+.mesa {
+  grid-area: mesa;
+}
+
+.turn {
+  grid-area: turn;
+}
+
+.hand-panel,
+.pool {
+  grid-area: hand;
+}
+
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* --- Mesa --- */
+
+.mesa {
+  container-type: inline-size;
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.mesa-cards {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 255, 255, 0.11);
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.06), transparent 70%);
+  padding: 6px;
+}
+
+.mesa-grid {
+  --t: min(
+    var(--t-max),
+    var(--t-max-h),
+    calc((100cqw - var(--score-w) - 8px - 15px - (var(--cols) - 1) * 6px) / var(--cols))
+  );
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--t));
+  grid-template-rows: auto 18px auto;
+  align-items: center;
+  justify-items: center;
+  gap: 0 6px;
+}
+
+.slot {
+  border-radius: 8px;
+  position: relative;
+}
+
+.slot .card {
+  display: flex;
+}
+
+.slot.won .card-face {
+  box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(250, 204, 21, 0.55), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+.slot.lost .card-face {
+  filter: brightness(0.72) saturate(0.7);
+}
+
+.slot.completion {
+  display: flex;
+  min-height: calc(var(--t) * 1.5);
+  align-items: center;
+}
+
+.slot.completion .card {
+  width: calc(var(--t) * 0.7);
+}
+
+.slot.completion .card + .card {
+  margin-left: calc(var(--t) * -0.4);
+}
+
+.baza-result {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+}
+
+.baza-label {
+  font-size: 0.62rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.baza-token {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  line-height: 1;
+  color: white;
+  background: rgba(0, 0, 0, 0.35);
+  animation: pop 0.35s cubic-bezier(0.2, 0.8, 0.3, 1.4) backwards;
+}
+
+.baza-token.p0 {
+  background: var(--p0);
+}
+
+.baza-token.p1 {
+  background: var(--p1);
+}
+
+.baza-token.parda {
+  font-weight: 600;
+}
+
+/* Globos de los cantos. */
+.bubble {
+  position: absolute;
+  left: 50%;
+  z-index: 5;
+  max-width: 90%;
+  min-width: 3.4em;
+  text-align: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: #fffdf6;
+  color: #1c1917;
+  font-weight: 900;
+  font-size: clamp(1rem, 4.6vw, 1.35rem);
+  white-space: nowrap;
+  border: 3px solid #1c1917;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  animation: bubble 1.9s ease both;
+}
+
+.bubble-top {
+  top: 10%;
+}
+
+.bubble-bottom {
+  bottom: 10%;
+}
+
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: inherit;
+  border: inherit;
+  border-width: 0 3px 3px 0;
+  border-style: solid;
+  border-color: inherit;
+}
+
+.bubble-top::after {
+  top: -8px;
+  transform: rotate(-135deg);
+}
+
+.bubble-bottom::after {
+  bottom: -8px;
+  transform: rotate(45deg);
+}
+
+.bubble-truco {
+  border-color: #b45309;
+  background: #fde68a;
+}
+
+.bubble-envido {
+  border-color: #6d28d9;
+  background: #ede9fe;
+}
+
+.bubble-flor {
+  border-color: #be185d;
+  background: #fce7f3;
+}
+
+.bubble-yes {
+  border-color: #15803d;
+  background: #dcfce7;
+}
+
+.bubble-no {
+  border-color: #b91c1c;
+  background: #fee2e2;
+}
+
+.bubble-mazo {
+  border-color: #44403c;
+  background: #e7e5e4;
+}
+
+@keyframes bubble {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.3);
+  }
+  10% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1.12);
+  }
+  16% {
+    transform: translateX(-50%) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.92);
+  }
+}
+
+/* --- Tanteador --- */
+
+.score {
+  flex: none;
+  width: var(--score-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(6, 24, 14, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.score-player {
+  border-radius: 10px;
+  padding: 4px 6px 5px;
+  border: 1.5px solid transparent;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+  min-width: 0;
+}
+
+.score-player.active {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.score-player.p0.active {
+  border-color: var(--p0-light);
+  box-shadow: 0 0 12px rgba(147, 197, 253, 0.45);
+}
+
+.score-player.p1.active {
+  border-color: var(--p1-light);
+  box-shadow: 0 0 12px rgba(253, 186, 116, 0.45);
+}
+
+.score-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+
+.score-player.p0 .score-name {
+  color: var(--p0-light);
+}
+
+.score-player.p1 .score-name {
+  color: var(--p1-light);
+}
+
+.badge {
+  flex: none;
+  font-size: 0.58rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 1px 5px;
+}
+
+.score-main {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.score-pts {
+  min-width: 1.3em;
+  font-size: 1.85rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+  animation: bump 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.5) backwards;
+}
+
+.score-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  min-height: 16px;
+  margin-top: 2px;
+}
+
+.tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  white-space: nowrap;
+  animation: pop 0.3s backwards;
+}
+
+.tag-flor {
+  background: #db2777;
+}
+
+.tag-answer {
+  background: #15803d;
+}
+
+.tag-answer.no {
+  background: #b91c1c;
+}
+
+.tag-tell {
+  background: rgba(34, 211, 238, 0.3);
+}
+
+/* Pregunta de tantos de un compañero. */
+.ask-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(34, 211, 238, 0.16);
+  border: 1.5px solid rgba(34, 211, 238, 0.45);
+  font-size: 0.85rem;
+  animation: pop 0.3s backwards;
+}
+
+.ask-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.ask-buttons button {
+  padding: 5px 12px;
+  font-weight: 700;
+}
+
+.thinking {
+  font-size: 0.66rem;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.thinking i {
+  font-style: normal;
+  animation: blink 1.2s infinite;
+}
+
+.thinking i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.thinking i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.backs {
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.backs .card-back {
+  width: 10px;
+  height: 15px;
+}
+
+.backs .card-back + .card-back {
+  margin-left: -3px;
+}
+
+.score-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+
+.chip {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  animation: pop 0.3s backwards;
+}
+
+.chip b {
+  font-weight: 900;
+}
+
+.chip-truco {
+  background: #f59e0b;
+  color: #3b1d00;
+}
+
+.chip-envido {
+  background: #7c3aed;
+}
+
+.chip.pending {
+  animation: pop 0.3s backwards, pulse 1.2s ease-in-out infinite;
+}
+
+.chip.off {
+  opacity: 0.6;
+}
+
+/* Fósforos. */
+.fosforos {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.fosforos-row {
+  display: flex;
+  gap: 1px;
+}
+
+.fosforos.split .buenas {
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  padding-top: 1px;
+}
+
+.fosforo-sq {
+  width: 17px;
+  height: 17px;
+  overflow: visible;
+}
+
+.fosforo-ghost {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 1;
+}
+
+.fosforo-palo {
+  stroke: #f0d9a8;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+
+.fosforo-cabeza {
+  fill: #d43d2a;
+}
+
+.fosforo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: match-in 0.4s cubic-bezier(0.2, 0.8, 0.3, 1.3) backwards;
+}

@@ -1,0 +1,78 @@
+/* Ventanas (.modal), historial y reglas. */
+
+/* --- Historial --- */
+
+.modal-body h2 {
+  margin: 0 0 10px;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  font-size: 1.15rem;
+}
+
+.log-modal ol {
+  margin: 0;
+  padding-left: 22px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* --- Reglas --- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: max(16px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+  /* Arriba de la barra de pestañas (20) y abajo de los avisos de error (30). */
+  z-index: 25;
+}
+
+.modal-body {
+  position: relative;
+  background: var(--paper);
+  border-radius: var(--radius);
+  max-width: 760px;
+  width: 100%;
+  padding: 16px 18px;
+}
+
+.modal-close {
+  position: sticky;
+  top: 0;
+  float: right;
+  border-radius: 999px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+
+.rules {
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.rules h1 {
+  font-size: 1.3rem;
+  margin-top: 0;
+}
+
+.rules h2 {
+  font-size: 1.1rem;
+  margin-top: 1.2em;
+}
+
+.rules table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.rules td,
+.rules th {
+  border: 1px solid #e5e7eb;
+  padding: 3px 8px;
+}
