@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { read, write } from './storage';
 
 /**
- * "¿Algo que debamos mejorar?": el mensaje va a nuestro servidor (Cloudflare Worker, server/reportes/), que lo manda
+ * "¿Algo que debamos mejorar?": el mensaje va a nuestro servidor (Cloudflare Worker, server/src/reportes.js), que lo manda
  * por mail. La app no sabe a qué mail: eso vive en el servidor. La dirección llega al compilar en VITE_FEEDBACK_URL
  * (en GitHub Actions, del secret FEEDBACK_URL; para probar, un servidor local). Vacía = el botón no aparece.
  */

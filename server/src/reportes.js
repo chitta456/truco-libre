@@ -1,5 +1,5 @@
 /**
- * Reportes de "¿Algo que debamos mejorar?" (Cloudflare Worker, un solo archivo sin dependencias).
+ * Reportes de "¿Algo que debamos mejorar?" (parte del Worker de Cloudflare: ver server/README.md).
  *
  * La app hace POST con { message, contact, meta, at, website? } y esto lo manda por mail con Resend.
  * Secretos del Worker (se cargan en Cloudflare, NUNCA en el repo):
@@ -76,7 +76,7 @@ export function formatEmail(r, country) {
   return { subject, text: lines.join('\n') };
 }
 
-function cors(origin) {
+export function cors(origin) {
   /** @type {Record<string, string>} */
   const h = { 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' };
   if (origin && ALLOWED_ORIGINS.includes(origin)) h['Access-Control-Allow-Origin'] = origin;
@@ -139,8 +139,3 @@ export async function handle(request, env, send = fetch) {
   }
   return reply(200, { ok: true }, origin);
 }
-
-export default {
-  /** @param {Request} request @param {any} env */
-  fetch: (request, env) => handle(request, env),
-};

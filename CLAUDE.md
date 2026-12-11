@@ -63,7 +63,7 @@ Diseño de cartas básico al principio.
   pícara de la elección libre ya no quiere un falta envido de mentira (después no hay nada que asustar).
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
-  team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress; claves reales 'truco-libre/v1/<clave>', las de siempre).
+  team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress, account; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;
   Capacitor: Preferences, porque el sistema puede borrar el localStorage de la WebView). main.tsx hace initStorage()
   antes de mostrar. STORAGE_VERSION + MIGRATIONS para cambios de forma. No usar localStorage directo.
@@ -91,8 +91,8 @@ Diseño de cartas básico al principio.
 - Reportes "¿Algo que debamos mejorar?" (pedido dic 2026: que el jugador no salga de la app, solo toque Enviar):
   ítem en el menú de la partida (GameMenu, solo si FEEDBACK_URL no está vacío) -> ui/FeedbackModal.tsx (mensaje,
   contacto opcional, campo trampa para robots) -> src/feedback.ts hace POST a un Cloudflare Worker
-  (server/reportes/worker.js, un archivo sin dependencias, tests en worker.test.js, deploy.sh con la API de
-  Cloudflare) que lo manda por mail con Resend (gratis: 100/día, 3000/mes; sin dominio propio sale de
+  (server/src/reportes.js, tests en reportes.test.js; el Worker es server/worker.js GENERADO, ver Cuentas; deploy.sh
+  con la API de Cloudflare) que lo manda por mail con Resend (gratis: 100/día, 3000/mes; sin dominio propio sale de
   onboarding@resend.dev y solo llega al mail de la cuenta de Resend). Secretos del Worker RESEND_API_KEY y REPORT_TO
   (los carga el usuario en el panel; el mail del usuario NUNCA en el repo). Adjunta versión (__APP_VERSION__ de
   package.json + __BUILD_ID__ = commit, definidos en vite.config.ts), plataforma, userAgent (trae el modelo en
@@ -104,8 +104,8 @@ Diseño de cartas básico al principio.
   un Resend falso. Publicado (dic 2026) desde el panel de Cloudflare: Worker truco-libre-reportes en el workers.dev de
   la cuenta del usuario, que lleva su nombre: NO escribir esa dirección en el repo; el usuario aceptó que vaya dentro
   de la app mientras la prueben amigos y familia, y la quiere sacar más adelante (dominio propio). En esa cuenta está
-  "tera", otro proyecto del usuario: no tocarlo ni cambiar el subdominio. Para actualizar el Worker: pegar
-  worker.js en "Edit code" del panel, o deploy.sh con un token. Sin el binding LIMITER por ahora. Desde el
+  "tera", otro proyecto del usuario: no tocarlo ni cambiar el subdominio. Para actualizar el Worker: `npm run build:server` y pegar
+  server/worker.js en "Edit code" del panel, o deploy.sh con un token. Sin el binding LIMITER por ahora. Desde el
   contenedor no se llega a workers.dev (proxy): lo prueba el usuario.
   Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
 - Mazo en primera (pedido dic 2026 por el formulario de reportes): GameConfig/TeamConfig.mazoEnvido (ausente = sí):
@@ -138,12 +138,30 @@ Diseño de cartas básico al principio.
   Todo local: se puede hacer trampa tocando el localStorage; con cuentas pasa al servidor.
   Más fuentes de monedas decididas: video de publicidad solo si el jugador quiere (AdMob) y comprarlas con plata
   (Play Billing). Las dos después de las cuentas.
-- Cuentas (pedido dic 2026: "si pueden loguearse con Google sería lo más cómodo"): plan recomendado Firebase
-  Authentication (Google; en la app con plugin nativo porque Google bloquea el login dentro de WebViews) + el
-  Worker de Cloudflare con D1 para monedas/inventario/progreso validados en el servidor. Falta que el usuario cree
-  el proyecto de Firebase: CREADO (dic 2026, id truco-libre, plan Spark gratis; no pasar a Blaze, pide tarjeta).
-  Faltan: activar Google en Authentication, apps web y Android, dominio autorizado chitta456.github.io. SHA-1 del APK de prueba (debug-prueba.keystore, alias androiddebugkey):
+- Cuentas (pedido dic 2026: "si pueden loguearse con Google sería lo más cómodo"; implementado dic 2026):
+  Firebase Authentication con Google + el mismo Worker de Cloudflare con D1 (binding DB). Opcional: sin cuenta todo
+  sigue local. Firebase: proyecto truco-libre (plan Spark gratis; no pasar a Blaze, pide tarjeta); config pública
+  en src/account/config.ts (FIREBASE_CONFIG, GOOGLE_WEB_CLIENT_ID 493645088751-318m7…; NO son secretos). App
+  Android con SHA-1 del APK de prueba (debug-prueba.keystore, alias androiddebugkey)
   63:B4:EA:00:FA:7F:05:04:B5:E2:35:D4:D5:08:15:1B:52:93:A3:C5 (la de Play se agrega aparte cuando exista).
+  Cliente: account/auth.ts (Firebase JS 13 con import() perezoso; web signInWithPopup; Android plugin
+  @capgo/capacitor-social-login (Credential Manager, solo webClientId) -> idToken -> signInWithCredential),
+  account/api.ts (POST /cuenta entrar, /cuenta/hechos, /cuenta/compra, DELETE /cuenta; Bearer = ID token de
+  Firebase; ACCOUNTS_URL = FEEDBACK_URL + /cuenta), account/sync.ts (storage 'account' {uid, name, synced, pending
+  (hechos sin mandar, máx. 300), poke}; sync en tandas de 50; withPending muestra servidor + lo pendiente).
+  app/useAccount.ts: useRewards le pasa los hechos nuevos (FactsSink) -> cola -> sync; sincroniza al abrir y con
+  'online'; compras con cuenta las cobra el servidor (Shop onBuy async, "Comprando…"); sesión vencida -> "Volver a
+  entrar". ui/Account.tsx (AccountCard arriba de la tienda en Personalizar: Continuar con Google / Cerrar sesión /
+  Borrar mi cuenta). Se ve solo si hay FEEDBACK_URL.
+  Servidor: server/src/ (TS; index.ts reparte, cuentas.ts, token.ts verifica RS256 con las claves de Google,
+  reportes.js) usa src/rewards.ts y src/shop.ts (cleanProgress/sanitizeFacts/cleanInventory) -> `npm run
+  build:server` genera server/worker.js (versionado; volver a generarlo si cambian reglas de monedas o el server).
+  Tabla cuentas(uid, coins, owned, progress, day, day_coins, version…) se crea sola; versión optimista. Al crear
+  la cuenta importa lo local (monedas hasta 2000). Monedas de partidas topeadas a 500/día; fecha del desafío ±1 día
+  de UTC y nunca para atrás. Sigue confiando en lo que el cliente dice que pasó (validado y topeado): para que sea
+  a prueba de trampas, las partidas tendrían que correr en el servidor. No guarda nombre ni mail. Tests con D1
+  imitado (server/src/testing.ts, node:sqlite) y fakeGoogle. Pendiente del usuario: crear D1, binding DB, pegar
+  worker.js (server/README.md).
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.

@@ -86,7 +86,8 @@ relativas (`base: './'`), así que anda tal cual.
 > • Aprendé a jugar: lecciones cortas y consejos en tu turno que te explican qué conviene y por qué.
 > • Cartas españolas dibujadas, música de milonga y sonidos de la mesa.
 >
-> Sin publicidad, sin cuentas y sin pedir datos. Funciona sin internet contra la compu.
+> Sin publicidad. La cuenta de Google es opcional (para no perder tus monedas y compras al cambiar de celular).
+> Funciona sin internet contra la compu.
 >
 > ¿Algo que debamos mejorar? Escribinos desde el menú de la partida: leemos todo.
 
@@ -95,7 +96,11 @@ relativas (`base: './'`), así que anda tal cual.
 
 ### Seguridad de los datos (borrador; confirmar en Play Console al llenarlo)
 
-- ¿Recopila o comparte datos? Sí (solo los reportes que manda el usuario).
+- ¿Recopila o comparte datos? Sí (los reportes que manda el usuario y, si entra con Google, su cuenta).
+- Cuenta (opcional): Información personal > ID de usuario (el uid de Firebase; nombre y mail los ve la app pero
+  no se guardan en el servidor) y Actividad en la app > Otras acciones (monedas, compras de la tienda, desafíos).
+  Para "Funcionalidad de la app" y "Administración de la cuenta". Firebase (Google) y Cloudflare procesan en
+  nombre del desarrollador. Se puede borrar desde la app (Personalizar → Borrar mi cuenta).
 - Tipos, todos "recopilados", opcionales, para "Asistencia de la app"/"Estadísticas y diagnóstico", no compartidos
   con terceros (Cloudflare y Resend son proveedores que procesan en nombre del desarrollador):
   - Mensajes en la app / otro contenido generado por el usuario: el texto del reporte.
@@ -103,7 +108,7 @@ relativas (`base: './'`), así que anda tal cual.
   - Información y rendimiento de la app > Diagnóstico / Otros datos de rendimiento: versión, modelo, pantalla,
     últimas jugadas.
   - Ubicación aproximada: el país por IP que agrega el servidor. Para no declararlo, sacar el país de
-    server/reportes/worker.js (formatEmail) y volver a pegarlo en Cloudflare.
+    server/src/reportes.js (formatEmail), `npm run build:server` y volver a pegar server/worker.js en Cloudflare.
 - ¿Cifrados en tránsito? Sí (HTTPS). ¿Se pueden borrar a pedido? Sí (por "¿Algo que debamos mejorar?" o el correo).
 - Juego en red: la IP que ven el servidor de conexión y STUN/TURN es para conectar y no se guarda (procesamiento
   efímero); según la guía de Google eso no se declara, pero confirmarlo.
@@ -156,15 +161,20 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
       (si no, nadie pagaría). Hecho lo de jugar (src/rewards.ts, todo local): se arranca con 🪙 300 (lo más barato);
       ganar a 15 = 20, a 30 = 35, a 6 = 10, terminar una perdida = 5; desafíos 40/70/100; logros 50–1000 (~3100 en
       total). Catálogo: ~13 400 en total. Jugando ~30 min por día se junta todo en unos 2 meses. Números para ajustar.
-- [ ] **Cuentas con Google** (pedido: "sería lo más cómodo"). Recomendado: Firebase Authentication (Google) +
-      el Worker de Cloudflare con D1 guardando monedas, inventario y progreso (el servidor valida: si no, las monedas
-      se pueden inventar desde el navegador). En la app hace falta un plugin nativo: Google no deja iniciar sesión
-      dentro de una WebView. Lo tiene que crear el usuario: proyecto de Firebase, activar Google, agregar la app
-      Android com.trucolibre.app con su huella SHA-1 y una app web. Play exige poder **borrar la cuenta**.
+- [x] **Cuentas con Google** (pedido: "sería lo más cómodo"). Hecho (dic 2026): Firebase Authentication (Google)
+      + el Worker de Cloudflare con D1 guardando monedas, inventario y progreso (el servidor valida). En la app, plugin
+      nativo @capgo/capacitor-social-login (Google no deja iniciar sesión dentro de una WebView). Borrar la cuenta:
+      Personalizar → Borrar mi cuenta. Ver server/README.md.
+  - [ ] El usuario: crear la base D1, conectarla al Worker como `DB` y pegar server/worker.js (pasos en
+        server/README.md). Probar el login en la web y en el APK.
+  - [ ] Antes de Play: agregar en Firebase la huella SHA-1 de la firma de Play (Play Console → Integridad de la
+        app) y, si Play lo pide, un link web para pedir el borrado (la versión web con "Borrar mi cuenta" o una
+        sección en privacidad.html).
 - [ ] Video con premio (AdMob, solo en la app, nunca obligatorio). Después de las cuentas.
 - [ ] Comprar monedas (Google Play Billing, validando la compra en el servidor). Después de las cuentas.
-- [ ] Al agregar cuentas y publicidad: cambiar la ficha ("sin publicidad, sin cuentas"), la política de privacidad
-      y las respuestas de Seguridad de los datos.
+- [x] Cuentas: ficha, política de privacidad y Seguridad de los datos actualizadas (dic 2026).
+- [ ] Al agregar publicidad: cambiar la ficha ("sin publicidad"), la política de privacidad y Seguridad de los
+      datos.
 - [ ] Antes de cobrar: que lo comprado no se pierda al cambiar de celular (con las cuentas).
 - Los cosméticos se pueden vender como compras únicas con Google Play Billing / compras de Apple, que se
   recuperan solas con la cuenta de la tienda: no hace falta tener cuentas propias para arrancar (sí para tenerlas

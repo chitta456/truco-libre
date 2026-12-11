@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { emailIn, formatEmail, handle, parseReport } from './worker.js';
+import { emailIn, formatEmail, handle, parseReport } from './reportes.js';
 
 const env = { RESEND_API_KEY: 'k', REPORT_TO: 'yo@ejemplo.com' };
 const good = { message: '  No me dejó cantar envido  ', contact: 'Ana ana@x.com', meta: { version: '0.1.0 (abc)' }, at: '2026-12-10T12:00:00Z' };

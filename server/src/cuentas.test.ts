@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_PROGRESS, type Facts } from '../../src/rewards';
+import { START_COINS } from '../../src/shop';
+import { IMPORT_MAX_COINS, MAX_MATCH_COINS_PER_DAY, challengeDay, handleAccount } from './cuentas';
+import worker from './index';
+import { fakeGoogle, memoryD1 } from './testing';
+
+const ORIGINS = ['https://chitta456.github.io', 'https://localhost'];
+const NOW = Date.parse('2026-12-11T15:00:00Z');
+
+async function setup() {
+  const g = await fakeGoogle();
+  const db = memoryD1();
+  const deps = { keys: g.keys, now: () => NOW };
+  const call = async (method: string, path: string, body?: unknown, uid = 'uid-ana', opts: { token?: string | null; origin?: string } = {}) => {
+    const token = opts.token === undefined ? await g.token(uid, NOW / 1000) : opts.token;
+    const req = new Request(`https://srv.example${path}`, {
+      method,
+      headers: {
+        Origin: opts.origin ?? 'https://localhost',
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const res = await handleAccount(req, { DB: db }, ORIGINS, deps);
+    return { status: res.status, data: (await res.json().catch(() => null)) as any, headers: res.headers };
+  };
+  return { g, db, call };
+}
+
+const win = (key: string, target = 30): Facts => ({ type: 'match', key, won: true, target, exact: false, size: 1, rival: 'calculadora', mine: target, theirs: 10 });
+
+describe('cuentas', () => {
+  it('sin token o con origen desconocido no entra; el preflight responde', async () => {
+    const { call } = await setup();
+    expect((await call('POST', '/cuenta', {}, 'x', { token: null })).status).toBe(401);
+    expect((await call('POST', '/cuenta', {}, 'x', { token: 'basura' })).status).toBe(401);
+    expect((await call('POST', '/cuenta', {}, 'x', { origin: 'https://malo.example' })).status).toBe(403);
+    const pre = await call('OPTIONS', '/cuenta', undefined, 'x', { token: null });
+    expect(pre.status).toBe(204);
+    expect(pre.headers.get('Access-Control-Allow-Headers')).toContain('Authorization');
+    expect(pre.headers.get('Access-Control-Allow-Origin')).toBe('https://localhost');
+  });
+
+  it('sin base de datos avisa', async () => {
+    const g = await fakeGoogle();
+    const req = new Request('https://srv.example/cuenta', { method: 'POST', headers: { Authorization: `Bearer ${await g.token('a', NOW / 1000)}` } });
+    expect((await handleAccount(req, {}, ORIGINS, { keys: g.keys, now: () => NOW })).status).toBe(503);
+  });
+
+  it('la primera vez crea la cuenta con lo del celular (con tope); después devuelve la misma', async () => {
+    const { call } = await setup();
+    const local = { coins: 99_999, owned: ['mantel:azul', 'mantel:no-existe', 7], progress: { stats: { wins: 4 }, claimed: ['win1'] } };
+    const first = await call('POST', '/cuenta', { local });
+    expect(first.status).toBe(200);
+    expect(first.data.created).toBe(true);
+    expect(first.data.state.coins).toBe(IMPORT_MAX_COINS);
+    expect(first.data.state.owned).toEqual(['mantel:azul']);
+    expect(first.data.state.progress.stats.wins).toBe(4);
+    const again = await call('POST', '/cuenta', { local: { coins: 5, owned: [] } });
+    expect(again.data.created).toBe(false);
+    expect(again.data.state.coins).toBe(IMPORT_MAX_COINS);
+    // Otro jugador, sin nada en el celular: las de arranque.
+    const other = await call('POST', '/cuenta', {}, 'uid-beto');
+    expect(other.data.state).toEqual({ coins: START_COINS, owned: [], progress: EMPTY_PROGRESS });
+  });
+
+  it('premios: se cuentan una vez, con tope diario por partidas, y lo inventado no pasa', async () => {
+    const { call } = await setup();
+    await call('POST', '/cuenta', {});
+    const r = await call('POST', '/cuenta/hechos', { facts: [win('a')], date: '2026-12-11', lessons: 0 });
+    expect(r.status).toBe(200);
+    // 35 por ganar a 30 + 50 del logro "Primera victoria".
+    expect(r.data.state.coins).toBe(START_COINS + 35 + 50);
+    expect(r.data.gains.map((x: any) => x.text)).toEqual(['Ganaste la partida', 'Logro: Primera victoria']);
+    const again = await call('POST', '/cuenta/hechos', { facts: [win('a')], date: '2026-12-11' });
+    expect(again.data.state.coins).toBe(r.data.state.coins);
+    // Una partida "ganada" sin llegar a los puntos no vale.
+    const fake = await call('POST', '/cuenta/hechos', { facts: [{ ...win('z'), mine: 3 }], date: '2026-12-11' });
+    expect(fake.data.accepted).toBe(0);
+    // Muchas partidas en un día: no pasa del tope.
+    const many = Array.from({ length: 40 }, (_, i) => win(`m${i}`));
+    const capped = await call('POST', '/cuenta/hechos', { facts: many, date: '2026-12-11' });
+    const fromMatches = capped.data.gains.filter((x: any) => x.text === 'Ganaste la partida').reduce((a: number, x: any) => a + x.coins, 0);
+    expect(fromMatches).toBe(MAX_MATCH_COINS_PER_DAY - 35);
+  });
+
+  it('la fecha de los desafíos no vuelve para atrás ni se va lejos', () => {
+    expect(challengeDay('2026-12-11', '', NOW)).toBe('2026-12-11');
+    expect(challengeDay('2026-12-10', '', NOW)).toBe('2026-12-10');
+    expect(challengeDay('2026-12-10', '2026-12-11', NOW)).toBe('2026-12-11');
+    expect(challengeDay('2027-05-01', '', NOW)).toBe('2026-12-11');
+    expect(challengeDay('cualquiera', '', NOW)).toBe('2026-12-11');
+  });
+
+  it('comprar: descuenta, no alcanza o no existe; comprar dos veces no cobra dos veces', async () => {
+    const { call } = await setup();
+    await call('POST', '/cuenta', {});
+    const ok = await call('POST', '/cuenta/compra', { kind: 'dorso', id: 'azul' });
+    expect(ok.status).toBe(200);
+    expect(ok.data.state).toMatchObject({ coins: START_COINS - 300, owned: ['dorso:azul'] });
+    expect((await call('POST', '/cuenta/compra', { kind: 'dorso', id: 'azul' })).data.state.coins).toBe(START_COINS - 300);
+    const short = await call('POST', '/cuenta/compra', { kind: 'mazo', id: 'lujo' });
+    expect(short.status).toBe(409);
+    expect(short.data.state.owned).toEqual(['dorso:azul']);
+    expect((await call('POST', '/cuenta/compra', { kind: 'mazo', id: 'trucho' })).status).toBe(400);
+  });
+
+  it('borrar la cuenta borra todo', async () => {
+    const { call, db } = await setup();
+    await call('POST', '/cuenta', { local: { coins: 800, owned: ['dorso:oro'] } });
+    expect((await call('DELETE', '/cuenta')).data).toEqual({ ok: true });
+    expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM cuentas').get()).toEqual({ n: 0 });
+    expect((await call('POST', '/cuenta/compra', { kind: 'dorso', id: 'azul' })).status).toBe(404);
+  });
+
+  it('el Worker manda /cuenta a las cuentas y lo demás a los reportes', async () => {
+    const res = await worker.fetch(new Request('https://srv.example/cuenta', { method: 'POST' }), {});
+    expect(res.status).toBe(503);
+    const health = await worker.fetch(new Request('https://srv.example/'), {});
+    expect(await health.json()).toMatchObject({ ok: true });
+  });
+});

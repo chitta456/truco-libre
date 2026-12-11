@@ -16,6 +16,11 @@ const config: CapacitorConfig = {
       insetsHandling: 'native',
       initialViewportFitValueHint: 'cover',
     },
+    // Entrar con Google (cuentas). Solo Google: Facebook trae el permiso AD_ID que Play pide declarar.
+    SocialLogin: {
+      providers: { google: true, facebook: false, apple: false, twitter: false },
+      logLevel: 1,
+    },
   },
 };
 

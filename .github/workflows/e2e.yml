@@ -25,6 +25,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: server/worker.js está al día con server/src
+        run: npm run build:server && git diff --exit-code server/worker.js
       # Playwright no está en package.json (en el contenedor de desarrollo viene instalado aparte).
       - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
       - name: Compilar apuntando al servidor de encuentro local

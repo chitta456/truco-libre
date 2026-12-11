@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getBoot } from './app/boot';
 import { useBackButton } from './app/useBackButton';
 import { useCoach } from './app/useCoach';
@@ -7,7 +7,8 @@ import { useLesson } from './app/useLesson';
 import { useAutosave, useMatch } from './app/useMatch';
 import { useNet } from './app/useNet';
 import { usePlay } from './app/usePlay';
-import { useRewards } from './app/useRewards';
+import { useAccount } from './app/useAccount';
+import { useRewards, type FactsSink } from './app/useRewards';
 import { useError, useSettings } from './app/useSettings';
 import { FEEDBACK_URL, flushReports } from './feedback';
 import { HOST } from './net/protocol';
@@ -52,7 +53,9 @@ export function App() {
   const { coachTurn, advice } = useCoach(m.game, m.net, prefs.tips);
   const { lesson, openLesson, closeLesson } = useLesson(startGuided);
   useAutosave(m, netApi.lobbyInfo);
-  const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null, setInventory);
+  const factsSink: FactsSink = useRef(null);
+  const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null, setInventory, factsSink);
+  const account = useAccount(inventory, setInventory, rewards.progressRef, rewards.replaceProgress, factsSink);
   // Reportes que quedaron sin mandar (sin internet): al abrir y cuando vuelve la conexión.
   useEffect(() => {
     const flush = () => void flushReports();
@@ -167,7 +170,8 @@ export function App() {
             prefs={prefs}
             onPrefs={setPrefs}
             inventory={inventory}
-            onInventory={setInventory}
+            onBuy={account.purchase}
+            account={account}
             progress={rewards.progress}
             onStart={play.start}
             onStartTeam={play.startTeam}

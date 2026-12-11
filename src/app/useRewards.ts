@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { GameState, PlayerId, Seat, TeamState } from '../engine';
 import { applyFacts, gameFacts, loadProgress, saveProgress, teamFacts, today, type Facts, type Gain, type Progress } from '../rewards';
 import { addCoins, type Inventory } from '../shop';
 import { loadDone } from '../ui/lessons';
 
-export interface Toast extends Gain {
+export interface Toast {
   id: number;
+  coins: number;
+  text: string;
 }
 
 let toastId = 0;
+
+/** A quién avisarle lo que pasó (la cuenta, para mandarlo al servidor). gained: hubo premio aunque no haya hechos. */
+export type FactsSink = MutableRefObject<((facts: Facts[], gained: boolean) => void) | null>;
 
 /**
  * Mira la partida en curso y paga lo que se gana: al terminar cada mano y cada partida (sin deshacer dos veces: se
@@ -22,6 +27,7 @@ export function useRewards(
   net: boolean,
   inLesson: boolean,
   setInventory: Dispatch<SetStateAction<Inventory>>,
+  sink: FactsSink,
 ) {
   const [progress, setProgress] = useState<Progress>(loadProgress);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -29,15 +35,21 @@ export function useRewards(
   const prevGame = useRef(game);
   const prevTeam = useRef(team);
 
+  function replaceProgress(p: Progress) {
+    progressRef.current = p;
+    setProgress(p);
+    saveProgress(p);
+  }
+
   function run(facts: Facts[]) {
-    const { progress: next, gains } = applyFacts(progressRef.current, facts, today(), loadDone().length);
+    const fresh = facts.filter((f) => !progressRef.current.seen.includes(f.key));
+    const { progress: next, gains } = applyFacts(progressRef.current, fresh, today(), loadDone().length);
     if (JSON.stringify(next) === JSON.stringify(progressRef.current)) return;
-    progressRef.current = next;
-    setProgress(next);
-    saveProgress(next);
+    replaceProgress(next);
     const coins = gains.reduce((a, g) => a + g.coins, 0);
     if (coins > 0) setInventory((inv) => addCoins(inv, coins));
-    if (gains.length) setToasts((t) => [...t, ...gains.map((g) => ({ ...g, id: ++toastId }))]);
+    if (gains.length) setToasts((t) => [...t, ...gains.map((g: Gain) => ({ coins: g.coins, text: g.text, id: ++toastId }))]);
+    if (fresh.length || gains.length) sink.current?.(fresh, gains.length > 0);
   }
 
   useEffect(() => {
@@ -63,5 +75,5 @@ export function useRewards(
     return () => clearTimeout(t);
   }, [toasts]);
 
-  return { progress, toasts };
+  return { progress, progressRef, replaceProgress, toasts };
 }

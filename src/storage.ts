@@ -29,7 +29,9 @@ export type StoreKey =
   /** Tienda: monedas y lo comprado (lo que se usa va en prefs). */
   | 'inventory'
   /** Desafíos, logros y estadísticas (rewards.ts). */
-  | 'progress';
+  | 'progress'
+  /** Cuenta con Google: quién entró y lo que falta mandar al servidor (account/sync.ts). */
+  | 'account';
 
 const PREFIX = 'truco-libre/v1/';
 const VERSION_KEY = 'truco-libre/version';

@@ -1,4 +1,4 @@
-import { readWith, write } from './storage';
+import { read, write } from './storage';
 
 /**
  * Tienda e inventario (dic 2026). Por ahora todo es cosmético y local: cada uno ve sus cosas (en red el otro no ve
@@ -90,12 +90,18 @@ export function usable(inv: Inventory, kind: ItemKind, id: string | undefined): 
   return item && owns(inv, item) ? item.id : DEFAULT_LOOK[kind];
 }
 
+/** Un inventario armado con lo que se pueda rescatar (sin monedas negativas ni cosas que no existen). */
+export function cleanInventory(raw: unknown, fallback: Inventory = EMPTY_INVENTORY): Inventory {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fallback;
+  const inv = raw as Partial<Record<keyof Inventory, unknown>>;
+  const coins = typeof inv.coins === 'number' && Number.isFinite(inv.coins) && inv.coins >= 0 ? Math.floor(inv.coins) : 0;
+  const keys = new Set(CATALOG.map(keyOf));
+  const owned = Array.isArray(inv.owned) ? inv.owned.filter((k): k is string => typeof k === 'string' && keys.has(k)) : [];
+  return { coins, owned: [...new Set(owned)] };
+}
+
 export function loadInventory(): Inventory {
-  const inv = readWith('inventory', NEW_INVENTORY);
-  return {
-    coins: typeof inv.coins === 'number' && inv.coins >= 0 ? Math.floor(inv.coins) : 0,
-    owned: Array.isArray(inv.owned) ? inv.owned.filter((k): k is string => typeof k === 'string') : [],
-  };
+  return cleanInventory(read('inventory'), NEW_INVENTORY);
 }
 
 export const saveInventory = (inv: Inventory): void => write('inventory', inv);

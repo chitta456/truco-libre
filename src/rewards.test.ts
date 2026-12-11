@@ -23,6 +23,7 @@ import {
   dailyFor,
   gameFacts,
   loadProgress,
+  sanitizeFacts,
   saveProgress,
   teamFacts,
   type Facts,
@@ -216,7 +217,25 @@ describe('premios: monedas, desafíos y logros', () => {
     expect(p.claimed).toEqual(expect.arrayContaining(['falta5', 'e33']));
     expect(p.claimed).not.toContain('e7');
     const r = applyFacts(p, [], DAY, 5);
-    expect(r.gains).toEqual([{ coins: ACHIEVEMENTS.find((a) => a.id === 'lecciones')!.reward, text: 'Logro: Alumno aplicado' }]);
+    expect(r.gains).toEqual([{ coins: ACHIEVEMENTS.find((a) => a.id === 'lecciones')!.reward, text: 'Logro: Alumno aplicado', source: 'achievement' }]);
+  });
+
+  it('lo que manda un cliente se revisa: tipos, rangos y partidas imposibles', () => {
+    const ok = hand({ key: 'h1', envidoWon: true, envidoCalls: ['falta'], tantos: 30, trucoLevel: 2 });
+    const facts = sanitizeFacts([
+      ok,
+      { ...ok, key: 'h2', tantos: 40 },
+      { ...ok, key: 'h3', envidoCalls: ['flor'] },
+      { ...ok, key: '' },
+      match({ key: 'm1' }),
+      match({ key: 'm2', mine: 3 }),
+      match({ key: 'm3', won: false, theirs: 15, mine: 2 }),
+      match({ key: 'm4', rival: 'trucho' as never }),
+      'basura',
+      null,
+    ]);
+    expect(facts.map((f) => f.key)).toEqual(['h1', 'm1', 'm3']);
+    expect(sanitizeFacts('no')).toEqual([]);
   });
 
   it('se guarda y lo roto se limpia', async () => {

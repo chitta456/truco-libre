@@ -1,5 +1,5 @@
 import { envidoOf, type CardId, type EnvidoCall, type GameState, type PlayerId, type Seat, type TeamState } from './engine';
-import { readWith, write } from './storage';
+import { read, write } from './storage';
 
 /**
  * Monedas que se ganan jugando (dic 2026): por partida terminada, desafíos del día (uno fácil, uno medio y uno
@@ -266,6 +266,8 @@ const SEEN_MAX = 60;
 export interface Gain {
   coins: number;
   text: string;
+  /** De dónde salió (el servidor pone un tope por día a lo de las partidas). */
+  source: 'match' | 'daily' | 'achievement';
 }
 
 /**
@@ -296,7 +298,7 @@ export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: n
         if (f.rival === 'red') stats.red++;
         if (f.size === 3) stats.trios++;
       }
-      gains.push({ coins: matchCoins(f), text: f.won ? 'Ganaste la partida' : 'Partida terminada' });
+      gains.push({ coins: matchCoins(f), text: f.won ? 'Ganaste la partida' : 'Partida terminada', source: 'match' });
     }
     for (const c of todays) {
       if (daily.paid.includes(c.id)) continue;
@@ -305,7 +307,7 @@ export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: n
       if (n >= c.goal) {
         daily.paid.push(c.id);
         stats.dailies++;
-        gains.push({ coins: TIER_REWARD[c.tier], text: `Desafío: ${c.text}` });
+        gains.push({ coins: TIER_REWARD[c.tier], text: `Desafío: ${c.text}`, source: 'daily' });
       }
     }
   }
@@ -313,25 +315,82 @@ export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: n
   for (const a of ACHIEVEMENTS) {
     if (claimed.includes(a.id) || stats[a.stat] < a.goal) continue;
     claimed.push(a.id);
-    gains.push({ coins: a.reward, text: `Logro: ${a.title}` });
+    gains.push({ coins: a.reward, text: `Logro: ${a.title}`, source: 'achievement' });
   }
   return { progress: { stats, daily, claimed, seen: seen.slice(-SEEN_MAX) }, gains };
 }
 
-export function loadProgress(): Progress {
-  const p = readWith('progress', EMPTY_PROGRESS);
-  const daily = p.daily && typeof p.daily === 'object' ? p.daily : EMPTY_PROGRESS.daily;
-  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+/** Un progreso armado con lo que se pueda rescatar (lo guardado o lo que manda un cliente). */
+export function cleanProgress(raw: unknown): Progress {
+  const p = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Partial<Record<keyof Progress, unknown>>;
+  const strings = (v: unknown, max: number) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length <= 160).slice(-max) : [];
+  const count = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.floor(v), 1_000_000) : 0);
+  const rawStats = (p.stats && typeof p.stats === 'object' ? p.stats : {}) as Record<string, unknown>;
+  const stats = { ...ZERO_STATS };
+  for (const k of Object.keys(stats) as (keyof Stats)[]) stats[k] = count(rawStats[k]);
+  const d = (p.daily && typeof p.daily === 'object' ? p.daily : {}) as Record<string, unknown>;
+  const done: Record<string, number> = {};
+  if (d.done && typeof d.done === 'object')
+    for (const [k, v] of Object.entries(d.done as Record<string, unknown>)) if (CHALLENGES.some((c) => c.id === k)) done[k] = count(v);
   return {
-    stats: { ...ZERO_STATS, ...(p.stats && typeof p.stats === 'object' ? p.stats : {}) },
+    stats,
     daily: {
-      date: typeof daily.date === 'string' ? daily.date : '',
-      done: daily.done && typeof daily.done === 'object' ? daily.done : {},
-      paid: strings(daily.paid),
+      date: typeof d.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : '',
+      done,
+      paid: strings(d.paid, 3),
     },
-    claimed: strings(p.claimed),
-    seen: strings(p.seen),
+    claimed: strings(p.claimed, ACHIEVEMENTS.length).filter((id) => ACHIEVEMENTS.some((a) => a.id === id)),
+    seen: strings(p.seen, SEEN_MAX),
   };
+}
+
+export function loadProgress(): Progress {
+  return cleanProgress(read('progress'));
+}
+
+/**
+ * Lo que manda un cliente, revisado (el servidor no confía): tipos, rangos y que una partida ganada tenga sentido.
+ * Lo que no cierra se descarta.
+ */
+export function sanitizeFacts(raw: unknown, max = 60): Facts[] {
+  if (!Array.isArray(raw)) return [];
+  const bool = (v: unknown) => v === true;
+  const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
+  const out: Facts[] = [];
+  for (const f of raw.slice(0, max)) {
+    if (!f || typeof f !== 'object') continue;
+    const r = f as Record<string, unknown>;
+    if (typeof r.key !== 'string' || !r.key || r.key.length > 160) continue;
+    if (r.type === 'hand') {
+      const calls = Array.isArray(r.envidoCalls) ? r.envidoCalls : [];
+      if (calls.length > 6 || !calls.every((c) => c === 'envido' || c === 'real' || c === 'falta')) continue;
+      if (!(r.tantos === null || int(r.tantos, 0, 33)) || !int(r.trucoLevel, 0, 3)) continue;
+      const envidoWon = bool(r.envidoWon) && calls.length > 0;
+      out.push({
+        type: 'hand',
+        key: r.key,
+        envidoWon,
+        envidoQuerido: bool(r.envidoQuerido),
+        envidoCalls: calls as EnvidoCall[],
+        tantos: r.tantos as number | null,
+        envidoMine: bool(r.envidoMine),
+        trucoLevel: r.trucoLevel as number,
+        trucoWon: bool(r.trucoWon),
+        noQuiero: bool(r.noQuiero) && bool(r.trucoWon),
+      });
+    } else if (r.type === 'match') {
+      if (!int(r.target, 1, 40) || !int(r.size, 1, 3) || !int(r.mine, 0, 80) || !int(r.theirs, 0, 80)) continue;
+      if (r.rival !== 'calculadora' && r.rival !== 'picara' && r.rival !== 'red') continue;
+      const won = bool(r.won);
+      const exact = bool(r.exact);
+      const target = r.target as number;
+      // Sin "a 6 exacto", el que gana llegó a los puntos.
+      if (!exact && (won ? (r.mine as number) < target : (r.theirs as number) < target)) continue;
+      out.push({ type: 'match', key: r.key, won, target, exact, size: r.size as number, rival: r.rival, mine: r.mine as number, theirs: r.theirs as number });
+    }
+  }
+  return out;
 }
 
 export const saveProgress = (p: Progress): void => write('progress', p);

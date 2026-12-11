@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import type { BuyResult } from '../app/useAccount';
 import {
   CATALOG,
   KIND_TITLE,
-  buy,
   canAfford,
   owns,
   usable,
@@ -83,11 +83,12 @@ interface Props {
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
   inventory: Inventory;
-  onInventory: (inv: Inventory) => void;
+  /** Compra (con cuenta la cobra el servidor). */
+  onBuy: (item: ShopItem) => Promise<BuyResult>;
 }
 
 /** Personalizar: la tienda (comprar) y el inventario (elegir qué usar). Todo cosmético. */
-export function Shop({ prefs, onPrefs, inventory, onInventory }: Props) {
+export function Shop({ prefs, onPrefs, inventory, onBuy }: Props) {
   const [view, setView] = useState<View>('tienda');
   const [kind, setKind] = useState<ItemKind>('mazo');
   const [open, setOpen] = useState<ShopItem | null>(null);
@@ -133,10 +134,7 @@ export function Shop({ prefs, onPrefs, inventory, onInventory }: Props) {
           item={open}
           look={look}
           inventory={inventory}
-          onBuy={() => {
-            const next = buy(inventory, open);
-            if (next) onInventory(next);
-          }}
+          onBuy={() => onBuy(open)}
           onUse={() => onPrefs(equip(prefs, open))}
           onClose={() => setOpen(null)}
         />
@@ -156,11 +154,23 @@ function ItemSheet({
   item: ShopItem;
   look: Record<ItemKind, string>;
   inventory: Inventory;
-  onBuy: () => void;
+  onBuy: () => Promise<BuyResult>;
   onUse: () => void;
   onClose: () => void;
 }) {
   const [bought, setBought] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function doBuy() {
+    setBuying(true);
+    setProblem(null);
+    const r = await onBuy();
+    setBuying(false);
+    if (r === 'ok') setBought(true);
+    else if (r === 'offline') setProblem('Sin conexión: para comprar con tu cuenta hace falta internet.');
+    else if (r === 'error') setProblem('No se pudo comprar. Probá de nuevo en un rato.');
+  }
   const mine = owns(inventory, item);
   const using = look[item.kind] === item.id;
   return (
@@ -181,16 +191,12 @@ function ItemSheet({
             <p className="field-hint">Las monedas se ganan jugando: partidas, desafíos del día y logros (en Jugar › Desafíos).</p>
           </>
         ) : !mine ? (
-          <button
-            type="button"
-            className="gold-btn"
-            onClick={() => {
-              onBuy();
-              setBought(true);
-            }}
-          >
-            Comprar por {priceText(item)}
-          </button>
+          <>
+            <button type="button" className="gold-btn" disabled={buying} onClick={() => void doBuy()}>
+              {buying ? 'Comprando…' : `Comprar por ${priceText(item)}`}
+            </button>
+            {problem && <p className="field-hint item-problem">{problem}</p>}
+          </>
         ) : using ? (
           <button type="button" className="gold-btn" onClick={onClose}>
             Lo estás usando

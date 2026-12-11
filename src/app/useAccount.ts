@@ -1,0 +1,167 @@
+import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { createApi, type AccountState } from '../account/api';
+import { deleteFirebaseUser, idToken, isCancel, signInError, signInWithGoogle, signOutOfGoogle } from '../account/auth';
+import { ACCOUNTS_URL } from '../account/config';
+import { afterSync, loadAccount, queue, saveAccount, sync, withPending, type SavedAccount } from '../account/sync';
+import { today, type Facts, type Progress } from '../rewards';
+import { buy, type Inventory, type ShopItem } from '../shop';
+import { loadDone } from '../ui/lessons';
+import type { FactsSink } from './useRewards';
+
+export type BuyResult = 'ok' | 'short' | 'offline' | 'error';
+
+/** Cómo está la cuenta, para mostrarlo. */
+export type AccountStatus = 'idle' | 'signing' | 'syncing' | 'offline' | 'error';
+
+const api = createApi(ACCOUNTS_URL, idToken);
+
+/**
+ * Cuenta con Google: entrar, salir, borrar; mandar al servidor los premios y cobrar las compras ahí. Sin cuenta
+ * todo sigue local como antes. available = hay servidor (en las pruebas locales sin servidor no se muestra).
+ */
+export function useAccount(
+  inventory: Inventory,
+  setInventory: Dispatch<SetStateAction<Inventory>>,
+  progressRef: MutableRefObject<Progress>,
+  replaceProgress: (p: Progress) => void,
+  sink: FactsSink,
+) {
+  const [account, setAccountState] = useState<SavedAccount | null>(loadAccount);
+  const [status, setStatus] = useState<AccountStatus>('idle');
+  const [message, setMessage] = useState<string | null>(null);
+  /** Hay cuenta guardada pero Google cerró la sesión: hay que volver a entrar. */
+  const [needsLogin, setNeedsLogin] = useState(false);
+  const accRef = useRef(account);
+  const invRef = useRef(inventory);
+  invRef.current = inventory;
+  const running = useRef<Promise<void> | null>(null);
+
+  function setAccount(a: SavedAccount | null) {
+    accRef.current = a;
+    setAccountState(a);
+    saveAccount(a);
+  }
+
+  function show(state: AccountState) {
+    const a = accRef.current;
+    const v = withPending(state, a?.pending ?? [], today(), loadDone().length);
+    setInventory({ coins: v.coins, owned: v.owned });
+    replaceProgress(v.progress);
+  }
+
+  /** Una vuelta con el servidor (si ya hay una en curso, espera esa y hace otra). */
+  function syncNow(): Promise<void> {
+    const job = (running.current ?? Promise.resolve()).then(async () => {
+      if (!accRef.current) return;
+      setStatus('syncing');
+      const r = await sync(
+        () => accRef.current!,
+        () => ({ ...invRef.current, progress: progressRef.current }),
+        api,
+        today,
+        () => loadDone().length,
+      );
+      if (!accRef.current) return;
+      setAccount(afterSync(accRef.current, r));
+      if (r.state) show(r.state);
+      if (r.created === false) setMessage('Listo: se cargó lo que tenías en tu cuenta.');
+      else if (r.created) setMessage('Listo: tus monedas y compras quedaron guardadas en tu cuenta.');
+      if (r.error === 'sesión vencida o inválida' || r.error === 'sin sesión') {
+        setStatus('error');
+        setNeedsLogin(true);
+        setMessage('Se cerró la sesión de Google: volvé a entrar para guardar lo nuevo.');
+      } else setStatus(r.offline ? 'offline' : r.error ? 'error' : 'idle');
+    });
+    running.current = job.catch(() => setStatus('error'));
+    return running.current;
+  }
+
+  // Lo que pasa en las partidas va a la cuenta.
+  sink.current = (facts: Facts[], gained: boolean) => {
+    const a = accRef.current;
+    if (!a) return;
+    setAccount({ ...queue(a, facts), poke: a.poke || (gained && !facts.length) });
+    void syncNow();
+  };
+
+  // Al abrir la app y cuando vuelve internet: trae lo de la cuenta (pudo cambiar en otro celular).
+  useEffect(() => {
+    const refresh = () => {
+      const a = accRef.current;
+      if (!a) return;
+      setAccount({ ...a, poke: true });
+      void syncNow();
+    };
+    refresh();
+    const again = () => refresh();
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function signIn() {
+    setMessage(null);
+    setStatus('signing');
+    try {
+      const user = await signInWithGoogle();
+      const prev = accRef.current;
+      // Volver a entrar con la misma cuenta conserva lo que faltaba mandar.
+      setAccount(prev && prev.uid === user.uid ? { ...prev, name: user.name } : { uid: user.uid, name: user.name, synced: false, pending: [] });
+      setNeedsLogin(false);
+      await syncNow();
+    } catch (e) {
+      setStatus('idle');
+      if (!isCancel(e)) {
+        console.warn('Google', e);
+        setMessage(signInError(e));
+      }
+    }
+  }
+
+  /** Salir: lo de la cuenta queda en la cuenta; en el celular sigue lo último que se vio. */
+  async function signOut() {
+    setMessage(null);
+    await signOutOfGoogle().catch(() => {});
+    setAccount(null);
+    setNeedsLogin(false);
+    setStatus('idle');
+  }
+
+  /** Borra la cuenta del servidor y de Firebase (lo pide Google Play). */
+  async function remove(): Promise<boolean> {
+    setMessage(null);
+    const r = await api.remove();
+    if (!r.ok) {
+      setMessage(r.offline ? 'Sin conexión: probá de nuevo cuando tengas internet.' : 'No se pudo borrar la cuenta. Probá de nuevo.');
+      return false;
+    }
+    await deleteFirebaseUser().catch((e) => console.warn('Borrar usuario de Firebase', e));
+    await signOutOfGoogle().catch(() => {});
+    setAccount(null);
+    setStatus('idle');
+    setMessage('Listo: borramos tu cuenta y todo lo que tenía guardado.');
+    return true;
+  }
+
+  /** Comprar: con cuenta lo cobra el servidor; sin cuenta, en el celular. */
+  async function purchase(item: ShopItem): Promise<BuyResult> {
+    if (!accRef.current) {
+      const next = buy(invRef.current, item);
+      if (!next) return 'short';
+      setInventory(next);
+      return 'ok';
+    }
+    if (!accRef.current.synced) await syncNow();
+    if (!accRef.current?.synced) return 'offline';
+    const r = await api.buy(item.kind, item.id);
+    if (r.ok) {
+      show(r.data.state);
+      return 'ok';
+    }
+    if (r.state) show(r.state);
+    if (r.status === 409) return 'short';
+    return r.offline ? 'offline' : 'error';
+  }
+
+  return { available: !!ACCOUNTS_URL, account, status, message, needsLogin, signIn, signOut, remove, purchase };
+}

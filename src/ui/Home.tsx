@@ -18,6 +18,9 @@ import { Shop } from './Shop';
 import type { Inventory } from '../shop';
 import type { Progress } from '../rewards';
 import { Challenges, DailyStrip } from './Rewards';
+import { AccountCard, type AccountApi } from './Account';
+import type { BuyResult } from '../app/useAccount';
+import type { ShopItem } from '../shop';
 
 /*
  * Pantalla de inicio: pestañas abajo (Jugar, Aprender, Personalizar). En Jugar se elige cómo jugar y cada modo abre
@@ -115,7 +118,8 @@ interface Props {
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
   inventory: Inventory;
-  onInventory: (inv: Inventory) => void;
+  onBuy: (item: ShopItem) => Promise<BuyResult>;
+  account: AccountApi;
   progress: Progress;
   onStart: (config: GameConfig) => void;
   onStartTeam: (config: TeamConfig) => void;
@@ -211,7 +215,7 @@ export function Home(props: Props) {
         {tab === 'anotador' && <Anotador />}
         {tab === 'aprender' && <Learn prefs={prefs} onPrefs={onPrefs} onRules={props.onRules} onLesson={props.onLesson} />}
         {tab === 'personalizar' && (
-          <Customize prefs={prefs} onPrefs={onPrefs} inventory={props.inventory} onInventory={props.onInventory} />
+          <Customize prefs={prefs} onPrefs={onPrefs} inventory={props.inventory} onBuy={props.onBuy} account={props.account} />
         )}
       </div>
 
@@ -657,15 +661,18 @@ function Customize({
   prefs,
   onPrefs,
   inventory,
-  onInventory,
+  onBuy,
+  account,
 }: {
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
   inventory: Inventory;
-  onInventory: (inv: Inventory) => void;
+  onBuy: (item: ShopItem) => Promise<BuyResult>;
+  account: AccountApi;
 }) {
   return (
     <div className="customize">
+      <AccountCard a={account} />
       <section className="setup-felt">
         <Field label="Tu nombre" hint="Es el que ven los demás cuando jugás en red.">
           <input
@@ -678,7 +685,7 @@ function Customize({
           />
         </Field>
       </section>
-      <Shop prefs={prefs} onPrefs={onPrefs} inventory={inventory} onInventory={onInventory} />
+      <Shop prefs={prefs} onPrefs={onPrefs} inventory={inventory} onBuy={onBuy} />
       <a className="legal-link" href="./privacidad.html">
         Política de privacidad
       </a>
