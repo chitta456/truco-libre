@@ -159,15 +159,29 @@ async function leaveGame(p) {
     await sleep(200);
     await p.reload(); await sleep(800);
     check('prefs: nombre guardado', (await get(p, 'prefs'))?.name === 'Ana');
-    // Tienda: comprar un mantel, usarlo y que siga después de recargar.
+    // Monedas de arranque (o más, si alguna partida de arriba pagó algo).
+    check('monedas: se arranca con 300', ((await get(p, 'inventory'))?.coins ?? 0) >= 300);
+    // Desafíos: tres del día y los logros.
+    await p.getByRole('button', { name: 'Jugar', exact: true }).click();
+    await p.getByRole('button', { name: /Desafíos de hoy/ }).click();
+    check('desafíos: tres del día', (await p.locator('.reward-tier').count()) === 3);
+    check('desafíos: logros', (await p.getByText('Primera victoria').count()) === 1);
+    await p.goBack(); await sleep(300);
+    // Tienda: con 450 monedas, comprar un mantel de 400, usarlo y que siga después de recargar; lo caro no alcanza.
+    await p.evaluate((k) => localStorage.setItem(k, JSON.stringify({ coins: 450, owned: [] })), K('inventory'));
+    await p.reload(); await sleep(800);
     await p.getByRole('button', { name: 'Personalizar' }).click();
     await p.getByRole('radio', { name: 'Manteles' }).click();
+    await p.getByRole('button', { name: /Cuero/ }).click();
+    check('tienda: si no alcanza, cuánto falta', (await p.getByRole('button', { name: /Te faltan 🪙 750/ }).isDisabled()) === true);
+    await p.getByRole('button', { name: 'Cerrar' }).click();
     await p.getByRole('button', { name: /Paño azul/ }).click();
     await p.getByRole('button', { name: /Comprar por/ }).click();
     await p.getByRole('button', { name: 'Usar ahora' }).click();
     await sleep(200);
     await p.reload(); await sleep(800);
-    check('tienda: compra guardada', (await get(p, 'inventory'))?.owned?.includes('mantel:azul'));
+    const inv = await get(p, 'inventory');
+    check('tienda: compra guardada y descontada', inv?.owned?.includes('mantel:azul') && inv?.coins === 50);
     check('tienda: mantel en uso', (await p.evaluate(() => document.documentElement.dataset.mantel)) === 'azul');
     check('sonido: guardado', (await get(p, 'sound'))?.muted === false);
     // Elecciones del inicio.

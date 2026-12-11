@@ -16,6 +16,8 @@ import { LESSONS, loadDone, type LessonId } from './lessons';
 import type { UiPrefs } from './prefs';
 import { Shop } from './Shop';
 import type { Inventory } from '../shop';
+import type { Progress } from '../rewards';
+import { Challenges, DailyStrip } from './Rewards';
 
 /*
  * Pantalla de inicio: pestañas abajo (Jugar, Aprender, Personalizar). En Jugar se elige cómo jugar y cada modo abre
@@ -26,7 +28,7 @@ type Variant = 'original' | 'A' | 'C' | 'AC';
 type Size = 1 | 2 | 3;
 type Points = '15' | '30' | '6';
 export type Tab = 'jugar' | 'anotador' | 'aprender' | 'personalizar';
-type Screen = 'menu' | 'compu' | 'amigos' | 'celular';
+type Screen = 'menu' | 'compu' | 'amigos' | 'celular' | 'desafios';
 
 const AI_NAME = 'Computadora';
 /** Nombres de la compu en equipos: compañeros y rivales. */
@@ -114,6 +116,7 @@ interface Props {
   onPrefs: (p: UiPrefs) => void;
   inventory: Inventory;
   onInventory: (inv: Inventory) => void;
+  progress: Progress;
   onStart: (config: GameConfig) => void;
   onStartTeam: (config: TeamConfig) => void;
   onHost: (config: GameConfig) => void;
@@ -176,6 +179,7 @@ export function Home(props: Props) {
     compu: 'Contra la compu',
     amigos: 'Con amigos',
     celular: 'En este celular',
+    desafios: 'Desafíos',
   };
 
   return (
@@ -183,7 +187,11 @@ export function Home(props: Props) {
       <div className="home-body setup">
         {tab === 'jugar' &&
           (screen === 'menu' ? (
-            <PlayMenu onOpen={open} onLearn={() => setTab('aprender')} />
+            <PlayMenu
+              onOpen={open}
+              onLearn={() => setTab('aprender')}
+              strip={<DailyStrip coins={props.inventory.coins} progress={props.progress} onOpen={() => open('desafios')} />}
+            />
           ) : (
             <>
               <div className="screen-head">
@@ -195,6 +203,9 @@ export function Home(props: Props) {
               {screen === 'compu' && <VsCompu c={c} set={set} me={me} {...props} />}
               {screen === 'amigos' && <WithFriends c={c} set={set} me={me} onChangeName={changeName} {...props} />}
               {screen === 'celular' && <SameDevice c={c} set={set} me={me} onStart={props.onStart} />}
+              {screen === 'desafios' && (
+                <Challenges coins={props.inventory.coins} progress={props.progress} onShop={() => setTab('personalizar')} />
+              )}
             </>
           ))}
         {tab === 'anotador' && <Anotador />}
@@ -231,7 +242,7 @@ export function Home(props: Props) {
 
 // --- Jugar ---
 
-function PlayMenu({ onOpen, onLearn }: { onOpen: (s: Screen) => void; onLearn: () => void }) {
+function PlayMenu({ onOpen, onLearn, strip }: { onOpen: (s: Screen) => void; onLearn: () => void; strip: ReactNode }) {
   return (
     <div className="play-menu">
       <div className="hero-fan" aria-hidden="true">
@@ -239,6 +250,7 @@ function PlayMenu({ onOpen, onLearn }: { onOpen: (s: Screen) => void; onLearn: (
           <CardView key={id} id={id} size="table" />
         ))}
       </div>
+      {strip}
       <ModeCard icon="🤖" title="Contra la compu" text="Truco normal o elección libre, de 1 contra 1 a 3 contra 3." onClick={() => onOpen('compu')} />
       <ModeCard icon="👥" title="Con amigos" text="Cada uno en su celular, con un código de sala." onClick={() => onOpen('amigos')} />
       <ModeCard icon="📱" title="En este celular" text="Elección libre de a dos, pasándose el celular." onClick={() => onOpen('celular')} />

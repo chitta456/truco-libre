@@ -63,7 +63,7 @@ Diseño de cartas básico al principio.
   pícara de la elección libre ya no quiere un falta envido de mentira (después no hay nada que asustar).
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
-  team, teamconfig, net, home, prefs, sound, learn, anotador, feedback; claves reales 'truco-libre/v1/<clave>', las de siempre).
+  team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;
   Capacitor: Preferences, porque el sistema puede borrar el localStorage de la WebView). main.tsx hace initStorage()
   antes de mostrar. STORAGE_VERSION + MIGRATIONS para cambios de forma. No usar localStorage directo.
@@ -115,15 +115,33 @@ Diseño de cartas básico al principio.
   "después de un mazo" mostraba solo "Mano 1 · es mano Pedro": el motor SÍ anota el mazo; lo más probable es que
   se haya deshecho la jugada o empezado otra partida antes de mandarlo).
 - Tienda e inventario (pedido dic 2026: "que todos tengan infinitas monedas porque son los que van a probarla"):
-  src/shop.ts (CATALOG: 6 mazos, 6 dorsos, 6 manteles; lo de precio 0 se tiene siempre; UNLIMITED_COINS = true:
-  se ve "🪙 ∞" y comprar no descuenta; storage 'inventory' {coins, owned: ['mantel:azul'…]}; usable() vuelve a lo de
+  src/shop.ts (CATALOG: 6 mazos, 6 dorsos, 6 manteles; lo de precio 0 se tiene siempre; comprar descuenta
+  monedas (hasta dic 2026 fueron infinitas para la prueba); storage 'inventory' {coins, owned: ['mantel:azul'…]}; usable() vuelve a lo de
   por defecto si lo elegido no se tiene). Lo que se usa va en prefs: cardStyle (= id del mazo), dorso, mantel.
   ui/Shop.tsx en Personalizar: Tienda | Inventario, Cartas | Dorsos | Manteles, ficha con muestra y "Comprar por"
   -> "Usar ahora". Ajustes > Aspecto muestra solo los mazos que tenés. Mazos nuevos = el dibujado con otros colores
   (.card.style-antiguo/acuarela/noche/lujo en styles/shop.css); dorsos: CardBack lee DorsoContext (back-<id>, dibujo
   propio en BackPattern); manteles: html[data-mantel] cambia --mesa-hi/--mesa/--mesa-dark/--mesa-texture/
   --mesa-pattern (los usan .game y .sheet; .mantel-swatch para las muestras). Todo local: en red el otro no ve tus
-  cosas. Pendiente: ganar monedas (no se decidió cómo), cuentas para no perder lo comprado, más artículos.
+  cosas. Precios (dic 2026, con monedas reales): mazos 600/800/1200/2000, dorsos 300–1500, manteles 400–1800.
+- Economía (dic 2026; pedido: "que jugar siempre sea accesible, pero que no sea súper sencillo conseguir todo
+  jugando, sino nadie pagaría"; se terminaron las monedas infinitas): src/rewards.ts (puro, con tests):
+  gameFacts/teamFacts sacan lo que pasó al terminar cada mano (envido ganado/querido/cantos/tus tantos, truco
+  querido, no quiero) y cada partida (ganada, puntos, rival calculadora/picara/red); nada en el mismo celular
+  (me null) ni en las lecciones; pica-pica cuenta solo la partida. applyFacts: monedas por partida (matchCoins),
+  3 desafíos del día (dailyFor(fecha local): uno por dificultad de CHALLENGES, 40/70/100) y logros (ACHIEVEMENTS
+  sobre Stats). 'progress' en storage {stats, daily, claimed, seen}: seen = últimas 60 manos contadas (clave número
+  de mano + tus cartas), así deshacer y volver a jugar no paga dos veces. app/useRewards mira m.game/m.team y suma
+  al inventario (+ avisos .toast arriba, 3,2 s). ui/Rewards.tsx: DailyStrip en Jugar (monedas + "x de 3 hechos") ->
+  pantalla 'desafios' de Home; Toasts. START_COINS 300 (alcanza justo para lo más barato); STORAGE_VERSION 2:
+  migración que suma 300 a los inventarios de la prueba (lo comprado queda). La tienda dice "Te faltan 🪙 N".
+  Todo local: se puede hacer trampa tocando el localStorage; con cuentas pasa al servidor.
+  Más fuentes de monedas decididas: video de publicidad solo si el jugador quiere (AdMob) y comprarlas con plata
+  (Play Billing). Las dos después de las cuentas.
+- Cuentas (pedido dic 2026: "si pueden loguearse con Google sería lo más cómodo"): plan recomendado Firebase
+  Authentication (Google; en la app con plugin nativo porque Google bloquea el login dentro de WebViews) + el
+  Worker de Cloudflare con D1 para monedas/inventario/progreso validados en el servidor. Falta que el usuario cree
+  el proyecto de Firebase (no hecho).
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
@@ -192,7 +210,8 @@ código de sala, la compu completa los lugares vacíos; también solo vos con co
 libre" (la libre por equipos necesita reglas nuevas: proponérselas ANTES de implementar); pica-pica "que se elija" al
 crear 3v3; señas con botones, pero eligiendo entre TODAS las señas (no sugerir la seña que corresponde a tus cartas:
 hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-pica [HECHO]; 2) señas [HECHO];
-3) en red con IA en lugares vacíos [HECHO]; 4) elección libre por equipos (proponer reglas primero).
+3) en red con IA en lugares vacíos [HECHO]; 4) elección libre por equipos: el usuario dijo "por ahora no se hace"
+(dic 2026).
 - Red de equipos (NET_VERSION 2): HostMsg 'state' lleva seat y away (asientos desconectados) y ready: boolean[];
   'lobby' {seats (nombre o null = compu), you, summary} antes de empezar. HostSession(cb, {code, tokens, maxGuests})
   multi-invitado (onGuest devuelve false para rechazar; sendState/sendLobby/sendError por token). App: Net

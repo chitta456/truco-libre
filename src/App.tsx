@@ -7,6 +7,7 @@ import { useLesson } from './app/useLesson';
 import { useAutosave, useMatch } from './app/useMatch';
 import { useNet } from './app/useNet';
 import { usePlay } from './app/usePlay';
+import { useRewards } from './app/useRewards';
 import { useError, useSettings } from './app/useSettings';
 import { FEEDBACK_URL, flushReports } from './feedback';
 import { HOST } from './net/protocol';
@@ -19,6 +20,7 @@ import { CoachTip, GameView, configLabel } from './ui/GameView';
 import { Home } from './ui/Home';
 import { LessonView } from './ui/Lesson';
 import { Lobby } from './ui/Lobby';
+import { Toasts } from './ui/Rewards';
 import { LogModal } from './ui/LogModal';
 import { Rules } from './ui/Rules';
 import { SettingsPanel } from './ui/SettingsPanel';
@@ -50,6 +52,7 @@ export function App() {
   const { coachTurn, advice } = useCoach(m.game, m.net, prefs.tips);
   const { lesson, openLesson, closeLesson } = useLesson(startGuided);
   useAutosave(m, netApi.lobbyInfo);
+  const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null, setInventory);
   // Reportes que quedaron sin mandar (sin internet): al abrir y cuando vuelve la conexión.
   useEffect(() => {
     const flush = () => void flushReports();
@@ -165,6 +168,7 @@ export function App() {
             onPrefs={setPrefs}
             inventory={inventory}
             onInventory={setInventory}
+            progress={rewards.progress}
             onStart={play.start}
             onStartTeam={play.startTeam}
             onHost={netApi.hostRoom}
@@ -190,6 +194,7 @@ export function App() {
             onClose={() => setShowMenu(false)}
           />
         )}
+        <Toasts toasts={rewards.toasts} />
         {showRules && <Rules onClose={() => setShowRules(false)} />}
         {showSettings && (
           <SettingsPanel

@@ -149,10 +149,23 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
 
 - Candidatas (ya anotadas): cosméticos (mazos, mesas, voces), modo historia, premium con estadísticas/ligas,
   pase de temporada solo cosmético.
-- [x] Tienda e inventario dentro de Personalizar (dic 2026): 6 mazos, 6 dorsos, 6 manteles. Durante la prueba
-      las monedas son infinitas.
-- [ ] Decidir cómo se ganan monedas (partidas, lecciones, logros) y si algunas cosas se pagan con plata.
-- [ ] Antes de cobrar: que lo comprado no se pierda al cambiar de celular (compras de la tienda o cuentas).
+- [x] Tienda e inventario dentro de Personalizar (dic 2026): 6 mazos, 6 dorsos, 6 manteles.
+- [x] Cómo se ganan monedas (decidido dic 2026): ganando partidas, desafíos (3 del día: fácil, medio y difícil; y
+      logros de una sola vez), mirando un video de publicidad **solo si el jugador quiere**, o comprándolas con
+      plata. Idea del usuario: que jugar siempre alcance para ir comprando, pero que no sea muy fácil tenerlo todo
+      (si no, nadie pagaría). Hecho lo de jugar (src/rewards.ts, todo local): se arranca con 🪙 300 (lo más barato);
+      ganar a 15 = 20, a 30 = 35, a 6 = 10, terminar una perdida = 5; desafíos 40/70/100; logros 50–1000 (~3100 en
+      total). Catálogo: ~13 400 en total. Jugando ~30 min por día se junta todo en unos 2 meses. Números para ajustar.
+- [ ] **Cuentas con Google** (pedido: "sería lo más cómodo"). Recomendado: Firebase Authentication (Google) +
+      el Worker de Cloudflare con D1 guardando monedas, inventario y progreso (el servidor valida: si no, las monedas
+      se pueden inventar desde el navegador). En la app hace falta un plugin nativo: Google no deja iniciar sesión
+      dentro de una WebView. Lo tiene que crear el usuario: proyecto de Firebase, activar Google, agregar la app
+      Android com.trucolibre.app con su huella SHA-1 y una app web. Play exige poder **borrar la cuenta**.
+- [ ] Video con premio (AdMob, solo en la app, nunca obligatorio). Después de las cuentas.
+- [ ] Comprar monedas (Google Play Billing, validando la compra en el servidor). Después de las cuentas.
+- [ ] Al agregar cuentas y publicidad: cambiar la ficha ("sin publicidad, sin cuentas"), la política de privacidad
+      y las respuestas de Seguridad de los datos.
+- [ ] Antes de cobrar: que lo comprado no se pierda al cambiar de celular (con las cuentas).
 - Los cosméticos se pueden vender como compras únicas con Google Play Billing / compras de Apple, que se
   recuperan solas con la cuenta de la tienda: no hace falta tener cuentas propias para arrancar (sí para tenerlas
   en Android y iPhone a la vez).

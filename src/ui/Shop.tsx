@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   CATALOG,
   KIND_TITLE,
-  UNLIMITED_COINS,
   buy,
   canAfford,
   owns,
@@ -105,11 +104,10 @@ export function Shop({ prefs, onPrefs, inventory, onInventory }: Props) {
     <section className="setup-felt shop">
       <div className="shop-head">
         <Chips options={VIEWS} value={view} onChange={setView} />
-        <span className="coins" title="Monedas" aria-label={UNLIMITED_COINS ? 'Monedas infinitas' : `${inventory.coins} monedas`}>
-          🪙 {UNLIMITED_COINS ? '∞' : inventory.coins}
+        <span className="coins" title="Monedas" aria-label={`${inventory.coins} monedas`}>
+          🪙 {inventory.coins}
         </span>
       </div>
-      {UNLIMITED_COINS && <p className="field-hint">Mientras dure la prueba, las monedas son infinitas: comprá lo que quieras.</p>}
       <Chips small options={KINDS} value={kind} onChange={setKind} />
       <div className="shop-grid">
         {items.map((item) => {
@@ -125,7 +123,7 @@ export function Shop({ prefs, onPrefs, inventory, onInventory }: Props) {
             >
               <ItemPreview item={item} look={look} />
               <strong>{item.name}</strong>
-              <span className={`shop-tag ${mine ? '' : 'price'}`}>{tag(item)}</span>
+              <span className={`shop-tag ${mine ? '' : canAfford(inventory, item) ? 'price' : 'price short'}`}>{tag(item)}</span>
             </button>
           );
         })}
@@ -175,11 +173,17 @@ function ItemSheet({
         <h2>{item.name}</h2>
         <p>{item.text}</p>
         {bought && <p className="item-done">¡Es tuyo! Ya está en tu inventario.</p>}
-        {!mine ? (
+        {!mine && !canAfford(inventory, item) ? (
+          <>
+            <button type="button" className="gold-btn" disabled>
+              Te faltan 🪙 {item.price - inventory.coins}
+            </button>
+            <p className="field-hint">Las monedas se ganan jugando: partidas, desafíos del día y logros (en Jugar › Desafíos).</p>
+          </>
+        ) : !mine ? (
           <button
             type="button"
             className="gold-btn"
-            disabled={!canAfford(inventory, item)}
             onClick={() => {
               onBuy();
               setBought(true);

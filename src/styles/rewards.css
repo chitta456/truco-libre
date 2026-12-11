@@ -1,0 +1,195 @@
+/* Monedas, desafíos del día y logros (ui/Rewards.tsx). */
+
+/* En Jugar: monedas + desafíos de hoy. */
+.daily-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  text-align: left;
+  color: #fdf6e3;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 1.5px rgba(243, 217, 139, 0.35);
+}
+
+.daily-strip:active {
+  transform: translateY(1px);
+}
+
+.daily-strip-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.daily-strip-text span {
+  font-size: 0.85rem;
+  color: rgba(253, 233, 200, 0.8);
+}
+
+.daily-strip .mode-go {
+  font-size: 1.5rem;
+}
+
+.rewards-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.rewards-head .coins {
+  font-size: 1.15rem;
+}
+
+.rewards h3.field-label {
+  margin-top: 18px;
+}
+
+.reward-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reward-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.reward-list li.done {
+  opacity: 0.6;
+}
+
+.reward-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.reward-text strong {
+  font-size: 0.95rem;
+}
+
+.reward-text > span:not(.reward-bar):not(.reward-count) {
+  font-size: 0.85rem;
+  color: rgba(253, 233, 200, 0.8);
+}
+
+.reward-tier {
+  flex: none;
+  width: 58px;
+  padding: 3px 0;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #10301e;
+}
+
+.reward-tier.tier-0 {
+  background: #86efac;
+}
+
+.reward-tier.tier-1 {
+  background: #fcd34d;
+}
+
+.reward-tier.tier-2 {
+  background: #fca5a5;
+}
+
+.reward-prize {
+  flex: none;
+  font-weight: 800;
+  color: #fde68a;
+  white-space: nowrap;
+}
+
+.reward-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.reward-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #facc15, #fde68a);
+}
+
+.reward-count {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: rgba(253, 233, 200, 0.8);
+}
+
+.reward-count .reward-bar {
+  flex: 1;
+}
+
+.reward-how {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: rgba(253, 246, 227, 0.9);
+}
+
+/* Lo que no alcanza en la tienda. */
+.shop-tag.price.short {
+  color: rgba(253, 230, 138, 0.55);
+}
+
+/* Avisos de monedas ganadas: arriba, sin tapar toques. */
+.toasts {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 29;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(92vw, 420px);
+  pointer-events: none;
+}
+
+.toast {
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  color: #3b2a06;
+  background: linear-gradient(180deg, #fef3c7, #fde68a);
+  box-shadow:
+    0 2px 0 #a16207,
+    0 6px 16px rgba(0, 0, 0, 0.35);
+  animation: drop-in 0.25s ease-out;
+}
+
+.toast b {
+  margin-right: 4px;
+}
