@@ -141,7 +141,8 @@ Diseño de cartas básico al principio.
 - Cuentas (pedido dic 2026: "si pueden loguearse con Google sería lo más cómodo"): plan recomendado Firebase
   Authentication (Google; en la app con plugin nativo porque Google bloquea el login dentro de WebViews) + el
   Worker de Cloudflare con D1 para monedas/inventario/progreso validados en el servidor. Falta que el usuario cree
-  el proyecto de Firebase (no hecho).
+  el proyecto de Firebase (no hecho). SHA-1 del APK de prueba (debug-prueba.keystore, alias androiddebugkey):
+  63:B4:EA:00:FA:7F:05:04:B5:E2:35:D4:D5:08:15:1B:52:93:A3:C5 (la de Play se agrega aparte cuando exista).
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
