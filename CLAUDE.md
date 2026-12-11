@@ -166,6 +166,10 @@ Diseño de cartas básico al principio.
   decía "Sin conexión"; ahora, si falla con internet, dice "El servidor no responde". Para diagnosticar: el
   conector de Cloudflare de esta sesión puede LEER (workers_get_worker_code truco-libre-reportes,
   d1_databases_list; ahí también está tera-db, que es de tera: no tocarla). No publica código ni bindings.
+  Regla (11/12/2026, la web quedó en blanco en la PC con la cuenta abierta): la app puede ser más nueva que el
+  Worker publicado; withPending (sync.ts) pasa SIEMPRE lo del servidor por cleanInventory/cleanProgress. Un campo
+  nuevo en Progress tiene que tener valor por defecto en cleanProgress. ui/Crash.tsx (CrashGuard en main.tsx): si
+  algo falla al dibujar muestra el error y "Recargar" en vez de una pantalla vacía.
 - Login desde el ícono del iPhone (web app instalada; 11/12/2026 el usuario reportó "Entrando…" para siempre en
   un iPhone 11; en Android anduvo): ahí el popup de Firebase se abre en Safari y no puede devolver el resultado.
   account/handoff.ts: si navigator.standalone, la app abre Google por su cuenta (response_type=id_token, nonce,
