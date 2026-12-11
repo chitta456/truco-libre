@@ -50,6 +50,8 @@ relativas (`base: './'`), así que anda tal cual.
 
 - [ ] Crear la cuenta de desarrollador: **USD 25 una vez**, con DNI/pasaporte y tarjeta a tu nombre, y verificar
       un celular Android con la app Play Console.
+      Decidido (11/12/2026): cuenta PERSONAL con trucardo.app@gmail.com, nombre de desarrollador "Trucardo". El
+      usuario llegó hasta "Qué necesitas…" y paga al día siguiente (cierre de la tarjeta).
   - Cuenta **personal** (lo simple) o de **organización** (pide una empresa con número D-U-N-S). Ver "Decisiones".
 - [ ] **Prueba cerrada obligatoria** (cuentas personales creadas después de nov 2023): **al menos 12 personas
       anotadas durante 14 días seguidos** antes de poder pedir producción. Conviene juntar 15–20 (si alguien se
