@@ -392,6 +392,12 @@ con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor p
   juego. Recomendado y aceptado como lo más simple para él (una persona, poca experiencia): PASE DE TEMPORADA
   (niveles con XP por jugar, camino gratis + premium, comprar niveles). Otras ideas: personajes con voz y versos,
   "Truco Pro" (análisis de partidas con la IA de consejos, estadísticas), peñas y torneos privados.
+  Pase decidido por el usuario: temporadas de ~2 meses (6 por año; uno por mes es mucho para una persona).
+  Diseño acordado en la charla: la config del pase (temporada activa, fechas, niveles, XP, premios) vive en el
+  servidor (Worker) para cambiarla al instante sin revisión de las tiendas (Play: horas a 7 días; Apple: 90% en 48 h;
+  y la gente tarda en actualizar). Los premios nuevos van en la app con 2–3 semanas de anticipación, dormidos hasta
+  la fecha; si los cosméticos se definen como datos (colores/dibujo), pueden llegar sin actualizar. Actualizar el JS
+  por aire (Capacitor live updates) lo permite Play para JS en WebView: opción para más adelante.
 - Requisito previo: cuentas/perfiles (fase 4) para guardar compras. Monetizar recién cuando haya jugadores que vuelvan.
 - Modo competitivo con arenas por copas, cosméticos por arena y medallas al top (pedido dic 2026): ver
   PUBLICACION.md. Necesita servidor que mande (hoy el anfitrión P2P ve todo), cuentas con borrado y gente suficiente
