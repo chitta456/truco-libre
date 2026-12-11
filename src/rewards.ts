@@ -1,4 +1,6 @@
 import { envidoOf, type CardId, type EnvidoCall, type GameState, type PlayerId, type Seat, type TeamState } from './engine';
+import { DAILY_XP, EMPTY_PASS, levelFor, matchXp, seasonAt, type PassProgress } from './pass';
+import { SEASONS } from './seasons';
 import { read, write } from './storage';
 
 /**
@@ -258,23 +260,36 @@ export interface Progress {
   claimed: string[];
   /** Manos y partidas ya contadas (deshacer y volver a jugar no paga dos veces). */
   seen: string[];
+  /** Pase de la temporada en curso (pass.ts). */
+  pass: PassProgress;
 }
 
-export const EMPTY_PROGRESS: Progress = { stats: ZERO_STATS, daily: { date: '', done: {}, paid: [] }, claimed: [], seen: [] };
+export const EMPTY_PROGRESS: Progress = {
+  stats: ZERO_STATS,
+  daily: { date: '', done: {}, paid: [] },
+  claimed: [],
+  seen: [],
+  pass: EMPTY_PASS,
+};
 const SEEN_MAX = 60;
 
 export interface Gain {
   coins: number;
+  /** Artículo ganado (niveles del pase), como 'dorso:beta'. */
+  item?: string;
   text: string;
   /** De dónde salió (el servidor pone un tope por día a lo de las partidas). */
-  source: 'match' | 'daily' | 'achievement';
+  source: 'match' | 'daily' | 'achievement' | 'pass';
 }
 
 /**
- * Suma lo que pasó: estadísticas, desafíos del día y logros. Devuelve el progreso nuevo y lo ganado (el que llama
- * suma las monedas al inventario). lessons = lecciones hechas.
+ * Suma lo que pasó: estadísticas, desafíos del día, logros y el pase de la temporada. Devuelve el progreso nuevo y
+ * lo ganado (el que llama suma monedas y artículos al inventario). lessons = lecciones hechas.
  */
 export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: number): { progress: Progress; gains: Gain[] } {
+  const season = seasonAt(SEASONS, date);
+  // Temporada nueva (o ninguna): el pase arranca de cero.
+  const pass: PassProgress = season && p.pass.season === season.id ? { ...p.pass } : { ...EMPTY_PASS, season: season?.id ?? '' };
   const stats = { ...ZERO_STATS, ...p.stats };
   const daily = p.daily.date === date ? { date, done: { ...p.daily.done }, paid: [...p.daily.paid] } : { date, done: {}, paid: [] };
   const seen = [...p.seen];
@@ -299,6 +314,7 @@ export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: n
         if (f.size === 3) stats.trios++;
       }
       gains.push({ coins: matchCoins(f), text: f.won ? 'Ganaste la partida' : 'Partida terminada', source: 'match' });
+      pass.xp += matchXp(f);
     }
     for (const c of todays) {
       if (daily.paid.includes(c.id)) continue;
@@ -308,6 +324,7 @@ export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: n
         daily.paid.push(c.id);
         stats.dailies++;
         gains.push({ coins: TIER_REWARD[c.tier], text: `Desafío: ${c.text}`, source: 'daily' });
+        pass.xp += DAILY_XP[c.tier];
       }
     }
   }
@@ -317,7 +334,15 @@ export function applyFacts(p: Progress, facts: Facts[], date: string, lessons: n
     claimed.push(a.id);
     gains.push({ coins: a.reward, text: `Logro: ${a.title}`, source: 'achievement' });
   }
-  return { progress: { stats, daily, claimed, seen: seen.slice(-SEEN_MAX) }, gains };
+  if (season) {
+    const reached = levelFor(season, pass.xp);
+    for (let level = pass.level + 1; level <= reached; level++) {
+      const r = season.free[level - 1];
+      gains.push({ coins: r.coins ?? 0, ...(r.item ? { item: r.item } : {}), text: `Pase: nivel ${level}`, source: 'pass' });
+    }
+    pass.level = Math.max(pass.level, reached);
+  } else pass.xp = 0;
+  return { progress: { stats, daily, claimed, seen: seen.slice(-SEEN_MAX), pass }, gains };
 }
 
 /** Un progreso armado con lo que se pueda rescatar (lo guardado o lo que manda un cliente). */
@@ -342,7 +367,18 @@ export function cleanProgress(raw: unknown): Progress {
     },
     claimed: strings(p.claimed, ACHIEVEMENTS.length).filter((id) => ACHIEVEMENTS.some((a) => a.id === id)),
     seen: strings(p.seen, SEEN_MAX),
+    pass: cleanPass(p.pass),
   };
+}
+
+/** El pase guardado: de una temporada que existe, con el nivel que corresponde a su XP como máximo. */
+export function cleanPass(raw: unknown, maxXp = 1_000_000): PassProgress {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const season = SEASONS.find((s) => s.id === r.season);
+  if (!season) return EMPTY_PASS;
+  const xp = typeof r.xp === 'number' && Number.isFinite(r.xp) && r.xp >= 0 ? Math.min(Math.floor(r.xp), maxXp) : 0;
+  const level = typeof r.level === 'number' && Number.isInteger(r.level) ? Math.max(0, Math.min(r.level, levelFor(season, xp))) : 0;
+  return { season: season.id, xp, level };
 }
 
 export function loadProgress(): Progress {

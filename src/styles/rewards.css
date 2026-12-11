@@ -193,3 +193,196 @@
 .toast b {
   margin-right: 4px;
 }
+
+/* Pase de temporada (dic 2026). */
+.pass-strip {
+  margin-bottom: 8px;
+}
+
+.pass-strip.off {
+  opacity: 0.75;
+}
+
+.pass-strip .reward-bar {
+  margin: 4px 0 2px;
+}
+
+.pass-ticket {
+  font-size: 1.6rem;
+}
+
+.pass-level {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-weight: 900;
+  font-size: 1.15rem;
+  color: #3b2a06;
+  background: radial-gradient(circle at 35% 30%, #fff3b0, #facc15 60%, #b7791f);
+  box-shadow: 0 2px 0 #8a5a00;
+}
+
+.pass-level.big {
+  width: 56px;
+  height: 56px;
+  font-size: 1.5rem;
+}
+
+.pass-head h3 {
+  margin: 0 0 4px;
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 1.35rem;
+  color: #f3d98b;
+}
+
+.pass-head p {
+  margin: 0;
+}
+
+.pass-star {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.18), rgba(0, 0, 0, 0.25));
+  box-shadow: inset 0 0 0 1.5px rgba(243, 217, 139, 0.55);
+}
+
+.pass-star .preview {
+  flex: none;
+  width: 120px;
+}
+
+.pass-star > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pass-star strong {
+  font-size: 1.05rem;
+}
+
+.pass-star span:not(.field-label):not(.pass-got) {
+  font-size: 0.85rem;
+  color: rgba(253, 233, 200, 0.85);
+}
+
+.pass-star .link-btn {
+  text-align: left;
+  padding: 0;
+}
+
+.pass-got {
+  font-weight: 800;
+  color: #86efac;
+}
+
+.pass-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.pass-now .reward-bar {
+  margin: 5px 0 3px;
+}
+
+.pass-now .daily-strip-text span {
+  font-size: 0.85rem;
+  color: rgba(253, 233, 200, 0.8);
+}
+
+.pass-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pass-track li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.pass-track li.done {
+  opacity: 0.55;
+}
+
+.pass-track li.next {
+  box-shadow: inset 0 0 0 2px #facc15;
+}
+
+.pass-n {
+  flex: none;
+  width: 28px;
+  font-weight: 900;
+  text-align: center;
+  color: #f3d98b;
+}
+
+.pass-reward {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.pass-reward.coins-only {
+  color: #fde68a;
+}
+
+.pass-reward.item .preview {
+  flex: none;
+  width: 92px;
+  height: 62px;
+}
+
+.pass-reward.item .tile-fan {
+  --t: 32px;
+}
+
+.pass-reward.item .tile-fan .card:nth-child(1) {
+  transform: translateX(-20px) rotate(-12deg);
+}
+
+.pass-reward.item .tile-fan .card:nth-child(3) {
+  transform: translateX(20px) rotate(12deg);
+}
+
+.pass-reward.item .back-fan .card-back {
+  width: 28px;
+  height: 42px;
+}
+
+.pass-reward.item .mantel-swatch .card {
+  --t: 24px;
+}
+
+.pass-reward.item .mantel-swatch .card-back {
+  width: 24px;
+  height: 36px;
+}
+
+.shop-tag.special {
+  color: #c4b5fd;
+}

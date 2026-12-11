@@ -160,12 +160,31 @@ Diseño de cartas básico al principio.
   la cuenta importa lo local (monedas hasta 2000). Monedas de partidas topeadas a 500/día; fecha del desafío ±1 día
   de UTC y nunca para atrás. Sigue confiando en lo que el cliente dice que pasó (validado y topeado): para que sea
   a prueba de trampas, las partidas tendrían que correr en el servidor. No guarda nombre ni mail. Tests con D1
-  imitado (server/src/testing.ts, node:sqlite) y fakeGoogle. Pendiente del usuario: crear D1, binding DB, pegar
-  worker.js (server/README.md). El 11/12/2026 el login con Google ya andaba en la web, pero el Worker publicado
+  imitado (server/src/testing.ts, node:sqlite) y fakeGoogle. D1 + binding DB + worker.js: los hizo el usuario el
+  11/12/2026 y anda en la web (falta probar el APK). Antes de eso, el 11/12/2026 el login con Google ya andaba en la web, pero el Worker publicado
   seguía siendo el viejo (sin /cuenta: el preflight no deja pasar Authorization) y no había base truco-libre. La app
   decía "Sin conexión"; ahora, si falla con internet, dice "El servidor no responde". Para diagnosticar: el
   conector de Cloudflare de esta sesión puede LEER (workers_get_worker_code truco-libre-reportes,
   d1_databases_list; ahí también está tera-db, que es de tera: no tocarla). No publica código ni bindings.
+- Pase de temporada (dic 2026; pedido: "camino gratis de prueba" + reglas para armar los próximos y lanzar con
+  varios ya hechos). Metodología completa: PASES.md (leerla antes de crear una temporada). src/pass.ts (puro, lo usa
+  también el servidor): PASS_LEVELS 30, matchXp (15/30/6 = 15/30/6, ganar x2), DAILY_XP [40,60,80], Season {id,
+  name, short, theme, start, end (excluido), levelXp 300, free[30], premium?, star?, items}, seasonAt/levelFor/
+  freeItemsUpTo/unlockText. src/seasons/: un archivo por temporada (t0-beta.ts = modelo; tools.ts track()), lista en
+  index.ts (NUNCA borrar una pasada: sus artículos siguen en el inventario). src/looks.ts: los cosméticos de
+  temporada son DATOS (DeckLook = colores del dibujado por palo + sello; DorsoLook = colores + dibujo de
+  DORSO_PATTERNS; MantelLook = 3 tonos + textura + dibujo) -> variables CSS (deckVars/dorsoVars/mantelVars; reglas
+  .deck-data/.back-data en styles/shop.css); validLook los valida en pass.test.ts. shop.ts: CATALOG = STORE (lo que
+  se vende) + artículos de temporadas (price 0 + unlock = cómo se consigue; forSale() false, buy y el servidor los
+  rechazan). rewards.ts: Progress.pass {season, xp, level}; applyFacts suma XP y paga cada nivel una vez (Gain con
+  item, source 'pass'); al cambiar de temporada vuelve a 0; sin temporada activa no suma. UI: ui/Pass.tsx
+  (PassStrip arriba de los desafíos en Jugar -> pantalla 'pase' de Home: estrella, nivel, camino gratis, cómo se
+  gana). Servidor (cuentas.ts): recalcula XP/niveles y entrega los artículos; al crear cuenta topea la XP importada
+  a 3000 y rearma los artículos de temporada desde el nivel. Regalo de la beta: BETA_GIFT 'mazo:fundador' (estrella
+  de la T0, "Fundador", sello FUNDADOR abajo a la izquierda) lo da el servidor al entrar con Google salvo variable
+  del Worker REGALO_FUNDADOR = "no" (cortarlo al lanzar; decisión del usuario: "hasta que lo corte yo"). Premium:
+  propuesto en PASES.md, sin implementar (necesita Play Billing). Config remota de temporadas (bajarlas del
+  servidor sin actualizar la app): pensada, postergada; hoy van en la app y en worker.js.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
@@ -389,7 +408,9 @@ con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor p
 - Monetización más allá de lo estético (dic 2026, el usuario la ve "poco llamativa" al lado de Clash Royale):
   en el truco clásico no se puede mejorar/desbloquear cartas (la jerarquía ES el reglamento; sería pay-to-win).
   Solo cabría en un modo aparte "con poderes" (comodines que suben de nivel, ranked propio): parqueado, es otro
-  juego. Recomendado y aceptado como lo más simple para él (una persona, poca experiencia): PASE DE TEMPORADA
+  juego. Ideas del usuario para ese MODO EXTRA, "para mucho más adelante" (dic 2026): 2 comodines por partida
+  (sacar/cambiar cartas, bajarle un nivel a la carta del rival) y personajes con habilidades (más chances de
+  tener tantos, o de recibir cartas altas para el truco). Nunca en el truco clásico ni en su ranked. Recomendado y aceptado como lo más simple para él (una persona, poca experiencia): PASE DE TEMPORADA
   (niveles con XP por jugar, camino gratis + premium, comprar niveles). Otras ideas: personajes con voz y versos,
   "Truco Pro" (análisis de partidas con la IA de consejos, estadísticas), peñas y torneos privados.
   Pase decidido por el usuario: temporadas de ~2 meses (6 por año; uno por mes es mucho para una persona).

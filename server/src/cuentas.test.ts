@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_PROGRESS, type Facts } from '../../src/rewards';
 import { START_COINS } from '../../src/shop';
-import { IMPORT_MAX_COINS, MAX_MATCH_COINS_PER_DAY, challengeDay, handleAccount } from './cuentas';
+import { BETA_GIFT, IMPORT_MAX_COINS, IMPORT_MAX_PASS_XP, MAX_MATCH_COINS_PER_DAY, challengeDay, handleAccount } from './cuentas';
 import worker from './index';
 import { fakeGoogle, memoryD1 } from './testing';
 
 const ORIGINS = ['https://chitta456.github.io', 'https://localhost'];
 const NOW = Date.parse('2026-12-11T15:00:00Z');
 
-async function setup() {
+/** Por defecto sin el regalo de la beta (tiene su propia prueba). */
+async function setup(env: { REGALO_FUNDADOR?: string } = { REGALO_FUNDADOR: 'no' }) {
   const g = await fakeGoogle();
   const db = memoryD1();
   const deps = { keys: g.keys, now: () => NOW };
@@ -23,7 +24,7 @@ async function setup() {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const res = await handleAccount(req, { DB: db }, ORIGINS, deps);
+    const res = await handleAccount(req, { DB: db, ...env }, ORIGINS, deps);
     return { status: res.status, data: (await res.json().catch(() => null)) as any, headers: res.headers };
   };
   return { g, db, call };
@@ -129,6 +130,52 @@ describe('cuentas', () => {
     expect((await call('DELETE', '/cuenta')).data).toEqual({ ok: true });
     expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM cuentas').get()).toEqual({ n: 0 });
     expect((await call('POST', '/cuenta/compra', { kind: 'dorso', id: 'azul' })).status).toBe(404);
+  });
+
+  it('regalo de la beta: el mazo Fundador al entrar (nuevas y existentes) hasta que se apaga', async () => {
+    const on = await setup({});
+    expect((await on.call('POST', '/cuenta', {})).data.state.owned).toContain(BETA_GIFT);
+    // Una cuenta que ya existía sin el regalo lo recibe al volver a entrar o al sincronizar.
+    const off = await setup();
+    await off.call('POST', '/cuenta', {}, 'beto');
+    expect((await off.call('POST', '/cuenta', {}, 'beto')).data.state.owned).not.toContain(BETA_GIFT);
+    const later = await setup({});
+    await later.call('POST', '/cuenta', {}, 'caro');
+    expect((await later.call('POST', '/cuenta/hechos', { facts: [], date: '2026-12-11' }, 'caro')).data.state.owned).toContain(BETA_GIFT);
+    // Con REGALO_FUNDADOR = no ya no se da.
+    const ended = await setup({ REGALO_FUNDADOR: ' No ' });
+    expect((await ended.call('POST', '/cuenta', {})).data.state.owned).toEqual([]);
+  });
+
+  it('lo de temporada no se compra ni se trae del celular sin el nivel del pase', async () => {
+    const { call } = await setup();
+    expect((await call('POST', '/cuenta/compra', { kind: 'mazo', id: 'fundador' })).status).toBe(400);
+    // Trae un dorso de la tienda y uno del pase (nivel 15) diciendo que está en el nivel 20 con mucha XP.
+    const local = {
+      coins: 100,
+      owned: ['dorso:azul', 'dorso:beta', 'mazo:fundador', 'mantel:beta'],
+      progress: { ...EMPTY_PROGRESS, pass: { season: 't0', xp: 99_999, level: 30 } },
+    };
+    const r = (await call('POST', '/cuenta', { local })).data.state;
+    // La XP se trae con tope (10 niveles): no alcanza para el dorso del nivel 15 ni el mantel del 30.
+    expect(r.progress.pass).toEqual({ season: 't0', xp: IMPORT_MAX_PASS_XP, level: 10 });
+    expect(r.owned).toEqual(['dorso:azul']);
+  });
+
+  it('subir de nivel en el pase da el premio (monedas o artículo) en el servidor', async () => {
+    const { call } = await setup();
+    await call('POST', '/cuenta', { local: { coins: 0, owned: [], progress: EMPTY_PROGRESS } });
+    // 10 partidas ganadas a 30 = 600 XP = nivel 2 (50 + 50 monedas del pase).
+    const facts = Array.from({ length: 10 }, (_, i) => win(`p${i}`));
+    const r = (await call('POST', '/cuenta/hechos', { facts, date: '2026-12-11' })).data;
+    // 600 de las partidas (+ los desafíos del día que se cumplan con eso).
+    expect(r.state.progress.pass).toMatchObject({ season: 't0', level: 2 });
+    expect(r.gains.filter((g: { text: string }) => g.text.startsWith('Pase'))).toHaveLength(2);
+    // Llegar al 15 (4500 XP) da el dorso de la temporada.
+    await call('POST', '/cuenta/hechos', { facts: Array.from({ length: 50 }, (_, i) => win(`q${i}`)), date: '2026-12-12' });
+    const r2 = (await call('POST', '/cuenta/hechos', { facts: Array.from({ length: 15 }, (_, i) => win(`r${i}`)), date: '2026-12-12' })).data;
+    expect(r2.state.progress.pass.level).toBe(15);
+    expect(r2.state.owned).toContain('dorso:beta');
   });
 
   it('el Worker manda /cuenta a las cuentas y lo demás a los reportes', async () => {

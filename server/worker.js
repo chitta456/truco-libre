@@ -1,4 +1,39 @@
 // ARCHIVO GENERADO con `npm run build:server` desde server/src/. No editarlo: se pega entero en el panel de Cloudflare.
+/** XP por partida terminada: ganar da el doble. A 30 vale el doble que a 15; a 6 exacto, menos (es corta). */
+function matchXp(f) {
+	const base = f.exact ? 6 : f.target >= 30 ? 30 : 15;
+	return f.won ? base * 2 : base;
+}
+/** XP por desafío del día cumplido (fácil, medio, difícil). */
+var DAILY_XP = [
+	40,
+	60,
+	80
+];
+var EMPTY_PASS = {
+	season: "",
+	xp: 0,
+	level: 0
+};
+var levelFor = (season, xp) => Math.min(30, Math.floor(xp / season.levelXp));
+/** La temporada de una fecha, de una lista (o null si no hay ninguna en curso). */
+function seasonAt(list, date) {
+	return list.find((s) => s.start <= date && date < s.end) ?? null;
+}
+/** Los artículos del camino gratis hasta un nivel (al crear una cuenta con progreso del celular). */
+function freeItemsUpTo(season, level) {
+	return season.free.slice(0, level).flatMap((r) => r.item ? [r.item] : []);
+}
+/** Cómo se consigue cada artículo de una temporada (el texto que muestra la tienda). */
+function unlockText(season, kind, id) {
+	const key = `${kind}:${id}`;
+	if (season.star?.item === key) return season.star.how;
+	const free = season.free.findIndex((r) => r.item === key);
+	if (free >= 0) return `${season.short} · pase, nivel ${free + 1}`;
+	const premium = season.premium?.findIndex((r) => r.item === key) ?? -1;
+	if (premium >= 0) return `${season.short} · pase premium, nivel ${premium + 1}`;
+	return season.short;
+}
 // src/engine/cards.ts
 var SUITS = [
 	"espada",
@@ -20,6 +55,109 @@ var RANKS = [
 ];
 SUITS.flatMap((s) => RANKS.map((r) => `${r}-${s}`));
 [...Array.from({ length: 14 }, (_, i) => 20 + i)];
+// src/seasons/tools.ts
+/**
+* Arma un camino de 30 niveles: `base` monedas en cada nivel, salvo los que se indican (nivel -> premio).
+* Ejemplo: track(50, { 5: { coins: 100 }, 15: { item: 'dorso:beta' } }).
+*/
+function track(base, special) {
+	return Array.from({ length: 30 }, (_, i) => special[i + 1] ?? { coins: base });
+}
+// src/seasons/t0-beta.ts
+/** El regalo para los que entran con Google durante la beta (lo da el servidor; ver server/src/cuentas.ts). */
+var BETA_GIFT = "mazo:fundador";
+// src/seasons/index.ts
+/**
+* Todas las temporadas, en orden. NUNCA borrar una pasada: sus artículos siguen siendo de los que los ganaron (la
+* tienda y el servidor los buscan acá). Para agregar una: PASES.md.
+*/
+var SEASONS = [{
+	id: "t0",
+	name: "Temporada 0: la beta",
+	short: "Temporada 0",
+	theme: "Para los primeros que se sentaron a la mesa.",
+	start: "2026-12-01",
+	end: "2027-02-01",
+	levelXp: 300,
+	free: track(50, {
+		5: { coins: 100 },
+		10: { coins: 100 },
+		15: { item: "dorso:beta" },
+		20: { coins: 150 },
+		25: { coins: 200 },
+		30: { item: "mantel:beta" }
+	}),
+	star: {
+		item: BETA_GIFT,
+		how: "Regalo por entrar con Google durante la beta"
+	},
+	items: [
+		{
+			kind: "mazo",
+			id: "fundador",
+			name: "Fundador",
+			text: "Para los que probaron el juego antes que nadie. ¡Gracias!",
+			look: {
+				paper: "#fbf5e4",
+				paperOro: "#fbedc4",
+				edge: "#b8860b",
+				panel: "#fff8e3",
+				gold: "#d9a521",
+				seal: "FUNDADOR",
+				sealInk: "#9a7414",
+				suits: {
+					espada: {
+						pip: "#2f5fb8",
+						pipInk: "#0f2a5c",
+						ink: "#1e3a8a"
+					},
+					basto: {
+						pip: "#2f7d3a",
+						pipInk: "#0f3d18",
+						ink: "#14532d"
+					},
+					oro: {
+						pip: "#e3aa1c",
+						pipInk: "#7a5300",
+						ink: "#8a5300"
+					},
+					copa: {
+						pip: "#c0392b",
+						pipInk: "#5c0f0f",
+						ink: "#991b1b"
+					}
+				}
+			}
+		},
+		{
+			kind: "dorso",
+			id: "beta",
+			name: "Sello beta",
+			text: "Verde botella y dorado, con la β de la primera temporada.",
+			look: {
+				bg: "#0f3d24",
+				inner: "#14532d",
+				line: "#e8c66a",
+				accent: "#e8c66a",
+				pattern: "sello",
+				text: "β"
+			}
+		},
+		{
+			kind: "mantel",
+			id: "beta",
+			name: "Paño de la beta",
+			text: "Verde botella con rayas finas: el de la primera temporada.",
+			look: {
+				hi: "#2a6b4f",
+				mid: "#1c4d38",
+				dark: "#0f2e21",
+				texture: "pano",
+				pattern: "rayas"
+			}
+		}
+	]
+}];
 Promise.resolve();
 // src/rewards.ts
 /** Ganar: según lo larga que es. Perder (terminándola): algo igual, para que jugar siempre sume. */
@@ -286,10 +424,15 @@ var ACHIEVEMENTS = [
 ];
 var SEEN_MAX = 60;
 /**
-* Suma lo que pasó: estadísticas, desafíos del día y logros. Devuelve el progreso nuevo y lo ganado (el que llama
-* suma las monedas al inventario). lessons = lecciones hechas.
+* Suma lo que pasó: estadísticas, desafíos del día, logros y el pase de la temporada. Devuelve el progreso nuevo y
+* lo ganado (el que llama suma monedas y artículos al inventario). lessons = lecciones hechas.
 */
 function applyFacts(p, facts, date, lessons) {
+	const season = seasonAt(SEASONS, date);
+	const pass = season && p.pass.season === season.id ? { ...p.pass } : {
+		...EMPTY_PASS,
+		season: season?.id ?? ""
+	};
 	const stats = {
 		...ZERO_STATS,
 		...p.stats
@@ -328,6 +471,7 @@ function applyFacts(p, facts, date, lessons) {
 				text: f.won ? "Ganaste la partida" : "Partida terminada",
 				source: "match"
 			});
+			pass.xp += matchXp(f);
 		}
 		for (const c of todays) {
 			if (daily.paid.includes(c.id)) continue;
@@ -341,6 +485,7 @@ function applyFacts(p, facts, date, lessons) {
 					text: `Desafío: ${c.text}`,
 					source: "daily"
 				});
+				pass.xp += DAILY_XP[c.tier];
 			}
 		}
 	}
@@ -354,12 +499,26 @@ function applyFacts(p, facts, date, lessons) {
 			source: "achievement"
 		});
 	}
+	if (season) {
+		const reached = levelFor(season, pass.xp);
+		for (let level = pass.level + 1; level <= reached; level++) {
+			const r = season.free[level - 1];
+			gains.push({
+				coins: r.coins ?? 0,
+				...r.item ? { item: r.item } : {},
+				text: `Pase: nivel ${level}`,
+				source: "pass"
+			});
+		}
+		pass.level = Math.max(pass.level, reached);
+	} else pass.xp = 0;
 	return {
 		progress: {
 			stats,
 			daily,
 			claimed,
-			seen: seen.slice(-60)
+			seen: seen.slice(-60),
+			pass
 		},
 		gains
 	};
@@ -385,7 +544,21 @@ function cleanProgress(raw) {
 			paid: strings(d.paid, 3)
 		},
 		claimed: strings(p.claimed, ACHIEVEMENTS.length).filter((id) => ACHIEVEMENTS.some((a) => a.id === id)),
-		seen: strings(p.seen, SEEN_MAX)
+		seen: strings(p.seen, SEEN_MAX),
+		pass: cleanPass(p.pass)
+	};
+}
+/** El pase guardado: de una temporada que existe, con el nivel que corresponde a su XP como máximo. */
+function cleanPass(raw, maxXp = 1e6) {
+	const r = raw && typeof raw === "object" ? raw : {};
+	const season = SEASONS.find((s) => s.id === r.season);
+	if (!season) return EMPTY_PASS;
+	const xp = typeof r.xp === "number" && Number.isFinite(r.xp) && r.xp >= 0 ? Math.min(Math.floor(r.xp), maxXp) : 0;
+	const level = typeof r.level === "number" && Number.isInteger(r.level) ? Math.max(0, Math.min(r.level, levelFor(season, xp))) : 0;
+	return {
+		season: season.id,
+		xp,
+		level
 	};
 }
 /**
@@ -440,8 +613,8 @@ function sanitizeFacts(raw, max = 60) {
 	}
 	return out;
 }
-// src/shop.ts
-var CATALOG = [
+/** Todo: lo de la tienda y lo de las temporadas (que no se vende: sale del pase o es un regalo). */
+var CATALOG = [...[
 	{
 		kind: "mazo",
 		id: "dibujado",
@@ -568,17 +741,33 @@ var CATALOG = [
 		text: "Cuadros rojos, como en la cantina.",
 		price: 1800
 	}
-];
+], ...SEASONS.flatMap((s) => s.items.map((i) => ({
+	...i,
+	price: 0,
+	unlock: unlockText(s, i.kind, i.id)
+})))];
 var keyOf = (item) => `${item.kind}:${item.id}`;
 function findItem(kind, id) {
 	return CATALOG.find((i) => i.kind === kind && i.id === id);
 }
+/** Un artículo por su clave ('dorso:beta'). */
+var itemByKey = (key) => CATALOG.find((i) => keyOf(i) === key);
 var EMPTY_INVENTORY = {
 	coins: 0,
 	owned: []
 };
 function owns(inv, item) {
-	return item.price === 0 || inv.owned.includes(keyOf(item));
+	return item.price === 0 && !item.unlock || inv.owned.includes(keyOf(item));
+}
+/** Se puede comprar con monedas (lo de temporada no). */
+var forSale = (item) => !item.unlock;
+/** Suma artículos (premios del pase, regalos) sin repetir. */
+function grant(inv, keys) {
+	const fresh = keys.filter((k) => !inv.owned.includes(k));
+	return fresh.length ? {
+		...inv,
+		owned: [...inv.owned, ...fresh]
+	} : inv;
 }
 function canAfford(inv, item) {
 	return inv.coins >= item.price;
@@ -586,7 +775,7 @@ function canAfford(inv, item) {
 /** Inventario nuevo con la compra hecha, o null si no alcanza. Comprar algo que ya se tiene no cambia nada. */
 function buy(inv, item) {
 	if (owns(inv, item)) return inv;
-	if (!canAfford(inv, item)) return null;
+	if (!forSale(item) || !canAfford(inv, item)) return null;
 	return {
 		coins: inv.coins - item.price,
 		owned: [...inv.owned, keyOf(item)]
@@ -687,11 +876,17 @@ async function verifyIdToken(token, projectId, keys, now = Date.now() / 1e3) {
 *   POST   /cuenta/hechos   { facts, date, lessons } -> suma premios
 *   POST   /cuenta/compra   { kind, id } -> compra en la tienda
 *   DELETE /cuenta          borra la cuenta y todo lo guardado
+*
+* Regalo de la beta: mientras la variable REGALO_FUNDADOR del Worker no sea "no", cada cuenta recibe el mazo
+* Fundador al entrar o sincronizar. El día del lanzamiento se pone REGALO_FUNDADOR = no en el panel.
 */
 var PROJECT_ID = "truco-libre";
 /** Al crear la cuenta se traen las monedas del celular, hasta esto (lo local se puede tocar a mano). */
 var IMPORT_MAX_COINS = 2e3;
+/** XP del pase que se trae del celular al crear la cuenta (unos 10 niveles). */
+var IMPORT_MAX_PASS_XP = 3e3;
 var MAX_BODY$1 = 64e3;
+var giftOn = (env) => (env.REGALO_FUNDADOR ?? "").trim().toLowerCase() !== "no";
 var defaultDeps = {
 	keys: () => googleKeys(),
 	now: () => Date.now()
@@ -818,28 +1013,51 @@ async function route(request, env, origins, deps, origin, headers, json) {
 	await ensureSchema(db);
 	const path = new URL(request.url).pathname.replace(/\/+$/, "");
 	const now = deps.now();
-	if (path === "/cuenta" && request.method === "POST") return enter(db, uid, body, now, json);
+	const gifts = giftOn(env) ? [BETA_GIFT] : [];
+	if (path === "/cuenta" && request.method === "POST") return enter(db, uid, body, now, json, gifts);
 	if (path === "/cuenta" && request.method === "DELETE") {
 		await db.prepare("DELETE FROM cuentas WHERE uid = ?").bind(uid).run();
 		return json(200, { ok: true });
 	}
-	if (path === "/cuenta/hechos" && request.method === "POST") return facts(db, uid, body, now, json);
+	if (path === "/cuenta/hechos" && request.method === "POST") return facts(db, uid, body, now, json, gifts);
 	if (path === "/cuenta/compra" && request.method === "POST") return purchase(db, uid, body, now, json);
 	return json(404, { error: "no existe" });
 }
 /** Entrar: la cuenta, o una nueva con lo que tenía el celular (monedas hasta IMPORT_MAX_COINS). */
-async function enter(db, uid, body, now, json) {
+async function enter(db, uid, body, now, json, gifts) {
 	const existing = await load(db, uid);
-	if (existing) return json(200, {
-		state: view(existing),
-		created: false
-	});
+	if (existing) {
+		if (gifts.every((k) => existing.owned.includes(k))) return json(200, {
+			state: view(existing),
+			created: false
+		});
+		const r = await mutate(db, uid, now, json, (s) => ({
+			...s,
+			...grant(s, gifts)
+		}));
+		if (r instanceof Response) return r;
+		return json(200, {
+			state: view(r),
+			created: false
+		});
+	}
 	const local = body.local && typeof body.local === "object" ? body.local : null;
-	const inv = local ? cleanInventory(local) : {
+	const imported = local ? cleanInventory(local) : {
 		coins: 300,
 		owned: []
 	};
 	const progress = cleanProgress(local?.progress);
+	progress.pass = cleanPass(progress.pass, IMPORT_MAX_PASS_XP);
+	const season = SEASONS.find((x) => x.id === progress.pass.season);
+	if (season) progress.pass.level = levelFor(season, progress.pass.xp);
+	const store = imported.owned.filter((k) => {
+		const item = itemByKey(k);
+		return item && forSale(item);
+	});
+	const inv = grant({
+		coins: imported.coins,
+		owned: store
+	}, [...season ? freeItemsUpTo(season, progress.pass.level) : [], ...gifts]);
 	const coins = Math.min(inv.coins, IMPORT_MAX_COINS);
 	const r = await db.prepare("INSERT INTO cuentas (uid, coins, owned, progress, day, day_coins, version, created, updated) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?) ON CONFLICT(uid) DO NOTHING").bind(uid, coins, JSON.stringify(inv.owned), JSON.stringify(progress), "", now, now).run();
 	const s = await load(db, uid);
@@ -849,7 +1067,7 @@ async function enter(db, uid, body, now, json) {
 		created: r.meta.changes === 1
 	});
 }
-async function facts(db, uid, body, now, json) {
+async function facts(db, uid, body, now, json, gifts) {
 	const list = sanitizeFacts(body.facts);
 	const lessons = typeof body.lessons === "number" && body.lessons >= 0 ? Math.min(5, Math.floor(body.lessons)) : 0;
 	let gains = [];
@@ -870,13 +1088,16 @@ async function facts(db, uid, body, now, json) {
 				matchCoins += coins;
 			}
 			earned += coins;
-			if (coins > 0) gains.push({
+			if (coins > 0 || g.item) gains.push({
 				coins,
+				...g.item ? { item: g.item } : {},
 				text: g.text
 			});
 		}
+		const items = [...applied.gains.flatMap((g) => g.item ? [g.item] : []), ...gifts];
 		return {
 			...s,
+			...grant(s, items),
 			coins: s.coins + earned,
 			progress: applied.progress,
 			day,
@@ -893,6 +1114,7 @@ async function facts(db, uid, body, now, json) {
 async function purchase(db, uid, body, now, json) {
 	const item = typeof body.kind === "string" && typeof body.id === "string" ? findItem(body.kind, body.id) : void 0;
 	if (!item) return json(400, { error: "no existe ese artículo" });
+	if (!forSale(item)) return json(400, { error: "no se vende" });
 	const r = await mutate(db, uid, now, json, (s) => {
 		const next = buy(s, item);
 		if (!next) return json(409, {

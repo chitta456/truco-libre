@@ -10,9 +10,15 @@
  *   POST   /cuenta/hechos   { facts, date, lessons } -> suma premios
  *   POST   /cuenta/compra   { kind, id } -> compra en la tienda
  *   DELETE /cuenta          borra la cuenta y todo lo guardado
+ *
+ * Regalo de la beta: mientras la variable REGALO_FUNDADOR del Worker no sea "no", cada cuenta recibe el mazo
+ * Fundador al entrar o sincronizar. El día del lanzamiento se pone REGALO_FUNDADOR = no en el panel.
  */
-import { applyFacts, cleanProgress, sanitizeFacts, type Progress } from '../../src/rewards';
-import { START_COINS, buy, cleanInventory, findItem, type ItemKind } from '../../src/shop';
+import { freeItemsUpTo, levelFor } from '../../src/pass';
+import { applyFacts, cleanPass, cleanProgress, sanitizeFacts, type Progress } from '../../src/rewards';
+import { SEASONS } from '../../src/seasons';
+import { BETA_GIFT } from '../../src/seasons/t0-beta';
+import { START_COINS, buy, cleanInventory, findItem, forSale, grant, itemByKey, type ItemKind } from '../../src/shop';
 import { googleKeys, verifyIdToken, type KeySource } from './token';
 
 export const PROJECT_ID = 'truco-libre';
@@ -20,6 +26,9 @@ export const PROJECT_ID = 'truco-libre';
 export const IMPORT_MAX_COINS = 2000;
 /** Tope de monedas por partidas en un día (desafíos y logros ya tienen su propio límite). */
 export const MAX_MATCH_COINS_PER_DAY = 500;
+/** XP del pase que se trae del celular al crear la cuenta (unos 10 niveles). */
+export const IMPORT_MAX_PASS_XP = 3000;
+export { BETA_GIFT };
 const MAX_BODY = 64_000;
 
 // --- D1 (solo lo que se usa) ---
@@ -35,7 +44,11 @@ export interface D1 {
 
 export interface AccountEnv {
   DB?: D1;
+  /** "no" = se terminó la beta: ya no se regala el mazo Fundador. */
+  REGALO_FUNDADOR?: string;
 }
+
+export const giftOn = (env: AccountEnv): boolean => (env.REGALO_FUNDADOR ?? '').trim().toLowerCase() !== 'no';
 
 export interface Deps {
   keys: KeySource;
@@ -205,23 +218,38 @@ async function route(
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
   const now = deps.now();
 
-  if (path === '/cuenta' && request.method === 'POST') return enter(db, uid, body, now, json);
+  const gifts = giftOn(env) ? [BETA_GIFT] : [];
+  if (path === '/cuenta' && request.method === 'POST') return enter(db, uid, body, now, json, gifts);
   if (path === '/cuenta' && request.method === 'DELETE') {
     await db.prepare('DELETE FROM cuentas WHERE uid = ?').bind(uid).run();
     return json(200, { ok: true });
   }
-  if (path === '/cuenta/hechos' && request.method === 'POST') return facts(db, uid, body, now, json);
+  if (path === '/cuenta/hechos' && request.method === 'POST') return facts(db, uid, body, now, json, gifts);
   if (path === '/cuenta/compra' && request.method === 'POST') return purchase(db, uid, body, now, json);
   return json(404, { error: 'no existe' });
 }
 
 /** Entrar: la cuenta, o una nueva con lo que tenía el celular (monedas hasta IMPORT_MAX_COINS). */
-async function enter(db: D1, uid: string, body: Record<string, unknown>, now: number, json: Out): Promise<Response> {
+async function enter(db: D1, uid: string, body: Record<string, unknown>, now: number, json: Out, gifts: string[]): Promise<Response> {
   const existing = await load(db, uid);
-  if (existing) return json(200, { state: view(existing), created: false });
+  if (existing) {
+    if (gifts.every((k) => existing.owned.includes(k))) return json(200, { state: view(existing), created: false });
+    const r = await mutate(db, uid, now, json, (s) => ({ ...s, ...grant(s, gifts) }));
+    if (r instanceof Response) return r;
+    return json(200, { state: view(r), created: false });
+  }
   const local = (body.local && typeof body.local === 'object' ? body.local : null) as Record<string, unknown> | null;
-  const inv = local ? cleanInventory(local) : { coins: START_COINS, owned: [] };
+  const imported = local ? cleanInventory(local) : { coins: START_COINS, owned: [] };
   const progress = cleanProgress(local?.progress);
+  // Del pase se trae poco (lo local se puede tocar): lo de temporada se vuelve a dar según ese nivel.
+  progress.pass = cleanPass(progress.pass, IMPORT_MAX_PASS_XP);
+  const season = SEASONS.find((x) => x.id === progress.pass.season);
+  if (season) progress.pass.level = levelFor(season, progress.pass.xp);
+  const store = imported.owned.filter((k) => {
+    const item = itemByKey(k);
+    return item && forSale(item);
+  });
+  const inv = grant({ coins: imported.coins, owned: store }, [...(season ? freeItemsUpTo(season, progress.pass.level) : []), ...gifts]);
   const coins = Math.min(inv.coins, IMPORT_MAX_COINS);
   const r = await db
     .prepare(
@@ -234,10 +262,10 @@ async function enter(db: D1, uid: string, body: Record<string, unknown>, now: nu
   return json(200, { state: view(s), created: r.meta.changes === 1 });
 }
 
-async function facts(db: D1, uid: string, body: Record<string, unknown>, now: number, json: Out): Promise<Response> {
+async function facts(db: D1, uid: string, body: Record<string, unknown>, now: number, json: Out, gifts: string[]): Promise<Response> {
   const list = sanitizeFacts(body.facts);
   const lessons = typeof body.lessons === 'number' && body.lessons >= 0 ? Math.min(5, Math.floor(body.lessons)) : 0;
-  let gains: { coins: number; text: string }[] = [];
+  let gains: { coins: number; item?: string; text: string }[] = [];
   const r = await mutate(db, uid, now, json, (s) => {
     const date = challengeDay(body.date, s.progress.daily.date, now);
     const applied = applyFacts(s.progress, list, date, lessons);
@@ -255,9 +283,10 @@ async function facts(db: D1, uid: string, body: Record<string, unknown>, now: nu
         matchCoins += coins;
       }
       earned += coins;
-      if (coins > 0) gains.push({ coins, text: g.text });
+      if (coins > 0 || g.item) gains.push({ coins, ...(g.item ? { item: g.item } : {}), text: g.text });
     }
-    return { ...s, coins: s.coins + earned, progress: applied.progress, day, dayCoins: used + matchCoins };
+    const items = [...applied.gains.flatMap((g) => (g.item ? [g.item] : [])), ...gifts];
+    return { ...s, ...grant(s, items), coins: s.coins + earned, progress: applied.progress, day, dayCoins: used + matchCoins };
   });
   if (r instanceof Response) return r;
   return json(200, { state: view(r), gains, accepted: list.length });
@@ -266,6 +295,7 @@ async function facts(db: D1, uid: string, body: Record<string, unknown>, now: nu
 async function purchase(db: D1, uid: string, body: Record<string, unknown>, now: number, json: Out): Promise<Response> {
   const item = typeof body.kind === 'string' && typeof body.id === 'string' ? findItem(body.kind as ItemKind, body.id) : undefined;
   if (!item) return json(400, { error: 'no existe ese artículo' });
+  if (!forSale(item)) return json(400, { error: 'no se vende' });
   const r = await mutate(db, uid, now, json, (s) => {
     const next = buy(s, item);
     if (!next) return json(409, { error: 'no alcanza', state: view(s) });

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import type { GameState, PlayerId, Seat, TeamState } from '../engine';
 import { applyFacts, gameFacts, loadProgress, saveProgress, teamFacts, today, type Facts, type Gain, type Progress } from '../rewards';
-import { addCoins, type Inventory } from '../shop';
+import { addCoins, grant, itemByKey, type Inventory } from '../shop';
 import { loadDone } from '../ui/lessons';
 
 export interface Toast {
   id: number;
   coins: number;
+  /** Nombre del artículo ganado (niveles del pase). */
+  item?: string;
   text: string;
 }
 
@@ -47,8 +49,13 @@ export function useRewards(
     if (JSON.stringify(next) === JSON.stringify(progressRef.current)) return;
     replaceProgress(next);
     const coins = gains.reduce((a, g) => a + g.coins, 0);
-    if (coins > 0) setInventory((inv) => addCoins(inv, coins));
-    if (gains.length) setToasts((t) => [...t, ...gains.map((g: Gain) => ({ coins: g.coins, text: g.text, id: ++toastId }))]);
+    const items = gains.flatMap((g) => (g.item ? [g.item] : []));
+    if (coins > 0 || items.length) setInventory((inv) => grant(addCoins(inv, coins), items));
+    if (gains.length)
+      setToasts((t) => [
+        ...t,
+        ...gains.map((g: Gain) => ({ coins: g.coins, item: g.item && itemByKey(g.item)?.name, text: g.text, id: ++toastId })),
+      ]);
     if (fresh.length || gains.length) sink.current?.(fresh, gains.length > 0);
   }
 

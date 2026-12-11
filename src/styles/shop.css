@@ -130,6 +130,92 @@
   opacity: 0.85;
 }
 
+/* Mazos definidos con datos (temporadas, regalos): los colores llegan como variables desde looks.ts. */
+.card.deck-data .face-drawn {
+  --pip: var(--d-espada-pip);
+  --pip-ink: var(--d-espada-pipink);
+  --ink: var(--d-espada-ink);
+}
+
+.card.deck-data.suit-basto .face-drawn {
+  --pip: var(--d-basto-pip);
+  --pip-ink: var(--d-basto-pipink);
+  --ink: var(--d-basto-ink);
+}
+
+.card.deck-data.suit-oro .face-drawn {
+  --pip: var(--d-oro-pip);
+  --pip-ink: var(--d-oro-pipink);
+  --ink: var(--d-oro-ink);
+}
+
+.card.deck-data.suit-copa .face-drawn {
+  --pip: var(--d-copa-pip);
+  --pip-ink: var(--d-copa-pipink);
+  --ink: var(--d-copa-ink);
+}
+
+.card.deck-data .face-drawn .face-bg {
+  fill: var(--d-paper);
+  stroke: var(--d-edge);
+  stroke-width: 3;
+}
+
+.card.deck-data.suit-oro .face-drawn .face-bg {
+  fill: var(--d-paper-oro);
+}
+
+.card.deck-data .face-drawn .face-panel {
+  fill: var(--d-panel);
+}
+
+.card.deck-data .face-drawn .pip-gold,
+.card.deck-data .face-drawn .fig-gold {
+  fill: var(--d-gold);
+}
+
+.face-seal {
+  font: 800 6.5px system-ui, sans-serif;
+  fill: var(--d-seal, #8a6d1a);
+}
+
+/* Dorsos definidos con datos. */
+.back-data .back-bg {
+  fill: var(--b-bg);
+  stroke: var(--b-line);
+}
+
+.back-data .back-inner {
+  fill: var(--b-inner);
+  stroke: var(--b-line);
+  stroke-width: 0.5;
+}
+
+.back-data .back-line {
+  stroke: var(--b-line);
+}
+
+.back-data .back-band {
+  fill: var(--b-accent);
+}
+
+.back-data .back-sun,
+.back-data .back-gem {
+  fill: var(--b-accent);
+  stroke: none;
+}
+
+.back-ring {
+  fill: none;
+  stroke: var(--b-line, #fde68a);
+  stroke-width: 0.7;
+}
+
+.back-text {
+  font: 700 7px Georgia, serif;
+  fill: var(--b-accent, #fde68a);
+}
+
 /* Dorsos (el rojo es el de arriba, en "Dorso"). */
 .back-azul .back-bg {
   fill: #1e3a8a;

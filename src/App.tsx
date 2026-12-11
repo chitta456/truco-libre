@@ -11,7 +11,9 @@ import { useAccount } from './app/useAccount';
 import { useRewards, type FactsSink } from './app/useRewards';
 import { useError, useSettings } from './app/useSettings';
 import { FEEDBACK_URL, flushReports } from './feedback';
+import { MANTEL_VARS, mantelVars, type MantelLook } from './looks';
 import { HOST } from './net/protocol';
+import { findItem } from './shop';
 import { CardStyleContext, DorsoContext } from './ui/CardView';
 import type { CardStyle } from './ui/prefs';
 import { lookOf } from './ui/Shop';
@@ -37,7 +39,12 @@ export function App() {
   const { sound, setSound, prefs, setPrefs, inventory, setInventory } = useSettings();
   const look = lookOf(prefs, inventory);
   useEffect(() => {
-    document.documentElement.dataset.mantel = look.mantel;
+    const html = document.documentElement;
+    html.dataset.mantel = look.mantel;
+    // Los manteles de temporada traen sus colores como datos (looks.ts); los dibujados, en styles/shop.css.
+    for (const k of MANTEL_VARS) html.style.removeProperty(k);
+    const data = findItem('mantel', look.mantel)?.look as MantelLook | undefined;
+    if (data) for (const [k, v] of Object.entries(mantelVars(data))) html.style.setProperty(k, v);
   }, [look.mantel]);
   const [error, setError] = useError();
   const [showRules, setShowRules] = useState(false);

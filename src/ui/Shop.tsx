@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { mantelVars, type MantelLook } from '../looks';
 import type { BuyResult } from '../app/useAccount';
 import {
   CATALOG,
   KIND_TITLE,
   canAfford,
+  forSale,
   owns,
   usable,
   type Inventory,
@@ -66,7 +68,12 @@ export function ItemPreview({ item, look }: { item: ShopItem; look: Record<ItemK
   return (
     <CardStyleContext.Provider value={look.mazo as CardStyle}>
       <DorsoContext.Provider value={look.dorso}>
-        <div className="preview mantel-swatch" data-mantel={item.id} aria-hidden="true">
+        <div
+          className="preview mantel-swatch"
+          data-mantel={item.id}
+          style={item.look ? (mantelVars(item.look as MantelLook) as CSSProperties) : undefined}
+          aria-hidden="true"
+        >
           <CardBack />
           <CardView id="1-espada" size="table" />
         </div>
@@ -76,6 +83,7 @@ export function ItemPreview({ item, look }: { item: ShopItem; look: Record<ItemK
 }
 
 function priceText(item: ShopItem) {
+  if (!forSale(item)) return item.unlock?.includes('pase') ? '🎟️ Pase' : '🎁 Regalo';
   return item.price === 0 ? 'Gratis' : `🪙 ${item.price}`;
 }
 
@@ -124,7 +132,9 @@ export function Shop({ prefs, onPrefs, inventory, onBuy }: Props) {
             >
               <ItemPreview item={item} look={look} />
               <strong>{item.name}</strong>
-              <span className={`shop-tag ${mine ? '' : canAfford(inventory, item) ? 'price' : 'price short'}`}>{tag(item)}</span>
+              <span className={`shop-tag ${mine ? '' : !forSale(item) ? 'price special' : canAfford(inventory, item) ? 'price' : 'price short'}`}>
+                {tag(item)}
+              </span>
             </button>
           );
         })}
@@ -183,7 +193,14 @@ function ItemSheet({
         <h2>{item.name}</h2>
         <p>{item.text}</p>
         {bought && <p className="item-done">¡Es tuyo! Ya está en tu inventario.</p>}
-        {!mine && !canAfford(inventory, item) ? (
+        {!mine && !forSale(item) ? (
+          <>
+            <button type="button" className="gold-btn" disabled>
+              No se vende
+            </button>
+            <p className="field-hint">{item.unlock}.</p>
+          </>
+        ) : !mine && !canAfford(inventory, item) ? (
           <>
             <button type="button" className="gold-btn" disabled>
               Te faltan 🪙 {item.price - inventory.coins}

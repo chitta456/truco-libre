@@ -46,7 +46,8 @@ export function queue(a: SavedAccount, facts: Facts[]): SavedAccount {
 export function withPending(state: AccountState, pending: Facts[], date: string, lessons: number): AccountState {
   if (!pending.length) return state;
   const { progress, gains } = applyFacts(state.progress, pending, date, lessons);
-  return { coins: state.coins + gains.reduce((a, g) => a + g.coins, 0), owned: state.owned, progress };
+  const owned = [...new Set([...state.owned, ...gains.flatMap((g) => (g.item ? [g.item] : []))])];
+  return { coins: state.coins + gains.reduce((a, g) => a + g.coins, 0), owned, progress };
 }
 
 export interface SyncResult {

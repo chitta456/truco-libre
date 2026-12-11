@@ -1,6 +1,13 @@
-import { createContext, useContext, type ReactElement } from 'react';
+import { createContext, useContext, type CSSProperties, type ReactElement } from 'react';
 import { cardName, cost, power, rankOf, suitOf, type CardId, type Suit } from '../engine';
+import { deckVars, dorsoVars, type DeckLook, type DorsoLook, type DorsoPattern } from '../looks';
+import { findItem } from '../shop';
 import type { CardStyle } from './prefs';
+
+/** Mazo o dorso definido con datos (los de temporada), o null si es uno dibujado en el código. */
+function dataLook<T>(kind: 'mazo' | 'dorso', id: string): T | null {
+  return (findItem(kind, id)?.look as T | undefined) ?? null;
+}
 
 /** Mazo de las cartas grandes (mesa y mano); lo elige cada uno (tienda / Ajustes). */
 export const CardStyleContext = createContext<CardStyle>('dibujado');
@@ -162,7 +169,7 @@ function frameLine(y: number, breaks: number): string {
   return d;
 }
 
-function DrawnFace({ id }: { id: CardId }) {
+function DrawnFace({ id, seal }: { id: CardId; seal?: string }) {
   const suit = suitOf(id);
   const rank = rankOf(id);
   const b = BREAKS[suit];
@@ -190,6 +197,12 @@ function DrawnFace({ id }: { id: CardId }) {
           </g>
           {pipAt(suit, 66, 106, 20, 'p', true)}
         </>
+      )}
+      {seal && (
+        // Abajo a la izquierda: a la derecha está el número dado vuelta (el 12 llega hasta x≈60).
+        <text x="13" y="138" className="face-seal" textLength={Math.min(seal.length * 5.2, 44)} lengthAdjust="spacingAndGlyphs">
+          {seal}
+        </text>
       )}
     </svg>
   );
@@ -247,8 +260,10 @@ export function CardView({
   const cardStyle = useContext(CardStyleContext);
   const suit = suitOf(id);
   const big = size !== 'pool';
+  const deck = big ? dataLook<DeckLook>('mazo', cardStyle) : null;
   const classes = ['card', `card-${size}`, `suit-${suit}`];
   if (big) classes.push('card-face', `style-${cardStyle}`);
+  if (deck) classes.push('deck-data');
   if (used) classes.push('used');
   if (selectable) classes.push('selectable');
   if (dimmed) classes.push('dimmed');
@@ -260,7 +275,7 @@ export function CardView({
     <button
       type="button"
       className={classes.join(' ')}
-      style={style}
+      style={deck ? ({ ...deckVars(deck), ...style } as CSSProperties) : style}
       disabled={!selectable}
       onClick={onClick}
       title={cardName(id) + (showCost ? ` · cuesta ${cost(id)}` : showPower ? ` · fuerza ${power(id)}` : '')}
@@ -270,7 +285,7 @@ export function CardView({
         cardStyle === 'moderno' ? (
           <ModernFace id={id} />
         ) : (
-          <DrawnFace id={id} />
+          <DrawnFace id={id} seal={deck?.seal} />
         )
       ) : (
         <>
@@ -288,6 +303,30 @@ export function CardView({
 
 export function EmptySlot({ size = 'table' }: { size?: 'pool' | 'table' | 'hand' }) {
   return <div className={`card card-${size} card-empty`} />;
+}
+
+/** Dibujos de los dorsos definidos con datos (looks.ts), con las mismas clases que los dibujados. */
+function DataPattern({ look }: { look: DorsoLook }) {
+  const pattern: DorsoPattern = look.pattern;
+  switch (pattern) {
+    case 'rombos':
+      return <BackPattern dorso="guarda" />;
+    case 'franja':
+      return <BackPattern dorso="celeste" />;
+    case 'gema':
+      return <BackPattern dorso="oro" />;
+    case 'sello':
+      return (
+        <>
+          <circle cx="10" cy="15" r="5.2" className="back-ring" />
+          <text x="10" y="17.4" className="back-text" textAnchor="middle">
+            {look.text ?? ''}
+          </text>
+        </>
+      );
+    default:
+      return <BackPattern dorso="rojo" />;
+  }
 }
 
 /** Dibujo del dorso arriba del fondo (cuadro de 20 x 30). */
@@ -327,11 +366,17 @@ function BackPattern({ dorso }: { dorso: string }) {
 /** Dorso de carta (las del rival que todavía no tiró). */
 export function CardBack({ className }: { className?: string }) {
   const dorso = useContext(DorsoContext);
+  const look = dataLook<DorsoLook>('dorso', dorso);
   return (
-    <svg viewBox="0 0 20 30" className={`card-back back-${dorso} ${className ?? ''}`} aria-hidden="true">
+    <svg
+      viewBox="0 0 20 30"
+      className={`card-back back-${dorso} ${look ? 'back-data' : ''} ${className ?? ''}`}
+      style={look ? (dorsoVars(look) as CSSProperties) : undefined}
+      aria-hidden="true"
+    >
       <rect x="0.5" y="0.5" width="19" height="29" rx="2.5" className="back-bg" />
       <rect x="2.5" y="2.5" width="15" height="25" rx="1.5" className="back-inner" />
-      <BackPattern dorso={dorso} />
+      {look ? <DataPattern look={look} /> : <BackPattern dorso={dorso} />}
     </svg>
   );
 }

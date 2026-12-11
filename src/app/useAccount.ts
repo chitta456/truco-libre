@@ -4,6 +4,7 @@ import { deleteFirebaseUser, idToken, isCancel, signInError, signInWithGoogle, s
 import { ACCOUNTS_URL } from '../account/config';
 import { afterSync, loadAccount, queue, saveAccount, sync, withPending, type SavedAccount } from '../account/sync';
 import { today, type Facts, type Progress } from '../rewards';
+import { BETA_GIFT } from '../seasons/t0-beta';
 import { buy, type Inventory, type ShopItem } from '../shop';
 import { loadDone } from '../ui/lessons';
 import type { FactsSink } from './useRewards';
@@ -45,11 +46,15 @@ export function useAccount(
     saveAccount(a);
   }
 
-  function show(state: AccountState) {
+  /** Muestra lo que dijo el servidor (con lo pendiente encima). Devuelve true si llegó el regalo de la beta. */
+  function show(state: AccountState): boolean {
     const a = accRef.current;
     const v = withPending(state, a?.pending ?? [], today(), loadDone().length);
-    setInventory({ coins: v.coins, owned: v.owned });
+    const gift = v.owned.includes(BETA_GIFT) && !invRef.current.owned.includes(BETA_GIFT);
+    invRef.current = { coins: v.coins, owned: v.owned };
+    setInventory(invRef.current);
     replaceProgress(v.progress);
+    return gift;
   }
 
   /** Una vuelta con el servidor (si ya hay una en curso, espera esa y hace otra). */
@@ -66,9 +71,12 @@ export function useAccount(
       );
       if (!accRef.current) return;
       setAccount(afterSync(accRef.current, r));
-      if (r.state) show(r.state);
-      if (r.created === false) setMessage('Listo: se cargó lo que tenías en tu cuenta.');
-      else if (r.created) setMessage('Listo: tus monedas y compras quedaron guardadas en tu cuenta.');
+      const gift = r.state ? show(r.state) : false;
+      const msgs: string[] = [];
+      if (r.created === false) msgs.push('Listo: se cargó lo que tenías en tu cuenta.');
+      else if (r.created) msgs.push('Listo: tus monedas y compras quedaron guardadas en tu cuenta.');
+      if (gift) msgs.push('¡Gracias por probar la beta! Te regalamos el mazo Fundador: elegilo en Inventario › Cartas.');
+      if (msgs.length) setMessage(msgs.join(' '));
       if (r.error === 'sesión vencida o inválida' || r.error === 'sin sesión') {
         setStatus('error');
         setNeedsLogin(true);

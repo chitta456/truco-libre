@@ -3,10 +3,10 @@ import { readWith, write } from '../storage';
 /** Preferencias de la interfaz (se guardan en el dispositivo). */
 export type PoolOrder = 'palo' | 'fuerza';
 /**
- * Mazo (de la tienda, ver shop.ts). dibujado: naipe español (pintas, figuras); moderno: limpio, número grande. Los
- * demás son el dibujado con otros colores.
+ * Mazo (id de la tienda, ver shop.ts). dibujado: naipe español (pintas, figuras); moderno: limpio, número grande.
+ * Los demás son el dibujado con otros colores (los de temporada, definidos con datos en looks.ts).
  */
-export type CardStyle = 'dibujado' | 'moderno' | 'antiguo' | 'acuarela' | 'noche' | 'lujo';
+export type CardStyle = string;
 /** visible: el mazo (qué cartas ya salieron) siempre en pantalla. boton: se abre con un botón. */
 export type DeckView = 'visible' | 'boton';
 

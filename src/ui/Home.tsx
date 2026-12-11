@@ -17,7 +17,9 @@ import type { UiPrefs } from './prefs';
 import { Shop } from './Shop';
 import type { Inventory } from '../shop';
 import type { Progress } from '../rewards';
+import { PassScreen, PassStrip } from './Pass';
 import { Challenges, DailyStrip } from './Rewards';
+import { lookOf } from './Shop';
 import { AccountCard, type AccountApi } from './Account';
 import type { BuyResult } from '../app/useAccount';
 import type { ShopItem } from '../shop';
@@ -31,7 +33,7 @@ type Variant = 'original' | 'A' | 'C' | 'AC';
 type Size = 1 | 2 | 3;
 type Points = '15' | '30' | '6';
 export type Tab = 'jugar' | 'anotador' | 'aprender' | 'personalizar';
-type Screen = 'menu' | 'compu' | 'amigos' | 'celular' | 'desafios';
+type Screen = 'menu' | 'compu' | 'amigos' | 'celular' | 'desafios' | 'pase';
 
 const AI_NAME = 'Computadora';
 /** Nombres de la compu en equipos: compañeros y rivales. */
@@ -184,6 +186,7 @@ export function Home(props: Props) {
     amigos: 'Con amigos',
     celular: 'En este celular',
     desafios: 'Desafíos',
+    pase: 'Pase de temporada',
   };
 
   return (
@@ -194,7 +197,12 @@ export function Home(props: Props) {
             <PlayMenu
               onOpen={open}
               onLearn={() => setTab('aprender')}
-              strip={<DailyStrip coins={props.inventory.coins} progress={props.progress} onOpen={() => open('desafios')} />}
+              strip={
+                <>
+                  <PassStrip progress={props.progress} onOpen={() => open('pase')} />
+                  <DailyStrip coins={props.inventory.coins} progress={props.progress} onOpen={() => open('desafios')} />
+                </>
+              }
             />
           ) : (
             <>
@@ -209,6 +217,16 @@ export function Home(props: Props) {
               {screen === 'celular' && <SameDevice c={c} set={set} me={me} onStart={props.onStart} />}
               {screen === 'desafios' && (
                 <Challenges coins={props.inventory.coins} progress={props.progress} onShop={() => setTab('personalizar')} />
+              )}
+              {screen === 'pase' && (
+                <PassScreen
+                  progress={props.progress}
+                  inventory={props.inventory}
+                  look={lookOf(prefs, props.inventory)}
+                  accounts={props.account.available}
+                  signedIn={!!props.account.account}
+                  onAccount={() => setTab('personalizar')}
+                />
               )}
             </>
           ))}

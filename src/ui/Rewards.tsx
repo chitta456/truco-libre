@@ -110,7 +110,7 @@ export function Toasts({ toasts }: { toasts: Toast[] }) {
     <div className="toasts" role="status" aria-live="polite">
       {toasts.slice(0, 3).map((t) => (
         <div key={t.id} className="toast">
-          <b>+{t.coins} 🪙</b> {t.text}
+          {t.coins > 0 && <b>+{t.coins} 🪙</b>} {t.item && <b>🎁 {t.item}</b>} {t.text}
         </div>
       ))}
     </div>,

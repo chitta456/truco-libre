@@ -31,6 +31,12 @@ Un solo Worker atiende dos cosas:
    con el primer pedido.
 6. En GitHub: Settings → Secrets and variables → Actions → secret `FEEDBACK_URL` con la dirección del Worker. Los
    workflows la pasan al compilar (`VITE_FEEDBACK_URL`); recién ahí aparecen el botón de reportes y las cuentas.
+7. Regalo de la beta (mazo **Fundador**): el servidor se lo da a todo el que entra con Google. Para cortarlo (el día
+   del lanzamiento): Settings → Variables and Secrets → agregar como **Text** `REGALO_FUNDADOR` = `no` → Deploy.
+   Sin esa variable (o con cualquier otro valor) sigue regalándolo. Los que ya lo tienen no lo pierden.
+
+Cada temporada nueva del pase (ver PASES.md) cambia `worker.js`: hay que volver a pegarlo **antes** de que empiece,
+si no el servidor no paga sus niveles.
 
 Sin token también se puede: en el panel, Create application → Start with Hello World! → nombre
 `truco-libre-reportes` → Deploy → Edit code → pegar `worker.js` → Deploy (así se publicó la primera vez). Para

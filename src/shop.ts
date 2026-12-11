@@ -1,3 +1,6 @@
+import type { DeckLook, DorsoLook, MantelLook } from './looks';
+import { unlockText } from './pass';
+import { SEASONS } from './seasons';
 import { read, write } from './storage';
 
 /**
@@ -16,12 +19,16 @@ export interface ShopItem {
   text: string;
   /** 0 = viene con el juego. */
   price: number;
+  /** Cómo se consigue lo que no se vende (pase de temporada o regalo). */
+  unlock?: string;
+  /** Colores y dibujo de los artículos definidos con datos (los de temporada; ver looks.ts). */
+  look?: DeckLook | DorsoLook | MantelLook;
 }
 
 /** Con lo que arranca un jugador nuevo: alcanza justo para lo más barato (así conoce la tienda el primer día). */
 export const START_COINS = 300;
 
-export const CATALOG: readonly ShopItem[] = [
+const STORE: readonly ShopItem[] = [
   { kind: 'mazo', id: 'dibujado', name: 'Clásico', text: 'El naipe español de siempre, dibujado.', price: 0 },
   { kind: 'mazo', id: 'moderno', name: 'Moderno', text: 'Limpio: número grande y el palo.', price: 0 },
   { kind: 'mazo', id: 'antiguo', name: 'Antiguo', text: 'Papel gastado y tintas de almacén de ramos generales.', price: 600 },
@@ -44,6 +51,12 @@ export const CATALOG: readonly ShopItem[] = [
   { kind: 'mantel', id: 'bodegon', name: 'Mantel de bodegón', text: 'Cuadros rojos, como en la cantina.', price: 1800 },
 ];
 
+/** Todo: lo de la tienda y lo de las temporadas (que no se vende: sale del pase o es un regalo). */
+export const CATALOG: readonly ShopItem[] = [
+  ...STORE,
+  ...SEASONS.flatMap((s) => s.items.map((i): ShopItem => ({ ...i, price: 0, unlock: unlockText(s, i.kind, i.id) }))),
+];
+
 export const KIND_TITLE: Record<ItemKind, string> = { mazo: 'Cartas', dorso: 'Dorsos', mantel: 'Manteles' };
 
 /** Lo que se usa si no hay nada elegido (o si lo elegido no se tiene). */
@@ -54,6 +67,9 @@ export const keyOf = (item: Pick<ShopItem, 'kind' | 'id'>): string => `${item.ki
 export function findItem(kind: ItemKind, id: string): ShopItem | undefined {
   return CATALOG.find((i) => i.kind === kind && i.id === id);
 }
+
+/** Un artículo por su clave ('dorso:beta'). */
+export const itemByKey = (key: string): ShopItem | undefined => CATALOG.find((i) => keyOf(i) === key);
 
 export interface Inventory {
   /** Monedas. */
@@ -67,7 +83,16 @@ export const EMPTY_INVENTORY: Inventory = { coins: 0, owned: [] };
 export const NEW_INVENTORY: Inventory = { coins: START_COINS, owned: [] };
 
 export function owns(inv: Inventory, item: ShopItem): boolean {
-  return item.price === 0 || inv.owned.includes(keyOf(item));
+  return (item.price === 0 && !item.unlock) || inv.owned.includes(keyOf(item));
+}
+
+/** Se puede comprar con monedas (lo de temporada no). */
+export const forSale = (item: ShopItem): boolean => !item.unlock;
+
+/** Suma artículos (premios del pase, regalos) sin repetir. */
+export function grant(inv: Inventory, keys: string[]): Inventory {
+  const fresh = keys.filter((k) => !inv.owned.includes(k));
+  return fresh.length ? { ...inv, owned: [...inv.owned, ...fresh] } : inv;
 }
 
 export function canAfford(inv: Inventory, item: ShopItem): boolean {
@@ -77,7 +102,7 @@ export function canAfford(inv: Inventory, item: ShopItem): boolean {
 /** Inventario nuevo con la compra hecha, o null si no alcanza. Comprar algo que ya se tiene no cambia nada. */
 export function buy(inv: Inventory, item: ShopItem): Inventory | null {
   if (owns(inv, item)) return inv;
-  if (!canAfford(inv, item)) return null;
+  if (!forSale(item) || !canAfford(inv, item)) return null;
   return {
     coins: inv.coins - item.price,
     owned: [...inv.owned, keyOf(item)],

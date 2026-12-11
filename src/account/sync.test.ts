@@ -16,7 +16,7 @@ async function world() {
   let online = true;
   const send: typeof fetch = async (url, init) => {
     if (!online) throw new TypeError('Failed to fetch');
-    return handleAccount(new Request(url as string, init), { DB: db }, ['https://localhost'], { keys: g.keys, now: () => NOW });
+    return handleAccount(new Request(url as string, init), { DB: db, REGALO_FUNDADOR: 'no' }, ['https://localhost'], { keys: g.keys, now: () => NOW });
   };
   const device = (uid: string) => createApi('https://srv.example/cuenta', () => g.token(uid, NOW / 1000), send);
   return { device, setOnline: (v: boolean) => (online = v) };

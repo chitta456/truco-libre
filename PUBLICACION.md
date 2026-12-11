@@ -118,6 +118,8 @@ relativas (`base: './'`), así que anda tal cual.
 - [ ] Pedir acceso a producción (después de los 14 días), revisión de Google (días).
 - [ ] Países: Argentina, Uruguay y Paraguay seguro; el resto se puede abrir igual (está en español).
 - [ ] Lanzamiento escalonado (porcentaje de usuarios) para cortar si aparece un error grave.
+- [ ] Cortar el regalo de la beta: en el Worker, variable `REGALO_FUNDADOR` = `no` (server/README.md, paso 7).
+- [ ] Tener varias temporadas del pase ya cargadas (PASES.md) y el `worker.js` publicado con todas.
 - [ ] Medir con lo que trae Play Console (instalaciones, retención, cierres inesperados) sin agregar SDKs.
 
 ## Etapa 4. Juntar jugadores (gratis)
@@ -165,8 +167,14 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
       + el Worker de Cloudflare con D1 guardando monedas, inventario y progreso (el servidor valida). En la app, plugin
       nativo @capgo/capacitor-social-login (Google no deja iniciar sesión dentro de una WebView). Borrar la cuenta:
       Personalizar → Borrar mi cuenta. Ver server/README.md.
-  - [ ] El usuario: crear la base D1, conectarla al Worker como `DB` y pegar server/worker.js (pasos en
-        server/README.md). Probar el login en la web y en el APK.
+  - [x] El usuario: crear la base D1, conectarla al Worker como `DB` y pegar server/worker.js (hecho 11/12/2026;
+        el login en la web anda). Falta probarlo en el APK.
+- [x] **Pase de temporada, camino gratis** (dic 2026): temporadas de 2 meses, 30 niveles, XP por jugar y por los
+      desafíos, premios que llegan solos (monedas, un dorso en el 15 y un mantel en el 30). Temporada 0 "la beta"
+      (dic 2026–ene 2027) con el mazo **Fundador** de regalo para los que entran con Google. Cómo se arma una
+      temporada: PASES.md.
+  - [ ] Camino premium (mazo estrella de la temporada + más premios + comprar niveles): necesita Google Play
+        Billing y validar la compra en el servidor.
   - [ ] Antes de Play: agregar en Firebase la huella SHA-1 de la firma de Play (Play Console → Integridad de la
         app) y, si Play lo pide, un link web para pedir el borrado (la versión web con "Borrar mi cuenta" o una
         sección en privacidad.html).
