@@ -3,8 +3,8 @@
 Nombre DECIDIDO (11/12/2026): **Trucardo** (al usuario "Truco Libre" no le gustaba; la otra candidata era Trucazo).
 Ojo: suena a "trucado"; se juega a favor con un gaucho mascota/personaje (sirve para el modo historia). Título en
 Play: "Trucardo · Truco argentino". appId **com.trucardo.app** (cambiable solo hasta la primera subida a Play).
-Correo oficial (público, lo dio el usuario): trucardo.app@gmail.com (va en privacidad.html). Falta: nombre del
-responsable, dominio (trucardo.com.ar / .app: lo revisa el usuario, desde el contenedor no hay DNS) y marca en INPI
+Correo oficial (público, lo dio el usuario): trucardo.app@gmail.com (va en privacidad.html, con el nombre del
+responsable que dio el usuario para la política). Falta: dominio (trucardo.com.ar / .app: lo revisa el usuario, desde el contenedor no hay DNS) y marca en INPI
 (clases 9 y 41). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
 Lo INTERNO sigue con el nombre viejo a propósito (no romper nada): repo y dirección de Pages /truco-libre/,
 proyecto de Firebase truco-libre, Worker truco-libre-reportes, D1 truco-libre, claves 'truco-libre/v1/…', peer id
@@ -153,7 +153,7 @@ Diseño de cartas básico al principio.
   sigue local. Firebase: proyecto truco-libre (plan Spark gratis; no pasar a Blaze, pide tarjeta); config pública
   en src/account/config.ts (FIREBASE_CONFIG, GOOGLE_WEB_CLIENT_ID 493645088751-318m7…; NO son secretos). App
   Android con SHA-1 del APK de prueba (debug-prueba.keystore, alias androiddebugkey; registrada para com.trucolibre.app;
-  com.trucardo.app con el mismo SHA-1 la agrega el usuario en Firebase, PENDIENTE al 11/12/2026)
+  com.trucardo.app con el mismo SHA-1 agregada por el usuario en Firebase el 11/12/2026)
   63:B4:EA:00:FA:7F:05:04:B5:E2:35:D4:D5:08:15:1B:52:93:A3:C5 (la de Play se agrega aparte cuando exista).
   Cliente: account/auth.ts (Firebase JS 13 con import() perezoso; web signInWithPopup; Android plugin
   @capgo/capacitor-social-login (Credential Manager, solo webClientId) -> idToken -> signInWithCredential),
@@ -215,7 +215,7 @@ Diseño de cartas básico al principio.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
-- Política de privacidad: public/privacidad.html (borrador; faltan nombre del responsable y correo), link en
+- Política de privacidad: public/privacidad.html (completa desde 11/12/2026), link en
   Personalizar (.legal-link). Textos de la ficha de Play y respuestas de Seguridad de los datos: PUBLICACION.md.
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
   (servidor de encuentro mínimo propio, sin dependencias; instalar el paquete `peer` quedó bloqueado por permisos).

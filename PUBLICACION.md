@@ -19,7 +19,7 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
   - [ ] TURN: coturn en un VPS chico (~USD 5/mes) o un servicio con plan gratis.
   - [x] Aviso claro si no conecta (dic 2026): sin servidor, "Fijate tu internet"; si la conexión directa no se abre
         en 12 s, "si alguno usa datos móviles, prueben los dos con wifi" (el TURN propio lo resolvería de verdad).
-- [ ] Política de privacidad (la piden las tiendas aunque no se junten datos). Casi todo queda en el celular; en
+- [x] Política de privacidad (la piden las tiendas aunque no se junten datos). Casi todo queda en el celular; en
       red, el servidor de conexión ve las IP. Publicarla como página en el sitio. Ojo: los reportes de "¿Algo que
       debamos mejorar?" SÍ juntan datos (mensaje, contacto opcional, modelo/navegador, pantalla, idioma, últimas
       jugadas, país por IP) y pasan por Cloudflare y Resend: declararlo en la política y en "Seguridad de los datos"
@@ -61,7 +61,7 @@ relativas (`base: './'`), así que anda tal cual.
       público. Público objetivo: 13+ (si incluye menores de 13 entran las reglas de Familias, más exigentes).
 - [ ] Sección de seguridad de datos: ya NO es "no se recopilan datos" (están los reportes). Borrador de respuestas
       en "Seguridad de los datos (borrador)" más abajo. Política de privacidad: public/privacidad.html (se publica en
-      <web>/privacidad.html y hay link en Personalizar); faltan el nombre del responsable y el correo de contacto.
+      <web>/privacidad.html y hay link en Personalizar); responsable y correo completos (11/12/2026).
 - [ ] Declaración de "comerciante" (trader): según noticias de nov 2026 hay tiempo hasta el 01/02/2027 para
       responder. Sin cobrar nada, "no comerciante". Verificar en Play Console.
 
