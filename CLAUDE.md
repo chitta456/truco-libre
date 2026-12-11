@@ -5,8 +5,9 @@ Ojo: suena a "trucado"; se juega a favor con un gaucho mascota/personaje (sirve 
 Play: "Trucardo · Truco argentino". appId **com.trucardo.app** (cambiable solo hasta la primera subida a Play).
 Correo oficial (público, lo dio el usuario): trucardo.app@gmail.com (va en privacidad.html, con el nombre del
 responsable que dio el usuario para la política). Dominio: **trucardo.com.ar**, registrado y pagado por el usuario en nic.ar el 11/12/2026 ($8.500 por año;
-se renueva cada año, NIC avisa por mail; trucardo.ar también estaba libre y no se sacó). Siguiente: delegar el DNS a
-Cloudflare (plan Free) y mudar ahí web, reportes/cuentas y correo y marca en INPI
+se renueva cada año, NIC avisa por mail; trucardo.ar también estaba libre y no se sacó). Zona agregada en Cloudflare (plan
+Free, misma cuenta que el Worker) el 11/12/2026; nameservers riya.ns.cloudflare.com y vicky.ns.cloudflare.com
+(se cargan en nic.ar → Delegaciones). Después: web, reportes/cuentas (api.) y correo (Email Routing) en el dominio y marca en INPI
 (clases 9 y 41). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
 Lo INTERNO sigue con el nombre viejo a propósito (no romper nada): repo y dirección de Pages /truco-libre/,
 proyecto de Firebase truco-libre, Worker truco-libre-reportes, D1 truco-libre, claves 'truco-libre/v1/…', peer id
