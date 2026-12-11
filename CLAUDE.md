@@ -161,7 +161,11 @@ Diseño de cartas básico al principio.
   de UTC y nunca para atrás. Sigue confiando en lo que el cliente dice que pasó (validado y topeado): para que sea
   a prueba de trampas, las partidas tendrían que correr en el servidor. No guarda nombre ni mail. Tests con D1
   imitado (server/src/testing.ts, node:sqlite) y fakeGoogle. Pendiente del usuario: crear D1, binding DB, pegar
-  worker.js (server/README.md).
+  worker.js (server/README.md). El 11/12/2026 el login con Google ya andaba en la web, pero el Worker publicado
+  seguía siendo el viejo (sin /cuenta: el preflight no deja pasar Authorization) y no había base truco-libre. La app
+  decía "Sin conexión"; ahora, si falla con internet, dice "El servidor no responde". Para diagnosticar: el
+  conector de Cloudflare de esta sesión puede LEER (workers_get_worker_code truco-libre-reportes,
+  d1_databases_list; ahí también está tera-db, que es de tera: no tocarla). No publica código ni bindings.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.

@@ -13,6 +13,9 @@ export type BuyResult = 'ok' | 'short' | 'offline' | 'error';
 /** Cómo está la cuenta, para mostrarlo. */
 export type AccountStatus = 'idle' | 'signing' | 'syncing' | 'offline' | 'error';
 
+/** Si falló con internet, el problema es el servidor (caído o sin configurar), no la conexión. */
+const offlineOrServer = (): AccountStatus => (navigator.onLine ? 'error' : 'offline');
+
 const api = createApi(ACCOUNTS_URL, idToken);
 
 /**
@@ -70,7 +73,7 @@ export function useAccount(
         setStatus('error');
         setNeedsLogin(true);
         setMessage('Se cerró la sesión de Google: volvé a entrar para guardar lo nuevo.');
-      } else setStatus(r.offline ? 'offline' : r.error ? 'error' : 'idle');
+      } else setStatus(r.offline ? offlineOrServer() : r.error ? 'error' : 'idle');
     });
     running.current = job.catch(() => setStatus('error'));
     return running.current;
@@ -132,7 +135,7 @@ export function useAccount(
     setMessage(null);
     const r = await api.remove();
     if (!r.ok) {
-      setMessage(r.offline ? 'Sin conexión: probá de nuevo cuando tengas internet.' : 'No se pudo borrar la cuenta. Probá de nuevo.');
+      setMessage(r.offline && !navigator.onLine ? 'Sin conexión: probá de nuevo cuando tengas internet.' : 'No se pudo borrar la cuenta. Probá de nuevo en un rato.');
       return false;
     }
     await deleteFirebaseUser().catch((e) => console.warn('Borrar usuario de Firebase', e));
@@ -152,7 +155,7 @@ export function useAccount(
       return 'ok';
     }
     if (!accRef.current.synced) await syncNow();
-    if (!accRef.current?.synced) return 'offline';
+    if (!accRef.current?.synced) return offlineOrServer() === 'offline' ? 'offline' : 'error';
     const r = await api.buy(item.kind, item.id);
     if (r.ok) {
       show(r.data.state);
@@ -160,7 +163,7 @@ export function useAccount(
     }
     if (r.state) show(r.state);
     if (r.status === 409) return 'short';
-    return r.offline ? 'offline' : 'error';
+    return r.offline && !navigator.onLine ? 'offline' : 'error';
   }
 
   return { available: !!ACCOUNTS_URL, account, status, message, needsLogin, signIn, signOut, remove, purchase };

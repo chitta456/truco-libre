@@ -49,6 +49,22 @@ describe('cuentas', () => {
     expect((await handleAccount(req, {}, ORIGINS, { keys: g.keys, now: () => NOW })).status).toBe(503);
   });
 
+  it('si la base falla responde 500 con CORS (la app no lo confunde con falta de internet)', async () => {
+    const g = await fakeGoogle();
+    const broken = { prepare: () => { throw new Error('D1 caída'); } } as never;
+    const req = new Request('https://srv.example/cuenta', {
+      method: 'POST',
+      headers: { Origin: 'https://localhost', Authorization: `Bearer ${await g.token('a', NOW / 1000)}` },
+      body: '{}',
+    });
+    const err = console.error;
+    console.error = () => {};
+    const res = await handleAccount(req, { DB: broken }, ORIGINS, { keys: g.keys, now: () => NOW });
+    console.error = err;
+    expect(res.status).toBe(500);
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://localhost');
+  });
+
   it('la primera vez crea la cuenta con lo del celular (con tope); después devuelve la misma', async () => {
     const { call } = await setup();
     const local = { coins: 99_999, owned: ['mantel:azul', 'mantel:no-existe', 7], progress: { stats: { wins: 4 }, claimed: ['win1'] } };

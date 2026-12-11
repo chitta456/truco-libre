@@ -20,7 +20,7 @@ const STATUS_TEXT = {
   signing: 'Entrando…',
   syncing: 'Guardando…',
   offline: 'Sin conexión: se guarda cuando vuelva internet.',
-  error: 'No se pudo hablar con el servidor: se reintenta solo.',
+  error: 'El servidor no responde: lo nuevo queda en este celular y se guarda en tu cuenta cuando vuelva.',
 } as const;
 
 /** Personalizar: entrar con Google, ver con qué cuenta, salir o borrarla. */

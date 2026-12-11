@@ -164,6 +164,24 @@ export async function handleAccount(request: Request, env: AccountEnv, origins: 
   const origin = request.headers.get('Origin');
   const headers = corsHeaders(origin, origins);
   const json: Out = (status, data) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+  try {
+    return await route(request, env, origins, deps, origin, headers, json);
+  } catch (e) {
+    // Con los encabezados CORS, para que la app vea un error del servidor y no uno de conexión.
+    console.error('cuentas', e);
+    return json(500, { error: 'error del servidor' });
+  }
+}
+
+async function route(
+  request: Request,
+  env: AccountEnv,
+  origins: string[],
+  deps: Deps,
+  origin: string | null,
+  headers: Record<string, string>,
+  json: Out,
+): Promise<Response> {
   if (origin && !origins.includes(origin)) return json(403, { error: 'origen no permitido' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
   const db = env.DB;

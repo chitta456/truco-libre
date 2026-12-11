@@ -788,6 +788,14 @@ async function handleAccount(request, env, origins, deps = defaultDeps) {
 			...headers
 		}
 	});
+	try {
+		return await route(request, env, origins, deps, origin, headers, json);
+	} catch (e) {
+		console.error("cuentas", e);
+		return json(500, { error: "error del servidor" });
+	}
+}
+async function route(request, env, origins, deps, origin, headers, json) {
 	if (origin && !origins.includes(origin)) return json(403, { error: "origen no permitido" });
 	if (request.method === "OPTIONS") return new Response(null, {
 		status: 204,
