@@ -58,7 +58,7 @@ jobs:
           if gh release view prueba > /dev/null 2>&1; then
             gh release edit prueba --notes "$notes"
           else
-            gh release create prueba --prerelease --title "Truco Libre - versión de prueba (Android)" --notes "$notes"
+            gh release create prueba --prerelease --title "Trucardo - versión de prueba (Android)" --notes "$notes"
           fi
           gh release upload prueba truco-libre-prueba.apk --clobber
 

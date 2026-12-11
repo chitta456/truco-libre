@@ -1,9 +1,14 @@
-# Truco Libre (nombre provisorio)
+# Trucardo (antes "Truco Libre")
 
-Nombre (dic 2026): al usuario "Truco Libre" NO le gusta. Le gustan **Trucazo** y **Trucardo** (sin decidir). No
-aparecieron apps con esos nombres; dominios y marca (nic.ar, INPI) los revisa el usuario (desde el contenedor no hay
-DNS). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD. Idea: título en
-Play "Nombre · Truco argentino". Al decidir: appId (antes de subir a Play), correo, dominio, textos y privacidad.
+Nombre DECIDIDO (11/12/2026): **Trucardo** (al usuario "Truco Libre" no le gustaba; la otra candidata era Trucazo).
+Ojo: suena a "trucado"; se juega a favor con un gaucho mascota/personaje (sirve para el modo historia). Título en
+Play: "Trucardo · Truco argentino". appId **com.trucardo.app** (cambiable solo hasta la primera subida a Play).
+Correo oficial (público, lo dio el usuario): trucardo.app@gmail.com (va en privacidad.html). Falta: nombre del
+responsable, dominio (trucardo.com.ar / .app: lo revisa el usuario, desde el contenedor no hay DNS) y marca en INPI
+(clases 9 y 41). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
+Lo INTERNO sigue con el nombre viejo a propósito (no romper nada): repo y dirección de Pages /truco-libre/,
+proyecto de Firebase truco-libre, Worker truco-libre-reportes, D1 truco-libre, claves 'truco-libre/v1/…', peer id
+'truco-libre-CODE', name de package.json y el APK de prueba truco-libre-prueba.apk (link fijo).
 
 Truco argentino 1v1 con dos juegos: **truco normal** (reparto al azar, contra la compu, mazo que se gasta; v0.7) y
 **elección libre** (las 40 cartas a la vista, cada jugador elige qué carta tirar; el concepto original).
@@ -80,8 +85,8 @@ Diseño de cartas básico al principio.
   mensajes de red o temporizadores usa solo refs y set* (puede ser de un render viejo). App.tsx (~170 líneas) solo
   arma y elige pantalla.
 - App de Android (dic 2026): Capacitor 9 (capacitor.config.ts, carpeta android/ versionada; el CLI pide Node 24: acá
-  está en /opt/node24/bin, en Actions se usa 24). appId PROVISORIO com.trucolibre.app (no se cambia después de subirla
-  a Play). src/native.ts: en la app el guardado va a @capacitor/preferences. app/useBackButton.ts (@capacitor/app):
+  está en /opt/node24/bin, en Actions se usa 24). appId com.trucardo.app (hasta 11/12/2026 fue com.trucolibre.app; no se cambia
+  después de subirla a Play). src/native.ts: en la app el guardado va a @capacitor/preferences. app/useBackButton.ts (@capacitor/app):
   "atrás" cierra la última .modal/.sheet-backdrop (les hace click), en la partida abre el menú, en la sala pregunta,
   si no vuelve en el historial y en el inicio minimiza. Íconos/splash renderizados desde public/icon.svg (primer plano
   = las dos cartas al 70%, fondo = paño; splash sobre madera #3A2416). SystemBars style DARK (íconos claros).
@@ -147,7 +152,8 @@ Diseño de cartas básico al principio.
   Firebase Authentication con Google + el mismo Worker de Cloudflare con D1 (binding DB). Opcional: sin cuenta todo
   sigue local. Firebase: proyecto truco-libre (plan Spark gratis; no pasar a Blaze, pide tarjeta); config pública
   en src/account/config.ts (FIREBASE_CONFIG, GOOGLE_WEB_CLIENT_ID 493645088751-318m7…; NO son secretos). App
-  Android con SHA-1 del APK de prueba (debug-prueba.keystore, alias androiddebugkey)
+  Android con SHA-1 del APK de prueba (debug-prueba.keystore, alias androiddebugkey; registrada para com.trucolibre.app;
+  com.trucardo.app con el mismo SHA-1 la agrega el usuario en Firebase, PENDIENTE al 11/12/2026)
   63:B4:EA:00:FA:7F:05:04:B5:E2:35:D4:D5:08:15:1B:52:93:A3:C5 (la de Play se agrega aparte cuando exista).
   Cliente: account/auth.ts (Firebase JS 13 con import() perezoso; web signInWithPopup; Android plugin
   @capgo/capacitor-social-login (Credential Manager, solo webClientId) -> idToken -> signInWithCredential),
@@ -371,7 +377,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   fichas (componente Chips → .picks/.pick, la elegida crema con borde dorado; ojo que .chip ya era del tanteador),
   interruptores (Switch, role=switch), la explicación solo de la opción elegida debajo (.field-hint), botón dorado
   (.gold-btn; en Home además .start-btn, sticky arriba de la barra). Sala: código en recuadro oscuro (.room-code-box), equipos
-  con los colores de la mesa. Título "Truco Libre" dorado en itálica.
+  con los colores de la mesa. Título "Trucardo" dorado en itálica.
 - Diseño PC del truco normal (dic 2026, el usuario: "los botones podrían estar debajo de las 3 cartas" y el hueco de
   abajo a la izquierda para el anotador o la mesa): @media (min-width: 900px) and (min-height: 600px), 1v1 y
   equipos. Izquierda: la mesa a todo el alto; derecha: tus cartas (abajo de todo), el pie, los botones y el mazo

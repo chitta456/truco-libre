@@ -1,4 +1,4 @@
-package com.trucolibre.app;
+package com.trucardo.app;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

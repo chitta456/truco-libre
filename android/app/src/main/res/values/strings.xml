@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Truco Libre</string>
-    <string name="title_activity_main">Truco Libre</string>
-    <string name="package_name">com.trucolibre.app</string>
-    <string name="custom_url_scheme">com.trucolibre.app</string>
+    <string name="app_name">Trucardo</string>
+    <string name="title_activity_main">Trucardo</string>
+    <string name="package_name">com.trucardo.app</string>
+    <string name="custom_url_scheme">com.trucardo.app</string>
 </resources>

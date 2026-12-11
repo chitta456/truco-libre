@@ -52,4 +52,4 @@ actualizarlo: Edit code → borrar todo → pegar el `worker.js` nuevo → Deplo
   la cuenta (alcanza: los reportes son para nosotros).
 - Workers: 100 000 pedidos por día.
 - D1: 5 GB, 5 millones de filas leídas y 100 000 escritas por día.
-- Con dominio propio: verificarlo en Resend y poner `REPORT_FROM` (`Truco Libre <reportes@dominio>`).
+- Con dominio propio: verificarlo en Resend y poner `REPORT_FROM` (`Trucardo <reportes@dominio>`).

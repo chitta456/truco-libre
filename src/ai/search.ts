@@ -1,7 +1,7 @@
 /**
  * Búsqueda rápida de la parte de cartas de una mano.
  *
- * Como en Truco Libre toda la información es pública, la IA puede calcular exactamente (minimax con poda alfa-beta)
+ * Como en la elección libre toda la información es pública, la IA puede calcular exactamente (minimax con poda alfa-beta)
  * qué pasa con cada carta que tire, hasta el final de la mano. No considera cantos futuros: esos los decide la capa
  * de decisiones (decide.ts) comparando valores de esta búsqueda.
  */

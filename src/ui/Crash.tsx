@@ -9,7 +9,7 @@ export class CrashGuard extends Component<{ children: ReactNode }, { error: Erro
   }
 
   componentDidCatch(error: Error) {
-    console.error('Truco Libre', error);
+    console.error('Trucardo', error);
   }
 
   render() {
@@ -18,7 +18,7 @@ export class CrashGuard extends Component<{ children: ReactNode }, { error: Erro
     return (
       <div className="app">
         <header className="topbar">
-          <h1>Truco Libre</h1>
+          <h1>Trucardo</h1>
         </header>
         <section className="setup-felt account">
           <p className="account-who">Algo falló al abrir la app.</p>

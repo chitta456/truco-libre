@@ -1,4 +1,4 @@
-# Truco Libre
+# Trucardo
 
 Truco argentino en el navegador (1 contra 1, y 2 contra 2 o 3 contra 3 en el truco normal), con dos juegos:
 

@@ -1,4 +1,4 @@
-# Truco Libre — Reglas (v0.7, MVP)
+# Trucardo — Reglas (v0.7, MVP)
 
 Hay dos juegos (se elige al crear la partida):
 - **Truco normal** (contra la computadora): se reparten 3 cartas a cada uno, como siempre, y el mazo se va gastando.

@@ -1,5 +1,5 @@
 /**
- * El Worker de Cloudflare de Truco Libre: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
+ * El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
  * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
  */
 import { handleAccount, type AccountEnv } from './cuentas';

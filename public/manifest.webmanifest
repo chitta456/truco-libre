@@ -1,6 +1,6 @@
 {
-  "name": "Truco Libre",
-  "short_name": "Truco",
+  "name": "Trucardo",
+  "short_name": "Trucardo",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

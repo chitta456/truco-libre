@@ -6,7 +6,7 @@ import { GOOGLE_WEB_CLIENT_ID } from './config';
  * 1. La app arma un login pendiente (id + clave + nonce, guardado en 'login') y abre Google en otra ventana, que
  *    vuelve a la misma página con el token de Google en el # (response_type=id_token; el state lleva id y clave).
  * 2. Esa página (en Safari) cifra el token con la clave y lo deja en el servidor (/cuenta/traspaso), que no puede
- *    leerlo. Dice "Listo, volvé a Truco Libre".
+ *    leerlo. Dice "Listo, volvé a Trucardo".
  * 3. La app lo retira (/cuenta/traspaso/buscar, una sola vez), lo descifra, revisa el nonce y entra a Firebase con
  *    ese token (como en Android).
  * Si no se pudo abrir otra ventana, la app misma va a Google (here) y a la vuelta usa el token directo.

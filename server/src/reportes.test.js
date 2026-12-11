@@ -24,7 +24,7 @@ describe('reportes', () => {
   it('arma el mail', () => {
     const r = /** @type {any} */ (parseReport(good));
     const { subject, text } = formatEmail(r, 'AR');
-    expect(subject).toBe('Truco Libre · reporte: No me dejó cantar envido');
+    expect(subject).toBe('Trucardo · reporte: No me dejó cantar envido');
     expect(text).toContain('Contacto: Ana ana@x.com');
     expect(text).toContain('desde AR');
     expect(text).toContain('version: 0.1.0 (abc)');

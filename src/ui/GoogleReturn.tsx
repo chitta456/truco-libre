@@ -28,7 +28,7 @@ export function GoogleReturnPage({ ret }: { ret: GoogleReturn }) {
   return (
     <div className="app google-return">
       <header className="topbar">
-        <h1>Truco Libre</h1>
+        <h1>Trucardo</h1>
       </header>
       <section className="setup-felt account">
         {state === 'sending' && <p className="account-who">Avisando a la app…</p>}
@@ -44,7 +44,7 @@ export function GoogleReturnPage({ ret }: { ret: GoogleReturn }) {
               )}
             </p>
             <p className="field-hint">
-              Volvé a Truco Libre: cerrá esta ventana (botón «Listo» o ✕ arriba) o abrí la app desde su ícono.
+              Volvé a Trucardo: cerrá esta ventana (botón «Listo» o ✕ arriba) o abrí la app desde su ícono.
             </p>
           </>
         )}

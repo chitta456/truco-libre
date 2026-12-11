@@ -1210,7 +1210,7 @@ function emailIn(contact) {
 */
 function formatEmail(r, country) {
 	return {
-		subject: `Truco Libre · reporte: ${r.message.replace(/\s+/g, " ").slice(0, 60)}${r.message.length > 60 ? "…" : ""}`,
+		subject: `Trucardo · reporte: ${r.message.replace(/\s+/g, " ").slice(0, 60)}${r.message.length > 60 ? "…" : ""}`,
 		text: [
 			r.message,
 			"",
@@ -1255,7 +1255,7 @@ async function handle(request, env, send = fetch) {
 	});
 	if (request.method === "GET") return reply(200, {
 		ok: true,
-		servicio: "reportes de Truco Libre"
+		servicio: "reportes de Trucardo"
 	}, origin);
 	if (request.method !== "POST") return reply(405, { error: "solo POST" }, origin);
 	if (env.LIMITER) {
@@ -1284,7 +1284,7 @@ async function handle(request, env, send = fetch) {
 			"Content-Type": "application/json"
 		},
 		body: JSON.stringify({
-			from: env.REPORT_FROM || "Truco Libre <onboarding@resend.dev>",
+			from: env.REPORT_FROM || "Trucardo <onboarding@resend.dev>",
 			to: [env.REPORT_TO],
 			subject,
 			text,
@@ -1299,7 +1299,7 @@ async function handle(request, env, send = fetch) {
 }
 // server/src/index.ts
 /**
-* El Worker de Cloudflare de Truco Libre: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
+* El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
 * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
 */
 var src_default = { fetch(request, env) {

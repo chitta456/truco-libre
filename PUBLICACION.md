@@ -1,6 +1,6 @@
 # Plan de publicación (dic 2026)
 
-Objetivo: Truco Libre como app en Android, iOS y PC. Orden: **Android primero** (USD 25 una sola vez), iOS cuando
+Objetivo: Trucardo como app en Android, iOS y PC. Orden: **Android primero** (USD 25 una sola vez), iOS cuando
 haya jugadores (USD 99 por año), PC/Steam al final. Arranca **100% gratis, sin pagos ni publicidad**; la
 monetización viene después y nunca toca la jugabilidad (ver "Ideas de monetización" en CLAUDE.md).
 
@@ -10,7 +10,8 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
 
 - [x] Tutorial "Aprendé a jugar al truco": 5 lecciones + Consejos (dic 2026). Falta probarlo con gente que no sabe jugar.
 - [ ] Pruebas en celulares de verdad (Android gama baja y media, iPhone si hay a mano).
-- [ ] Nombre definitivo ("Truco Libre" es provisorio). Buscar en Play Store que no choque con otra app.
+- [x] Nombre definitivo: **Trucardo** (11/12/2026; antes "Truco Libre"). No aparecieron apps con ese nombre.
+      Falta: marca en INPI (clases 9 y 41) y dominio.
 - [ ] **Juego en red confiable.** Hoy usa el servidor gratis de PeerJS (0.peerjs.com): es comunitario y sin
       garantías, y solo sirve para conectar. Con datos móviles muchas conexiones directas fallan y hace falta un
       servidor TURN que pase los datos. Antes de lanzar:
@@ -33,8 +34,7 @@ Capacitor mete el build web (React + Vite) en una app nativa; sirve igual para i
 relativas (`base: './'`), así que anda tal cual.
 
 - [x] Agregar Capacitor (`@capacitor/core`, `@capacitor/cli`, `@capacitor/android`) y `npx cap add android` (Capacitor 9,
-      dic 2026). **appId provisorio `com.trucolibre.app`: no se puede cambiar después de subirla a Play; definirlo con el
-      nombre y el dominio.**
+      dic 2026). **appId `com.trucardo.app` (11/12/2026; antes `com.trucolibre.app`): no se puede cambiar después de subirla a Play.**
 - [x] Botón "atrás" de Android: cerrar hojas/modales, salir de la partida con confirmación, no cerrar la app de golpe.
 - [x] Ícono adaptativo, pantalla de carga (splash), barra de estado y bordes seguros (notch). Falta verlo en un celular.
 - [x] Que funcione sin internet contra la compu (con Capacitor los archivos van adentro de la app; no carga nada de afuera).
@@ -67,7 +67,7 @@ relativas (`base: './'`), así que anda tal cual.
 
 ### Ficha de la tienda (borrador)
 
-- Nombre (≤30): "Truco Libre" (provisorio).
+- Nombre (≤30): "Trucardo · Truco argentino" (25).
 - Descripción corta (78/80): Truco argentino contra la compu, con amigos en red, en equipos y con anotador.
 - Descripción larga (~1300/4000):
 
@@ -244,7 +244,7 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 5. ¿Hay Mac? (solo para iOS; si no, se compila en GitHub Actions)
 6. Clave de firma de Android (upload key), para después: la crea Claude y se la pasa al usuario para guardarla, o la
    crea el usuario con instrucciones. Recién hace falta para subir a Play (con la cuenta creada); el APK de prueba sale igual.
-7. appId definitivo (hoy `com.trucolibre.app`, provisorio): junto con el nombre y el dominio, antes de la primera subida.
+7. appId: `com.trucardo.app` (decidido 11/12/2026). Correo de contacto: trucardo.app@gmail.com.
 8. Servidor de reportes: hoy en el workers.dev de la cuenta personal de Cloudflare (la dirección lleva el nombre del
    usuario). Con el dominio propio, pasarlo a reportes.<dominio> (o a una cuenta de Cloudflare del juego).
 

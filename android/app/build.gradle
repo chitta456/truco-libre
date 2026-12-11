@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "com.trucolibre.app"
+    namespace = "com.trucardo.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.trucolibre.app"
+        applicationId "com.trucardo.app"
         minSdkVersion rootProject.ext.minSdkVersion
         // En GitHub Actions: VERSION_CODE = número de corrida (Play pide que suba en cada versión).
         versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")

@@ -5,7 +5,7 @@
  * Secretos del Worker (se cargan en Cloudflare, NUNCA en el repo):
  *   RESEND_API_KEY  clave de Resend
  *   REPORT_TO       mail que recibe los reportes (sin dominio propio, Resend solo deja mandar al de la cuenta)
- * Opcional: REPORT_FROM ('Truco Libre <reportes@dominio>' cuando haya dominio; si no, el de prueba de Resend) y un
+ * Opcional: REPORT_FROM ('Trucardo <reportes@dominio>' cuando haya dominio; si no, el de prueba de Resend) y un
  * límite por IP con el binding LIMITER (Rate Limiting de Workers).
  */
 
@@ -63,7 +63,7 @@ export function emailIn(contact) {
  */
 export function formatEmail(r, country) {
   const first = r.message.replace(/\s+/g, ' ').slice(0, 60);
-  const subject = `Truco Libre · reporte: ${first}${r.message.length > 60 ? '…' : ''}`;
+  const subject = `Trucardo · reporte: ${first}${r.message.length > 60 ? '…' : ''}`;
   const lines = [
     r.message,
     '',
@@ -97,7 +97,7 @@ export async function handle(request, env, send = fetch) {
   // Sin Origin = no es un navegador (curl, pruebas): se deja. Con Origin, solo los conocidos.
   if (origin && !ALLOWED_ORIGINS.includes(origin)) return reply(403, { error: 'origen no permitido' }, null);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) });
-  if (request.method === 'GET') return reply(200, { ok: true, servicio: 'reportes de Truco Libre' }, origin);
+  if (request.method === 'GET') return reply(200, { ok: true, servicio: 'reportes de Trucardo' }, origin);
   if (request.method !== 'POST') return reply(405, { error: 'solo POST' }, origin);
 
   if (env.LIMITER) {
@@ -126,7 +126,7 @@ export async function handle(request, env, send = fetch) {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: env.REPORT_FROM || 'Truco Libre <onboarding@resend.dev>',
+      from: env.REPORT_FROM || 'Trucardo <onboarding@resend.dev>',
       to: [env.REPORT_TO],
       subject,
       text,
