@@ -167,8 +167,8 @@ Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad f
       + el Worker de Cloudflare con D1 guardando monedas, inventario y progreso (el servidor valida). En la app, plugin
       nativo @capgo/capacitor-social-login (Google no deja iniciar sesión dentro de una WebView). Borrar la cuenta:
       Personalizar → Borrar mi cuenta. Ver server/README.md.
-  - [x] El usuario: crear la base D1, conectarla al Worker como `DB` y pegar server/worker.js (hecho 11/12/2026;
-        el login en la web anda). Falta probarlo en el APK.
+  - [x] El usuario: crear la base D1, conectarla al Worker como `DB` y pegar server/worker.js (hecho 11/12/2026).
+        Login probado en la web, en el APK (Samsung) y desde el ícono del iPhone.
 - [x] **Pase de temporada, camino gratis** (dic 2026): temporadas de 2 meses, 30 niveles, XP por jugar y por los
       desafíos, premios que llegan solos (monedas, un dorso en el 15 y un mantel en el 30). Temporada 0 "la beta"
       (dic 2026–ene 2027) con el mazo **Fundador** de regalo para los que entran con Google. Cómo se arma una

@@ -161,7 +161,7 @@ Diseño de cartas básico al principio.
   de UTC y nunca para atrás. Sigue confiando en lo que el cliente dice que pasó (validado y topeado): para que sea
   a prueba de trampas, las partidas tendrían que correr en el servidor. No guarda nombre ni mail. Tests con D1
   imitado (server/src/testing.ts, node:sqlite) y fakeGoogle. D1 + binding DB + worker.js: los hizo el usuario el
-  11/12/2026 y anda en la web (falta probar el APK). Antes de eso, el 11/12/2026 el login con Google ya andaba en la web, pero el Worker publicado
+  11/12/2026; anda en la web, en el APK (Samsung) y desde el ícono del iPhone. Antes de eso, el 11/12/2026 el login con Google ya andaba en la web, pero el Worker publicado
   seguía siendo el viejo (sin /cuenta: el preflight no deja pasar Authorization) y no había base truco-libre. La app
   decía "Sin conexión"; ahora, si falla con internet, dice "El servidor no responde". Para diagnosticar: el
   conector de Cloudflare de esta sesión puede LEER (workers_get_worker_code truco-libre-reportes,
@@ -180,8 +180,8 @@ Diseño de cartas básico al principio.
   pendiente (sobrevive a una recarga). Si window.open falla, la app misma va a Google (here) y usa el token directo.
   Botón Cancelar mientras entra. Requiere https://chitta456.github.io/truco-libre/ en "URIs de redireccionamiento
   autorizados" del cliente web de Google (lo agrega el usuario). Probado simulado (Playwright con
-  navigator.standalone y Safari como otro contexto); falta confirmarlo en un iPhone real (riesgo: que Google
-  bloquee esa ventana con disallowed_useragent, como reportaban en 2017).
+  navigator.standalone y Safari como otro contexto) y CONFIRMADO por el usuario en su iPhone 11 real (11/12/2026,
+  con la URI agregada en Google y el worker.js nuevo pegado).
 - Pase de temporada (dic 2026; pedido: "camino gratis de prueba" + reglas para armar los próximos y lanzar con
   varios ya hechos). Metodología completa: PASES.md (leerla antes de crear una temporada). src/pass.ts (puro, lo usa
   también el servidor): PASS_LEVELS 30, matchXp (15/30/6 = 15/30/6, ganar x2), DAILY_XP [40,60,80], Season {id,
