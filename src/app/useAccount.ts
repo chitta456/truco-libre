@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { createApi, type AccountState } from '../account/api';
-import { deleteFirebaseUser, idToken, isCancel, signInError, signInWithGoogle, signOutOfGoogle } from '../account/auth';
+import { deleteFirebaseUser, idToken, isCancel, signInError, signInWithGoogle, signInWithIdToken, signOutOfGoogle, type GoogleUser } from '../account/auth';
 import { ACCOUNTS_URL } from '../account/config';
+import { CANCELLED, LOGIN_TTL, googleUrl, isIosHomeScreen, newLogin, pickToken, takeArrived, tokenNonce, type PendingLogin } from '../account/handoff';
 import { afterSync, loadAccount, queue, saveAccount, sync, withPending, type SavedAccount } from '../account/sync';
 import { today, type Facts, type Progress } from '../rewards';
 import { BETA_GIFT } from '../seasons/t0-beta';
 import { buy, type Inventory, type ShopItem } from '../shop';
+import { read, remove as forget, write } from '../storage';
 import { loadDone } from '../ui/lessons';
 import type { FactsSink } from './useRewards';
 
@@ -39,6 +41,10 @@ export function useAccount(
   const invRef = useRef(inventory);
   invRef.current = inventory;
   const running = useRef<Promise<void> | null>(null);
+  /** Cambia al cancelar o empezar otra entrada: la espera vieja (iPhone) se corta. */
+  const attempt = useRef(0);
+  /** Esperando que vuelva la ventana de Google (iPhone desde el ícono). */
+  const [waiting, setWaiting] = useState(false);
 
   function setAccount(a: SavedAccount | null) {
     accRef.current = a;
@@ -104,17 +110,104 @@ export function useAccount(
       void syncNow();
     };
     refresh();
+    resumeLogin();
     const again = () => refresh();
     window.addEventListener('online', again);
     return () => window.removeEventListener('online', again);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function signIn() {
+  /** Entrar con Google. En el iPhone desde el ícono, por otra ventana y el traspaso (handoff.ts). */
+  function signIn(): Promise<void> {
+    if (isIosHomeScreen() && ACCOUNTS_URL) {
+      startIosLogin();
+      return Promise.resolve();
+    }
+    return finishSignIn(signInWithGoogle);
+  }
+
+  /** Tiene que abrir la ventana sin esperar nada antes (si no, Safari la bloquea). */
+  function startIosLogin() {
+    const p = newLogin();
+    write('login', p);
+    // Siempre la carpeta de la app (sin index.html, ? ni #): es la que está autorizada en Google.
+    const url = googleUrl(p, new URL('./', location.href).href);
+    if (!window.open(url, '_blank')) {
+      write('login', { ...p, here: true });
+      location.assign(url);
+      return;
+    }
+    void waitIos(p);
+  }
+
+  /** Al abrir: si quedó una entrada esperando (la app se recargó) o Google volvió acá mismo. */
+  function resumeLogin() {
+    const p = read<PendingLogin>('login');
+    const ret = takeArrived();
+    if (!p) return;
+    if (Date.now() - p.at > LOGIN_TTL) {
+      forget('login');
+      return;
+    }
+    if (ret && ret.id === p.id) {
+      forget('login');
+      const token = ret.idToken;
+      if (token && tokenNonce(token) === p.nonce) void finishSignIn(() => signInWithIdToken(token));
+      return;
+    }
+    void waitIos(p);
+  }
+
+  /** Espera el token que deja la página de vuelta (mira cada 2,5 s y al volver a la app). */
+  async function waitIos(p: PendingLogin) {
+    const mine = ++attempt.current;
+    setMessage(null);
+    setStatus('signing');
+    setWaiting(true);
+    const stop = (msg: string | null) => {
+      forget('login');
+      setWaiting(false);
+      setStatus('idle');
+      setMessage(msg);
+    };
+    while (attempt.current === mine && Date.now() - p.at < LOGIN_TTL) {
+      if (document.visibilityState === 'visible') {
+        let token: string | null;
+        try {
+          token = await pickToken(ACCOUNTS_URL, p);
+        } catch (e) {
+          console.warn('Google', e);
+          if (attempt.current === mine) stop('No se pudo entrar con Google. Probá de nuevo.');
+          return;
+        }
+        if (attempt.current !== mine) return;
+        if (token === CANCELLED) return stop(null);
+        if (token) {
+          forget('login');
+          setWaiting(false);
+          await finishSignIn(() => signInWithIdToken(token));
+          return;
+        }
+      }
+      await nextLook();
+    }
+    if (attempt.current === mine) stop('No llegó la respuesta de Google. Probá de nuevo.');
+  }
+
+  /** Dejar de esperar (el botón Cancelar). */
+  function cancelSignIn() {
+    attempt.current++;
+    forget('login');
+    setWaiting(false);
+    setStatus('idle');
+    setMessage(null);
+  }
+
+  async function finishSignIn(get: () => Promise<GoogleUser>) {
     setMessage(null);
     setStatus('signing');
     try {
-      const user = await signInWithGoogle();
+      const user = await get();
       const prev = accRef.current;
       // Volver a entrar con la misma cuenta conserva lo que faltaba mandar.
       setAccount(prev && prev.uid === user.uid ? { ...prev, name: user.name } : { uid: user.uid, name: user.name, synced: false, pending: [] });
@@ -174,5 +267,19 @@ export function useAccount(
     return r.offline && !navigator.onLine ? 'offline' : 'error';
   }
 
-  return { available: !!ACCOUNTS_URL, account, status, message, needsLogin, signIn, signOut, remove, purchase };
+  return { available: !!ACCOUNTS_URL, account, status, message, needsLogin, waiting, signIn, cancelSignIn, signOut, remove, purchase };
+}
+
+/** 2,5 s, o antes si el jugador vuelve a la app. */
+function nextLook(): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', onShow);
+      resolve();
+    };
+    const onShow = () => document.visibilityState === 'visible' && done();
+    const t = setTimeout(done, 2500);
+    document.addEventListener('visibilitychange', onShow);
+  });
 }

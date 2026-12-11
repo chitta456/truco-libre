@@ -863,6 +863,30 @@ async function verifyIdToken(token, projectId, keys, now = Date.now() / 1e3) {
 	if (typeof claims.sub !== "string" || !claims.sub || claims.sub.length > 128) return null;
 	return claims.sub;
 }
+// server/src/traspaso.ts
+var HANDOFF_SCHEMA = `CREATE TABLE IF NOT EXISTS traspasos (
+  id TEXT PRIMARY KEY,
+  data TEXT NOT NULL,
+  at INTEGER NOT NULL
+)`;
+var HANDOFF_TTL = 6e5;
+var ID = /^[0-9a-f]{32}$/;
+var DATA = /^[A-Za-z0-9_-]{16,4000}$/;
+async function handoff(db, path, body, now, json) {
+	const id = typeof body.id === "string" ? body.id : "";
+	if (!ID.test(id)) return json(400, { error: "id inválido" });
+	await db.prepare("DELETE FROM traspasos WHERE at < ?").bind(now - HANDOFF_TTL).run();
+	if (path === "/cuenta/traspaso") {
+		const data = typeof body.data === "string" ? body.data : "";
+		if (!DATA.test(data)) return json(400, { error: "datos inválidos" });
+		await db.prepare("INSERT OR IGNORE INTO traspasos (id, data, at) VALUES (?, ?, ?)").bind(id, data, now).run();
+		return json(200, { ok: true });
+	}
+	const row = await db.prepare("SELECT data FROM traspasos WHERE id = ?").bind(id).first();
+	if (!row) return json(200, { data: null });
+	await db.prepare("DELETE FROM traspasos WHERE id = ?").bind(id).run();
+	return json(200, { data: row.data });
+}
 // server/src/cuentas.ts
 /**
 * Cuentas (dic 2026): monedas, compras y progreso de cada jugador en D1, con el uid de Firebase Authentication.
@@ -907,7 +931,7 @@ var ready = /* @__PURE__ */ new WeakMap();
 function ensureSchema(db) {
 	let p = ready.get(db);
 	if (!p) {
-		p = db.prepare(SCHEMA).run();
+		p = db.prepare(SCHEMA).run().then(() => db.prepare(HANDOFF_SCHEMA).run());
 		ready.set(db, p);
 	}
 	return p;
@@ -998,10 +1022,6 @@ async function route(request, env, origins, deps, origin, headers, json) {
 	});
 	const db = env.DB;
 	if (!db) return json(503, { error: "falta la base de datos (binding DB)" });
-	const auth = request.headers.get("Authorization") ?? "";
-	const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-	const uid = token ? await verifyIdToken(token, PROJECT_ID, deps.keys, deps.now() / 1e3).catch(() => null) : null;
-	if (!uid) return json(401, { error: "sesión vencida o inválida" });
 	let body = {};
 	if (request.method === "POST") {
 		const raw = await request.text();
@@ -1010,9 +1030,18 @@ async function route(request, env, origins, deps, origin, headers, json) {
 		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json(400, { error: "JSON inválido" });
 		body = parsed;
 	}
-	await ensureSchema(db);
 	const path = new URL(request.url).pathname.replace(/\/+$/, "");
 	const now = deps.now();
+	if (path === "/cuenta/traspaso" || path === "/cuenta/traspaso/buscar") {
+		if (request.method !== "POST") return json(405, { error: "solo POST" });
+		await ensureSchema(db);
+		return handoff(db, path, body, now, json);
+	}
+	const auth = request.headers.get("Authorization") ?? "";
+	const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+	const uid = token ? await verifyIdToken(token, PROJECT_ID, deps.keys, now / 1e3).catch(() => null) : null;
+	if (!uid) return json(401, { error: "sesión vencida o inválida" });
+	await ensureSchema(db);
 	const gifts = giftOn(env) ? [BETA_GIFT] : [];
 	if (path === "/cuenta" && request.method === "POST") return enter(db, uid, body, now, json, gifts);
 	if (path === "/cuenta" && request.method === "DELETE") {

@@ -31,7 +31,9 @@ export type StoreKey =
   /** Desafíos, logros y estadísticas (rewards.ts). */
   | 'progress'
   /** Cuenta con Google: quién entró y lo que falta mandar al servidor (account/sync.ts). */
-  | 'account';
+  | 'account'
+  /** Entrada con Google esperando la vuelta (iPhone desde el ícono: account/handoff.ts). */
+  | 'login';
 
 const PREFIX = 'truco-libre/v1/';
 const VERSION_KEY = 'truco-libre/version';

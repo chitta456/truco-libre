@@ -54,6 +54,14 @@ export async function signInWithGoogle(): Promise<GoogleUser> {
   return { uid: user.uid, name: user.displayName ?? '' };
 }
 
+/** Entrar a Firebase con un token de Google conseguido aparte (iPhone desde el ícono: ver handoff.ts). */
+export async function signInWithIdToken(token: string): Promise<GoogleUser> {
+  const auth = await firebaseAuth();
+  const fa = await import('firebase/auth');
+  const { user } = await fa.signInWithCredential(auth, fa.GoogleAuthProvider.credential(token));
+  return { uid: user.uid, name: user.displayName ?? '' };
+}
+
 export async function signOutOfGoogle(): Promise<void> {
   const auth = await firebaseAuth();
   await auth.signOut();

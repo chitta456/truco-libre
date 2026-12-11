@@ -118,7 +118,7 @@ relativas (`base: './'`), así que anda tal cual.
 - [ ] Pedir acceso a producción (después de los 14 días), revisión de Google (días).
 - [ ] Países: Argentina, Uruguay y Paraguay seguro; el resto se puede abrir igual (está en español).
 - [ ] Lanzamiento escalonado (porcentaje de usuarios) para cortar si aparece un error grave.
-- [ ] Cortar el regalo de la beta: en el Worker, variable `REGALO_FUNDADOR` = `no` (server/README.md, paso 7).
+- [ ] Cortar el regalo de la beta: en el Worker, variable `REGALO_FUNDADOR` = `no` (server/README.md, paso 8).
 - [ ] Tener varias temporadas del pase ya cargadas (PASES.md) y el `worker.js` publicado con todas.
 - [ ] Medir con lo que trae Play Console (instalaciones, retención, cierres inesperados) sin agregar SDKs.
 

@@ -23,6 +23,19 @@ const STATUS_TEXT = {
   error: 'El servidor no responde: lo nuevo queda en este celular y se guarda en tu cuenta cuando vuelva.',
 } as const;
 
+/** Mientras entra: qué hacer (iPhone: la ventana de Google es aparte) y cómo dejar de esperar. */
+function Waiting({ a }: { a: AccountApi }) {
+  if (a.status !== 'signing') return null;
+  return (
+    <p className="field-hint account-wait">
+      {a.waiting && 'Terminá de entrar en la ventana de Google. Cuando diga «Listo», cerrala y volvé acá. '}
+      <button type="button" className="link-btn" onClick={a.cancelSignIn}>
+        Cancelar
+      </button>
+    </p>
+  );
+}
+
 /** Personalizar: entrar con Google, ver con qué cuenta, salir o borrarla. */
 export function AccountCard({ a }: { a: AccountApi }) {
   const [deleting, setDeleting] = useState(false);
@@ -47,10 +60,13 @@ export function AccountCard({ a }: { a: AccountApi }) {
           {!a.needsLogin && <p className="field-hint">{STATUS_TEXT[a.status]}</p>}
           {a.message && <p className="account-msg">{a.message}</p>}
           {a.needsLogin && (
-            <button type="button" className="google-btn" disabled={a.status === 'signing'} onClick={() => void a.signIn()}>
-              <GoogleLogo />
-              Volver a entrar
-            </button>
+            <>
+              <button type="button" className="google-btn" disabled={a.status === 'signing'} onClick={() => void a.signIn()}>
+                <GoogleLogo />
+                Volver a entrar
+              </button>
+              <Waiting a={a} />
+            </>
           )}
           <div className="account-actions">
             <button type="button" className="btn" onClick={() => void a.signOut()}>
@@ -68,6 +84,7 @@ export function AccountCard({ a }: { a: AccountApi }) {
             <GoogleLogo />
             {a.status === 'signing' ? 'Entrando…' : 'Continuar con Google'}
           </button>
+          <Waiting a={a} />
           {a.message && <p className="account-msg">{a.message}</p>}
           <p className="field-hint">Sin cuenta también se juega igual: todo queda en este celular.</p>
         </>

@@ -20,6 +20,7 @@ import { SEASONS } from '../../src/seasons';
 import { BETA_GIFT } from '../../src/seasons/t0-beta';
 import { START_COINS, buy, cleanInventory, findItem, forSale, grant, itemByKey, type ItemKind } from '../../src/shop';
 import { googleKeys, verifyIdToken, type KeySource } from './token';
+import { HANDOFF_SCHEMA, handoff } from './traspaso';
 
 export const PROJECT_ID = 'truco-libre';
 /** Al crear la cuenta se traen las monedas del celular, hasta esto (lo local se puede tocar a mano). */
@@ -97,7 +98,10 @@ const ready = new WeakMap<D1, Promise<unknown>>();
 function ensureSchema(db: D1) {
   let p = ready.get(db);
   if (!p) {
-    p = db.prepare(SCHEMA).run();
+    p = db
+      .prepare(SCHEMA)
+      .run()
+      .then(() => db.prepare(HANDOFF_SCHEMA).run());
     ready.set(db, p);
   }
   return p;
@@ -200,11 +204,6 @@ async function route(
   const db = env.DB;
   if (!db) return json(503, { error: 'falta la base de datos (binding DB)' });
 
-  const auth = request.headers.get('Authorization') ?? '';
-  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  const uid = token ? await verifyIdToken(token, PROJECT_ID, deps.keys, deps.now() / 1000).catch(() => null) : null;
-  if (!uid) return json(401, { error: 'sesión vencida o inválida' });
-
   let body: Record<string, unknown> = {};
   if (request.method === 'POST') {
     const raw = await request.text();
@@ -213,10 +212,22 @@ async function route(
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json(400, { error: 'JSON inválido' });
     body = parsed as Record<string, unknown>;
   }
-
-  await ensureSchema(db);
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
   const now = deps.now();
+
+  // El traspaso del login va sin sesión (es para conseguirla).
+  if (path === '/cuenta/traspaso' || path === '/cuenta/traspaso/buscar') {
+    if (request.method !== 'POST') return json(405, { error: 'solo POST' });
+    await ensureSchema(db);
+    return handoff(db, path, body, now, json);
+  }
+
+  const auth = request.headers.get('Authorization') ?? '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  const uid = token ? await verifyIdToken(token, PROJECT_ID, deps.keys, now / 1000).catch(() => null) : null;
+  if (!uid) return json(401, { error: 'sesión vencida o inválida' });
+
+  await ensureSchema(db);
 
   const gifts = giftOn(env) ? [BETA_GIFT] : [];
   if (path === '/cuenta' && request.method === 'POST') return enter(db, uid, body, now, json, gifts);

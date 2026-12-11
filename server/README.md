@@ -31,7 +31,11 @@ Un solo Worker atiende dos cosas:
    con el primer pedido.
 6. En GitHub: Settings → Secrets and variables → Actions → secret `FEEDBACK_URL` con la dirección del Worker. Los
    workflows la pasan al compilar (`VITE_FEEDBACK_URL`); recién ahí aparecen el botón de reportes y las cuentas.
-7. Regalo de la beta (mazo **Fundador**): el servidor se lo da a todo el que entra con Google. Para cortarlo (el día
+7. Entrar desde el ícono del iPhone: en Google Cloud (proyecto truco-libre) → APIs y servicios → Credenciales →
+   el cliente OAuth "Web client (auto created by Google Service)" → **URIs de redireccionamiento autorizados** →
+   agregar `https://chitta456.github.io/truco-libre/` (con la barra final) → Guardar. Con dominio propio, agregar
+   también la dirección nueva.
+8. Regalo de la beta (mazo **Fundador**): el servidor se lo da a todo el que entra con Google. Para cortarlo (el día
    del lanzamiento): Settings → Variables and Secrets → agregar como **Text** `REGALO_FUNDADOR` = `no` → Deploy.
    Sin esa variable (o con cualquier otro valor) sigue regalándolo. Los que ya lo tienen no lo pierden.
 

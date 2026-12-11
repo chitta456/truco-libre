@@ -166,6 +166,18 @@ Diseño de cartas básico al principio.
   decía "Sin conexión"; ahora, si falla con internet, dice "El servidor no responde". Para diagnosticar: el
   conector de Cloudflare de esta sesión puede LEER (workers_get_worker_code truco-libre-reportes,
   d1_databases_list; ahí también está tera-db, que es de tera: no tocarla). No publica código ni bindings.
+- Login desde el ícono del iPhone (web app instalada; 11/12/2026 el usuario reportó "Entrando…" para siempre en
+  un iPhone 11; en Android anduvo): ahí el popup de Firebase se abre en Safari y no puede devolver el resultado.
+  account/handoff.ts: si navigator.standalone, la app abre Google por su cuenta (response_type=id_token, nonce,
+  state = id.clave; redirect_uri = carpeta de la app) en otra ventana; la vuelta (main.tsx parseReturn ->
+  ui/GoogleReturn.tsx, en Safari) cifra el token con AES-GCM y lo deja en el Worker (POST /cuenta/traspaso, sin
+  sesión, tabla traspasos, 10 min, server/src/traspaso.ts); la app lo retira (/cuenta/traspaso/buscar, una vez,
+  cada 2,5 s y al volver), revisa el nonce y entra con signInWithIdToken (como Android). Storage 'login' = entrada
+  pendiente (sobrevive a una recarga). Si window.open falla, la app misma va a Google (here) y usa el token directo.
+  Botón Cancelar mientras entra. Requiere https://chitta456.github.io/truco-libre/ en "URIs de redireccionamiento
+  autorizados" del cliente web de Google (lo agrega el usuario). Probado simulado (Playwright con
+  navigator.standalone y Safari como otro contexto); falta confirmarlo en un iPhone real (riesgo: que Google
+  bloquee esa ventana con disallowed_useragent, como reportaban en 2017).
 - Pase de temporada (dic 2026; pedido: "camino gratis de prueba" + reglas para armar los próximos y lanzar con
   varios ya hechos). Metodología completa: PASES.md (leerla antes de crear una temporada). src/pass.ts (puro, lo usa
   también el servidor): PASS_LEVELS 30, matchXp (15/30/6 = 15/30/6, ganar x2), DAILY_XP [40,60,80], Season {id,

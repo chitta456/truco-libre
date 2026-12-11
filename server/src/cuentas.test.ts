@@ -178,6 +178,34 @@ describe('cuentas', () => {
     expect(r2.state.owned).toContain('dorso:beta');
   });
 
+  it('traspaso del login: sin sesión, se retira una sola vez y vence a los 10 minutos', async () => {
+    const g = await fakeGoogle();
+    const db = memoryD1();
+    let now = NOW;
+    const post = async (path: string, body: unknown) => {
+      const req = new Request(`https://srv.example${path}`, { method: 'POST', headers: { Origin: 'https://chitta456.github.io' }, body: JSON.stringify(body) });
+      const res = await handleAccount(req, { DB: db }, ORIGINS, { keys: g.keys, now: () => now });
+      return { status: res.status, data: (await res.json()) as any, cors: res.headers.get('Access-Control-Allow-Origin') };
+    };
+    const id = 'a'.repeat(32);
+    const data = 'Zm9vYmFyYmF6cXV4LXNlYWxlZC10b2tlbg';
+    expect((await post('/cuenta/traspaso/buscar', { id })).data).toEqual({ data: null });
+    const saved = await post('/cuenta/traspaso', { id, data });
+    expect(saved).toMatchObject({ status: 200, cors: 'https://chitta456.github.io' });
+    // Nadie lo pisa después.
+    await post('/cuenta/traspaso', { id, data: 'otra-cosa-que-no-va-a-quedar' });
+    expect((await post('/cuenta/traspaso/buscar', { id })).data).toEqual({ data });
+    expect((await post('/cuenta/traspaso/buscar', { id })).data).toEqual({ data: null });
+    // Vence.
+    await post('/cuenta/traspaso', { id: 'b'.repeat(32), data });
+    now += 11 * 60_000;
+    expect((await post('/cuenta/traspaso/buscar', { id: 'b'.repeat(32) })).data).toEqual({ data: null });
+    // Datos raros.
+    expect((await post('/cuenta/traspaso', { id: 'corto', data })).status).toBe(400);
+    expect((await post('/cuenta/traspaso', { id, data: 'con espacios y <cosas>' })).status).toBe(400);
+    expect((await post('/cuenta/traspaso', { id, data: 'x'.repeat(5000) })).status).toBe(400);
+  });
+
   it('el Worker manda /cuenta a las cuentas y lo demás a los reportes', async () => {
     const res = await worker.fetch(new Request('https://srv.example/cuenta', { method: 'POST' }), {});
     expect(res.status).toBe(503);
