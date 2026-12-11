@@ -11,7 +11,7 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
 - [x] Tutorial "Aprendé a jugar al truco": 5 lecciones + Consejos (dic 2026). Falta probarlo con gente que no sabe jugar.
 - [ ] Pruebas en celulares de verdad (Android gama baja y media, iPhone si hay a mano).
 - [x] Nombre definitivo: **Trucardo** (11/12/2026; antes "Truco Libre"). No aparecieron apps con ese nombre.
-      Falta: marca en INPI (clases 9 y 41) y dominio.
+      Falta: marca en INPI (clases 9 y 41).
 - [ ] **Juego en red confiable.** Hoy usa el servidor gratis de PeerJS (0.peerjs.com): es comunitario y sin
       garantías, y solo sirve para conectar. Con datos móviles muchas conexiones directas fallan y hace falta un
       servidor TURN que pase los datos. Antes de lanzar:
@@ -24,7 +24,8 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
       debamos mejorar?" SÍ juntan datos (mensaje, contacto opcional, modelo/navegador, pantalla, idioma, últimas
       jugadas, país por IP) y pasan por Cloudflare y Resend: declararlo en la política y en "Seguridad de los datos"
       de Play (envío opcional, iniciado por el usuario, para soporte/diagnóstico).
-- [ ] (Recomendado) Dominio propio (.com.ar o .com, pocos dólares por año). Sirve para la política de
+- [x] Dominio propio: **trucardo.com.ar** (nic.ar, 11/12/2026, $8.500 por año). Falta delegarlo a Cloudflare.
+      Sirve para la política de
       privacidad, para que los links de invitación abran la app (Android App Links necesita un archivo en
       la raíz del dominio, cosa que con chitta456.github.io/truco-libre no se puede) y para el TURN.
 
@@ -240,7 +241,7 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 2. Cuenta personal (más simple; exige la prueba de 12 personas y, al cobrar, la dirección queda pública) u
    organización (sin esa prueba; pide empresa con D-U-N-S).
 3. ¿Hay 15–20 personas con Android dispuestas a probar 14 días?
-4. ¿Dominio propio? (recomendado)
+4. Dominio propio: trucardo.com.ar (registrado 11/12/2026).
 5. ¿Hay Mac? (solo para iOS; si no, se compila en GitHub Actions)
 6. Clave de firma de Android (upload key), para después: la crea Claude y se la pasa al usuario para guardarla, o la
    crea el usuario con instrucciones. Recién hace falta para subir a Play (con la cuenta creada); el APK de prueba sale igual.
