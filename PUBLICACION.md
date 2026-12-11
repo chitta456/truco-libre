@@ -59,7 +59,8 @@ relativas (`base: './'`), así que anda tal cual.
       Necesitan una cuenta de Google y un Android.
 - [ ] Ficha de la tienda: nombre (30 caracteres), descripción corta (80) y larga (4000), ícono 512×512, gráfico
       destacado 1024×500, de 2 a 8 capturas de celular (y de tablet si se ofrece). Categoría: Juegos > Cartas.
-      Borrador de textos (dic 2026, con el nombre provisorio): ver "Ficha de la tienda (borrador)" más abajo.
+      Textos: ver "Ficha de la tienda (borrador)" más abajo. Imágenes HECHAS (11/12/2026) en tienda/ (ícono, gráfico
+      destacado y 7 capturas con título; cómo rehacerlas en tienda/README.md).
 - [ ] Clasificación de contenido (cuestionario IARC): sin apuestas ni plata en juego, debería quedar apta para todo
       público. Público objetivo: 13+ (si incluye menores de 13 entran las reglas de Familias, más exigentes).
 - [ ] Sección de seguridad de datos: ya NO es "no se recopilan datos" (están los reportes). Borrador de respuestas
@@ -87,6 +88,7 @@ relativas (`base: './'`), así que anda tal cual.
 > • Elección libre: un modo distinto, con las 40 cartas a la vista, para jugar de a dos en el mismo celular.
 > • Anotador: si jugás con cartas de verdad, anotá los puntos con fósforos grandes y la pantalla siempre prendida.
 > • Aprendé a jugar: lecciones cortas y consejos en tu turno que te explican qué conviene y por qué.
+> • Desafíos diarios, logros y pase de temporada: ganá mazos, dorsos y manteles jugando.
 > • Cartas españolas dibujadas, música de milonga y sonidos de la mesa.
 >
 > Sin publicidad. La cuenta de Google es opcional (para no perder tus monedas y compras al cambiar de celular).
@@ -95,7 +97,7 @@ relativas (`base: './'`), así que anda tal cual.
 > ¿Algo que debamos mejorar? Escribinos desde el menú de la partida: leemos todo.
 
 - Categoría: Juegos > Cartas. Etiquetas: truco, cartas, naipes españoles.
-- Falta: gráfico destacado 1024×500 y capturas (se pueden sacar con Playwright cuando el diseño esté cerrado).
+- Imágenes: tienda/ (icono-512.png, grafico-destacado.jpg, captura-1…7.jpg en ese orden).
 
 ### Seguridad de los datos (borrador; confirmar en Play Console al llenarlo)
 
