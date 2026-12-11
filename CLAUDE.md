@@ -381,6 +381,17 @@ con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor p
   partidas con la IA, ligas privadas entre amigos, estadísticas), pase de temporada en ranked (solo cosméticos),
   mazos patrocinados por marcas. Regla: nada que dé ventaja en ranked (no pay-to-win).
 - Ojo: torneos con inscripción y premio en plata pueden caer en regulación de juegos de azar (consultar antes).
+  El usuario (dic 2026) quiere torneos por dinero real con comisión: le expliqué que en Argentina el juego de azar
+  online lo licencia cada provincia (sin ley nacional), que el truco tiene reparto al azar (probablemente cuente como
+  azar, como el póker; no confirmado) y que Google Play solo admite apuestas reales con licencia en una lista de
+  países donde Argentina no figuraba (verificar). Más KYC, +18, lavado, impuestos y trampas con asistentes de IA.
+  Alternativa liviana: torneos gratis con premio de un patrocinador. Queda para cuando haya escala y abogado.
+- Monetización más allá de lo estético (dic 2026, el usuario la ve "poco llamativa" al lado de Clash Royale):
+  en el truco clásico no se puede mejorar/desbloquear cartas (la jerarquía ES el reglamento; sería pay-to-win).
+  Solo cabría en un modo aparte "con poderes" (comodines que suben de nivel, ranked propio): parqueado, es otro
+  juego. Recomendado y aceptado como lo más simple para él (una persona, poca experiencia): PASE DE TEMPORADA
+  (niveles con XP por jugar, camino gratis + premium, comprar niveles). Otras ideas: personajes con voz y versos,
+  "Truco Pro" (análisis de partidas con la IA de consejos, estadísticas), peñas y torneos privados.
 - Requisito previo: cuentas/perfiles (fase 4) para guardar compras. Monetizar recién cuando haya jugadores que vuelvan.
 - Modo competitivo con arenas por copas, cosméticos por arena y medallas al top (pedido dic 2026): ver
   PUBLICACION.md. Necesita servidor que mande (hoy el anfitrión P2P ve todo), cuentas con borrado y gente suficiente
