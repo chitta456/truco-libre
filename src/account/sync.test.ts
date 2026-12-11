@@ -45,6 +45,16 @@ function phone(local: AccountState, acc: SavedAccount) {
 }
 
 describe('cuenta: celular y servidor', () => {
+  it('lo que manda un servidor más viejo (sin el pase) se completa y no rompe la app', () => {
+    const { pass: _, ...old } = EMPTY_PROGRESS;
+    const state = { coins: 345, owned: ['dorso:azul', 'cosa:rara'], progress: old } as unknown as AccountState;
+    const v = withPending(state, [], DAY, 0);
+    expect(v.progress.pass).toEqual(EMPTY_PROGRESS.pass);
+    expect(v.owned).toEqual(['dorso:azul']);
+    const win: Facts = { type: 'match', key: 'm1', won: true, target: 30, exact: false, size: 1, rival: 'calculadora', mine: 30, theirs: 10 };
+    expect(withPending(state, [win], DAY, 0).progress.pass.xp).toBeGreaterThan(0);
+  });
+
   it('entrar por primera vez sube lo del celular; otro celular trae lo mismo', async () => {
     const w = await world();
     const a = phone({ coins: 450, owned: ['dorso:azul'], progress: EMPTY_PROGRESS }, { uid: 'ana', name: 'Ana', synced: false, pending: [] });

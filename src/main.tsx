@@ -5,6 +5,7 @@ import { parseReturn, setArrived, type PendingLogin } from './account/handoff';
 import { deviceBackend } from './native';
 import { initStorage, read } from './storage';
 import './styles/index.css';
+import { CrashGuard } from './ui/Crash';
 import { GoogleReturnPage } from './ui/GoogleReturn';
 
 // Vuelta de la ventana de Google (iPhone desde el ícono, ver account/handoff.ts): se saca del # y, si la app misma
@@ -20,6 +21,8 @@ void deviceBackend()
     const here = !!googleReturn && pending?.id === googleReturn.id && pending.here === true;
     if (here) setArrived(googleReturn);
     createRoot(document.getElementById('root')!).render(
-      <StrictMode>{googleReturn && !here ? <GoogleReturnPage ret={googleReturn} /> : <App />}</StrictMode>,
+      <StrictMode>
+        <CrashGuard>{googleReturn && !here ? <GoogleReturnPage ret={googleReturn} /> : <App />}</CrashGuard>
+      </StrictMode>,
     );
   });

@@ -1,4 +1,5 @@
-import { applyFacts, type Facts } from '../rewards';
+import { applyFacts, cleanProgress, type Facts } from '../rewards';
+import { cleanInventory } from '../shop';
 import { read, write } from '../storage';
 import type { AccountState, Api } from './api';
 
@@ -43,7 +44,9 @@ export function queue(a: SavedAccount, facts: Facts[]): SavedAccount {
 }
 
 /** Lo que se muestra: lo del servidor más lo que todavía no llegó (calculado igual que allá). */
-export function withPending(state: AccountState, pending: Facts[], date: string, lessons: number): AccountState {
+export function withPending(raw: AccountState, pending: Facts[], date: string, lessons: number): AccountState {
+  // Lo del servidor puede venir de un Worker más viejo que la app (sin el pase, por ejemplo): se completa siempre.
+  const state = { ...cleanInventory(raw), progress: cleanProgress(raw.progress) };
   if (!pending.length) return state;
   const { progress, gains } = applyFacts(state.progress, pending, date, lessons);
   const owned = [...new Set([...state.owned, ...gains.flatMap((g) => (g.item ? [g.item] : []))])];
