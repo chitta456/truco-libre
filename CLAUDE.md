@@ -1,5 +1,10 @@
 # Truco Libre (nombre provisorio)
 
+Nombre (dic 2026): al usuario "Truco Libre" NO le gusta. Le gustan **Trucazo** y **Trucardo** (sin decidir). No
+aparecieron apps con esos nombres; dominios y marca (nic.ar, INPI) los revisa el usuario (desde el contenedor no hay
+DNS). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD. Idea: título en
+Play "Nombre · Truco argentino". Al decidir: appId (antes de subir a Play), correo, dominio, textos y privacidad.
+
 Truco argentino 1v1 con dos juegos: **truco normal** (reparto al azar, contra la compu, mazo que se gasta; v0.7) y
 **elección libre** (las 40 cartas a la vista, cada jugador elige qué carta tirar; el concepto original).
 Reglas completas y vigentes: ver REGLAS.md (fuente de verdad; actualizarla con cada cambio de reglas).
