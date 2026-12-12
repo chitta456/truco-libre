@@ -320,7 +320,8 @@
   transform: translateY(-8px);
 }
 
-.actions .btn.hinted {
+.actions .btn.hinted,
+.turn-head .btn.hinted {
   outline: 3px solid transparent;
   outline-offset: 2px;
   animation: pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1.3) backwards, hint-ring 1.3s ease-in-out infinite;
@@ -338,7 +339,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .hand-cards .card.hinted,
-  .actions .btn.hinted {
+  .actions .btn.hinted,
+  .turn-head .btn.hinted {
     outline-color: var(--gold);
   }
 }

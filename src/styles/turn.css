@@ -169,6 +169,21 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 3px 0 var(--b-dark), 0 5px 10px rgba(0, 0, 0, 0.25);
 }
 
+/* "Al mazo" chico en la cabecera del turno (lejos del pulgar derecho); el primer toque lo arma. */
+.turn-head .mazo-mini {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+
+.turn-head .mazo-mini.armed {
+  --b: #dc2626;
+  --b-dark: #7f1d1d;
+  animation: pop 0.2s cubic-bezier(0.2, 0.8, 0.3, 1.3);
+}
+
 .btn-primary {
   --b: var(--gold);
   --b-dark: #a16207;

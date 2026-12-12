@@ -424,6 +424,8 @@ function TurnPanel(props: PanelProps) {
   const who = s.winner ?? a;
   const text = statusText(s, isHuman, single, me);
   const won = s.winner !== null && (!single || s.winner === me);
+  const av = a !== null && canAct && h.phase !== 'over' ? (restrict ? restrict(available(s, a)) : available(s, a)) : null;
+  const key = `${h.phase}-${s.log.length}`;
   return (
     <section className={`turn ${who !== null ? `p${who}` : ''} ${canAct || h.phase === 'over' ? 'mine' : 'waiting'}`}>
       <div className="turn-head">
@@ -432,6 +434,7 @@ function TurnPanel(props: PanelProps) {
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
+        {a !== null && av?.mazo && <MazoButton key={key} onMazo={() => dispatch(a, { type: 'mazo' })} hinted={hint?.type === 'mazo'} />}
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>
@@ -447,7 +450,7 @@ function TurnPanel(props: PanelProps) {
       {h.phase === 'over' ? (
         <HandSummary s={s} me={me} ready={ready} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} buttons={summaryButtons} />
       ) : (
-        canAct && <Actions key={`${h.phase}-${s.log.length}`} s={s} p={a} dispatch={dispatch} restrict={restrict} hint={hint} />
+        a !== null && av && <Actions key={key} s={s} p={a} av={av} dispatch={dispatch} hint={hint} />
       )}
     </section>
   );
@@ -456,17 +459,16 @@ function TurnPanel(props: PanelProps) {
 interface ActionsProps {
   s: GameState;
   p: PlayerId;
+  av: Available;
   dispatch: Props['dispatch'];
-  restrict?: (av: Available) => Available;
   hint: Action | null;
 }
 
-function Actions({ s, p, dispatch, restrict, hint }: ActionsProps) {
+function Actions({ s, p, av, dispatch, hint }: ActionsProps) {
   const normal = isNormal(s);
-  const all = available(s, p);
   return (
     <ActionButtons
-      av={restrict ? restrict(all) : all}
+      av={av}
       mine={normal ? envidoOf(s.hand.dealt![p]) : null}
       falta={faltaPoints(s)}
       onAction={(a) => dispatch(p, a)}
@@ -484,7 +486,30 @@ function sameAction(a: Action | null | undefined, b: Action): boolean {
 }
 
 /**
- * Botones de lo que se puede hacer. Truco normal (mine = tus tantos): "Tengo N" dice la verdad; "Mentir" deja elegir
+ * "Al mazo" (dic 2026, pedido del usuario: con el pulgar derecho se tocaba sin querer): chico, arriba a la izquierda
+ * al lado del menú, y pide un segundo toque en 3 s para confirmar.
+ */
+export function MazoButton({ onMazo, hinted }: { onMazo: () => void; hinted?: boolean }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return (
+    <button
+      type="button"
+      className={`btn btn-mazo mazo-mini${armed ? ' armed' : ''}${hinted ? ' hinted' : ''}`}
+      onClick={() => (armed ? onMazo() : setArmed(true))}
+    >
+      {armed ? '¿Al mazo?' : 'Al mazo'}
+    </button>
+  );
+}
+
+/**
+ * Botones de lo que se puede hacer (sin "Al mazo", que va en la cabecera: MazoButton). Van de derecha a izquierda
+ * (pedido dic 2026): lo primero queda al lado del pulgar derecho y lo más fuerte (falta envido) lejos. Truco normal (mine = tus tantos): "Tengo N" dice la verdad; "Mentir" deja elegir
  * otro número (si ganás con una mentira, al mostrar perdés el envido, pero le da información falsa al rival para el truco).
  */
 export function ActionButtons({
@@ -583,12 +608,7 @@ export function ActionButtons({
       </button>,
     );
   }
-  if (av.mazo)
-    buttons.push(
-      <button key="m" className={`btn btn-mazo${hl({ type: 'mazo' })}`} onClick={go({ type: 'mazo' })}>
-        Al mazo
-      </button>,
-    );
+  buttons.reverse();
 
   return (
     <div className="actions">

@@ -242,7 +242,9 @@ Diseño de cartas básico al principio.
   ganadas con brillo dorado, perdidas oscurecidas) + ScorePanel a la derecha (puntos grandes, Fosforos.tsx cuadrados de
   5 con malas/buenas a 30, mano, borde al que le toca, "pensando…", dorsos de las cartas que le quedan al rival,
   fichas truco/envido, "dijo N"/"son buenas"/flor). Se sacaron el contador de manos y el panel Bets (historial chico).
-  Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero, Al mazo). Animaciones CSS:
+  Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero). Pedido 12/12/2026 (pulgar
+  derecho): la fila va AL REVÉS (lo primero a la derecha, Falta a la izquierda: buttons.reverse() en ActionButtons) y
+  "Al mazo" es MazoButton, chico en la cabecera al lado del ☰, con segundo toque en 3 s ("¿Al mazo?"); 1v1 y equipos. Animaciones CSS:
   cartas que llegan a la mesa desde cada lado, reparto, globos de cantos (useBubbles con eventsBetween), fósforos,
   puntos. CardView: cartas grandes (mesa/mano) en SVG con 2 estilos por CardStyleContext: 'dibujado' (naipe español:
   pintas por número, marco cortado según el palo, figuras propias sota/caballo/rey) y 'moderno'; las chicas (mazo y

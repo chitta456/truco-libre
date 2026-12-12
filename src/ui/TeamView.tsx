@@ -29,7 +29,7 @@ import {
 import { teamEventsBetween } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
-import { ActionButtons, CardsPanel, ENVIDO_SHORT, TRUCO_SHORT, bubbleOf, chipsOf, type Bubble } from './GameView';
+import { ActionButtons, CardsPanel, ENVIDO_SHORT, MazoButton, TRUCO_SHORT, bubbleOf, chipsOf, type Bubble } from './GameView';
 import type { UiPrefs } from './prefs';
 import { createPortal } from 'react-dom';
 import { SENA_ICON, SENA_LABEL } from './senas';
@@ -507,6 +507,8 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
   const mine = teamActors(s).includes(me);
   const over = h.phase === 'over' || h.phase === 'duelOver';
   const won = s.winner !== null && s.winner === teamOf(me);
+  const av = mine && !over ? teamAvailable(s, me) : null;
+  const key = `${h.phase}-${s.log.length}`;
   return (
     <section className={`turn ${mine || over ? 'mine' : 'waiting'}`}>
       <div className="turn-head">
@@ -515,6 +517,7 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
+        {av?.mazo && <MazoButton key={key} onMazo={() => dispatch(me, { type: 'mazo' })} />}
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>
@@ -530,10 +533,10 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
       {over ? (
         <TeamSummary s={s} me={me} ready={ready ?? null} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
       ) : (
-        mine && (
+        av && (
           <ActionButtons
-            key={`${h.phase}-${s.log.length}`}
-            av={teamAvailable(s, me)}
+            key={key}
+            av={av}
             mine={envidoOf(h.dealt[me])}
             falta={teamFaltaPoints(s)}
             onAction={(x) => dispatch(me, x)}
