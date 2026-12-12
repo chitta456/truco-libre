@@ -18,6 +18,7 @@ const MAX_META_VALUE = 1500;
 /** Desde dónde se puede usar (la web y la app de Android/iOS; localhost para probar). */
 export const ALLOWED_ORIGINS = [
   'https://chitta456.github.io',
+  'https://trucardo.com.ar',
   'https://localhost',
   'capacitor://localhost',
   'http://localhost:5173',
