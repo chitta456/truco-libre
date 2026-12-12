@@ -42,7 +42,7 @@ const VERSION_KEY = 'truco-libre/version';
  * Versión de lo guardado. Si cambia la forma de algo, se sube y se agrega una migración: MIGRATIONS[n] pasa de la
  * versión n + 1 a la n + 2 (la 1 es la de antes de esta capa).
  */
-export const STORAGE_VERSION = 2;
+export const STORAGE_VERSION = 3;
 type Migration = (data: Map<StoreKey, unknown>) => void;
 const MIGRATIONS: Migration[] = [
   // 1 -> 2 (dic 2026): se terminan las monedas infinitas de la prueba. Lo comprado queda; a los que ya tenían
@@ -50,6 +50,12 @@ const MIGRATIONS: Migration[] = [
   (data) => {
     const inv = data.get('inventory') as { coins?: unknown } | undefined;
     if (inv && typeof inv === 'object') data.set('inventory', { ...inv, coins: (typeof inv.coins === 'number' ? inv.coins : 0) + 300 });
+  },
+  // 2 -> 3 (12/12/2026): la voz de los cantos pasa a venir prendida; se prende una vez a todos (la venía apagada
+  // por defecto y casi nadie la encontraba). Después, si alguien la apaga, queda apagada.
+  (data) => {
+    const sound = data.get('sound') as { voice?: unknown } | undefined;
+    if (sound && typeof sound === 'object') data.set('sound', { ...sound, voice: true });
   },
 ];
 

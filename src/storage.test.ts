@@ -45,7 +45,10 @@ describe('storage', () => {
   });
 
   it('anda con un fondo asincrónico (como Preferences)', async () => {
-    const data = new Map([['truco-libre/v1/sound', '{"muted":false}']]);
+    const data = new Map([
+      ['truco-libre/version', '3'],
+      ['truco-libre/v1/sound', '{"muted":false}'],
+    ]);
     await initStorage({
       readAll: async () => new Map(data),
       set: async (k, v) => void data.set(k, v),
@@ -55,5 +58,15 @@ describe('storage', () => {
     write('sound', { muted: true });
     await flush();
     expect(data.get('truco-libre/v1/sound')).toBe('{"muted":true}');
+  });
+
+  it('2 -> 3: la voz de los cantos se prende una vez y después se respeta si la apagan', async () => {
+    const b2 = memoryBackend({ 'truco-libre/version': '2', 'truco-libre/v1/sound': '{"music":false,"voice":false}' });
+    await initStorage(b2);
+    expect(read('sound')).toEqual({ music: false, voice: true });
+    write('sound', { music: false, voice: false });
+    await flush();
+    await initStorage(b2);
+    expect(read('sound')).toEqual({ music: false, voice: false });
   });
 });

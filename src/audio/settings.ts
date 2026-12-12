@@ -17,7 +17,7 @@ export const DEFAULT_SOUND: SoundSettings = {
   musicVolume: 0.35,
   sfx: true,
   sfxVolume: 0.7,
-  voice: false,
+  voice: true,
 };
 
 export const loadSound = (): SoundSettings => readWith('sound', DEFAULT_SOUND);

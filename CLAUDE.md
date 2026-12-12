@@ -259,7 +259,10 @@ Diseño de cartas básico al principio.
 - `src/audio/`: todo sintetizado (sin archivos): synth.ts (cuerda Karplus-Strong, golpe de carta), music.ts (milonga
   generativa), voice.ts (speechSynthesis del dispositivo), events.ts (eventsBetween(prev, next) -> eventos de sonido),
   manager.ts (singleton `audio`; arranca con el primer toque por regla del navegador). Ajustes en localStorage
-  'truco-libre/v1/sound': música on 0.35, efectos on 0.7, voz off. UI: botón 🔊 (silenciar) y ⚙ Ajustes.
+  'truco-libre/v1/sound': música on 0.35, efectos on 0.7, voz ON (desde 12/12/2026, pedido por los reportes; la
+  migración 2 -> 3 de storage.ts la prende una vez a todos). En la app (Android/iOS) la voz va por el motor del
+  sistema con @capgo/capacitor-speech-synthesis (la WebView de Android no trae speechSynthesis); el manifest declara
+  <queries> TTS_SERVICE (sin eso, desde Android 11 el motor no arranca). UI: botón 🔊 (silenciar) y ⚙ Ajustes.
 - Colores de palo: espada azul, basto verde, oro amarillo (fondo #fde68a, el usuario pidió que no se confunda con copa), copa rojo.
 - Ícono y "app" en el celular (dic 2026; el usuario la agregó a la pantalla de inicio del iPhone y el ícono automático
   era una "T" fea): public/icon.svg (los dos anchos, espada y basto, sobre el paño) -> PNG 180 (apple-touch-icon),
