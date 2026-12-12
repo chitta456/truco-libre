@@ -123,6 +123,36 @@ describe('IA', () => {
       t = applyAction(t, 0, { type: 'envido', call: 'envido' });
       expect(chooseAction(t, 1, { style: 'calculadora', rng: seeded(5) })?.type).not.toBe('noQuiero');
     });
+
+    it('a 30, yendo 29: canta falta (vale 1 y gana la partida) en vez de querer o no querer', () => {
+      const at = (scores: [number, number], ai: CardId[]) => {
+        let s = dealt(['4-espada', '5-oro', '6-oro'], ai);
+        s.config = { ...s.config, target: 30 };
+        s.scores = scores;
+        return applyAction(s, 0, { type: 'envido', call: 'envido' });
+      };
+      const rng = seeded(5);
+      for (const scores of [[5, 29], [20, 29], [28, 29]] as [number, number][]) {
+        expect(chooseAction(at(scores, ['4-copa', '5-basto', '6-espada']), 1, { style: 'calculadora', rng })).toEqual({
+          type: 'envido',
+          call: 'falta',
+        });
+        expect(chooseAction(at(scores, ['7-copa', '2-copa', '4-basto']), 1, { style: 'calculadora', rng })).toEqual({
+          type: 'envido',
+          call: 'falta',
+        });
+      }
+      // Con 29 de tantos, al final de una partida casi ganada, ya no dice no quiero (los márgenes se achican).
+      let t = dealt(['4-espada', '5-oro', '6-oro'], ['7-copa', '2-copa', '4-basto']);
+      t.config = { ...t.config, target: 30 };
+      t.scores = [27, 5];
+      t = applyAction(t, 0, { type: 'envido', call: 'envido' });
+      expect(chooseAction(t, 1, { style: 'calculadora', rng })?.type).not.toBe('noQuiero');
+      // Lejos del final el falta vale mucho más que no querer: sin tantos, no quiero.
+      expect(chooseAction(at([5, 10], ['4-copa', '5-basto', '6-espada']), 1, { style: 'calculadora', rng })).toEqual({
+        type: 'noQuiero',
+      });
+    });
   });
 
   for (const [name, cfg] of CONFIGS) {

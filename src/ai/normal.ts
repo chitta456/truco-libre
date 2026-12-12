@@ -22,7 +22,7 @@ import {
   type GameState,
   type PlayerId,
 } from '../engine/types';
-import { matchValue, wantsEnvido } from './equity';
+import { matchValue, pointWeight, wantsEnvido } from './equity';
 
 const WIN = 1000;
 /** Manos posibles del rival que se evalúan por decisión. */
@@ -323,6 +323,11 @@ class Evaluator {
 // Decisiones
 // ---------------------------------------------------------------------------
 
+/** Para achicar los márgenes cuando la partida está casi definida (ver pointWeight). A 6 exacto no se usa matchValue. */
+function weightOf(s: GameState, me: PlayerId): number {
+  return s.config.exact ? 1 : pointWeight(s.scores[me], s.scores[other(me)], s.config.target);
+}
+
 function openingEnvido(s: GameState, me: PlayerId, ev: Evaluator, level: number, o: Opts): EnvidoCall | null {
   const calls = available(s, me).envido;
   if (calls.length === 0) return null;
@@ -332,7 +337,7 @@ function openingEnvido(s: GameState, me: PlayerId, ev: Evaluator, level: number,
     const v = ev.envidoCall(level, [c]);
     if (!best || v > best.value) best = { call: c, value: v };
   }
-  if (best && best.value > base + 0.3) return best.call;
+  if (best && best.value > base + 0.3 * weightOf(s, me)) return best.call;
   // Pícara: a veces canta envido sin tener, a ver si el otro no quiere.
   if (o.style === 'picara' && calls.includes('envido') && o.rng() < 0.12) return 'envido';
   return null;
@@ -362,7 +367,7 @@ export function decideNormal(s: GameState, me: PlayerId, o: Opts): Action | null
       const card = ev.bestCard(level);
       if (av.truco) {
         const call = ev.trucoCall(av.truco);
-        if (call > card.value + 0.05) return { type: 'truco' };
+        if (call > card.value + 0.05 * weightOf(s, me)) return { type: 'truco' };
         // Pícara: canta truco yendo perdida, a ver si el otro no quiere.
         if (liar && card.value < 0 && o.rng() < 0.2) return { type: 'truco' };
       }
@@ -386,14 +391,22 @@ export function decideNormal(s: GameState, me: PlayerId, o: Opts): Action | null
       const points = envidoQuieroPoints(s);
       const quiero = ev.play(level, { kind: 'accept', points });
       const noQuiero = ev.play(level, { kind: 'fixed', award: [e.lastCaller!, envidoNoQuieroPoints(e.calls)] });
-      let best: Action = wantsEnvido(quiero, noQuiero, s.config.target) ? { type: 'quiero' } : { type: 'noQuiero' };
+      const wt = weightOf(s, me);
+      let best: Action = wantsEnvido(quiero, noQuiero, s.config.target, wt) ? { type: 'quiero' } : { type: 'noQuiero' };
       let bestV = Math.max(quiero, noQuiero);
       for (const c of av.envido) {
         const v = ev.envidoCall(level, [...e.calls, c]);
-        if (v > bestV + 0.3) {
+        if (v > bestV + 0.3 * wt) {
           best = { type: 'envido', call: c };
           bestV = v;
         }
+      }
+      // Si el falta envido cuesta lo mismo o menos que no querer (alguien está a un paso de ganar), nunca es peor que
+      // no querer: perderlo da lo mismo o menos y ganarlo suma. Si además ganarlo me da la partida (voy 29 a 30), es lo
+      // mejor de todo. Reporte dic 2026.
+      if (av.envido.includes('falta') && faltaPoints(s) <= envidoNoQuieroPoints(e.calls)) {
+        const wins = s.scores[me] + faltaPoints(s) >= s.config.target;
+        if (wins || best.type === 'noQuiero') return { type: 'envido', call: 'falta' };
       }
       return best;
     }

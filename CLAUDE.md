@@ -90,6 +90,11 @@ Diseño de cartas básico al principio.
   cambiados; script en el scratchpad h2h/): 145 de 200 (la vieja contra sí misma daba 104). El modelo de umbrales de
   tantos de la IA de equipos (ai/rival.ts) aplicado al envido 1v1 perdía 63 a 137: no usarlo ahí. Canta truco ~4
   veces por partida. Tests en ai.test.ts ("truco normal: cantar y subir").
+  Fin de partida (reporte "va 29 y prefiere no quiero a cantar falta", aprobado por el usuario 12/12/2026): los
+  márgenes fijos de normal.ts (0,3 envido, 0,05 truco, 0,25 de wantsEnvido) se multiplican por pointWeight
+  (equity.ts: cuánto vale un punto ahora contra al empezar, 0,02–1; la IA de equipos no lo usa). Y al contestar un
+  envido: si faltaPoints <= envidoNoQuieroPoints, el falta nunca es peor que no querer; si además ganarlo da la
+  partida, se canta falta siempre. Medido contra la versión anterior: 101/200 a 15 y 56/100 a 30 (igual o mejor).
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
   team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress, account; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;

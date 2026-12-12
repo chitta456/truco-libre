@@ -68,14 +68,28 @@ export function matchValue(mine: number, theirs: number, target: number): number
   return (2 * t.p[(target - mine) * t.n + (target - theirs)] - 1) * t.scale;
 }
 
+/**
+ * Cuánto vale un punto ahora comparado con lo que vale al empezar (1), entre 0,02 y 1. Con la partida casi definida
+ * (29 a 5) tiende a 0: los márgenes fijos de las IA ("querer solo si conviene por 0,25") se multiplican por esto. Sin
+ * eso, al final todas las opciones parecían iguales y la compu decía no quiero teniendo 29 de tantos (reporte dic 2026).
+ */
+export function pointWeight(mine: number, theirs: number, target: number): number {
+  if (mine >= target || theirs >= target) return 1;
+  const now = matchValue(mine, theirs, target);
+  const up = matchValue(mine + 1, theirs, target) - now;
+  const down = now - matchValue(mine, theirs + 1, target);
+  return Math.min(1, Math.max(0.02, (up + down) / 2));
+}
+
 /** Cuánto mejor (en puntos) tiene que ser querer el envido que no quererlo. */
 const ENVIDO_MARGIN = 0.25;
 
 /**
  * Querer un envido: solo si conviene de verdad. Si da casi lo mismo, no se quiere (querer sin tantos no asusta a
- * nadie: después solo queda mostrar). La excepción es cuando no querer ya hace perder la partida.
+ * nadie: después solo queda mostrar). La excepción es cuando no querer ya hace perder la partida. `weight`: ver
+ * pointWeight (la IA de equipos no lo pasa).
  */
-export function wantsEnvido(quiero: number, noQuiero: number, target: number): boolean {
+export function wantsEnvido(quiero: number, noQuiero: number, target: number, weight = 1): boolean {
   const lost = noQuiero <= -table(target).scale + 1e-9;
-  return lost ? quiero > noQuiero : quiero > noQuiero + ENVIDO_MARGIN;
+  return lost ? quiero > noQuiero : quiero > noQuiero + ENVIDO_MARGIN * weight;
 }
