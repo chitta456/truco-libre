@@ -77,6 +77,19 @@
   grid-column: 1 / -1;
 }
 
+.menu-items .menu-daily em {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: #fde68a;
+}
+
+.menu-items .menu-daily-list {
+  max-height: 40vh;
+  overflow: auto;
+}
+
 .menu-items .menu-leave {
   grid-column: 1 / -1;
   background: rgba(220, 38, 38, 0.3);

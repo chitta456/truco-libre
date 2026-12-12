@@ -202,6 +202,7 @@ export function App() {
             onRules={() => setShowRules(true)}
             onLeave={play.newGame}
             onFeedback={FEEDBACK_URL ? () => setShowFeedback(true) : null}
+            progress={team || me !== null ? rewards.progress : null}
             onClose={() => setShowMenu(false)}
           />
         )}

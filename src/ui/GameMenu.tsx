@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import type { Progress } from '../rewards';
+import { TodayChallenges, paidToday } from './Rewards';
+
 interface Props {
   title: string;
   subtitle: string;
@@ -10,11 +14,14 @@ interface Props {
   onLeave: () => void;
   /** null = no hay a dónde mandar reportes todavía (no se muestra). */
   onFeedback: (() => void) | null;
+  /** Para ver los desafíos de hoy sin salir de la partida (null = no cuentan, p. ej. en el mismo celular). */
+  progress: Progress | null;
   onClose: () => void;
 }
 
 /** Menú de la partida (reemplaza la barra de arriba para dejarle la pantalla a la mesa). */
-export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettings, onRules, onLeave, onFeedback, onClose }: Props) {
+export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettings, onRules, onLeave, onFeedback, progress, onClose }: Props) {
+  const [daily, setDaily] = useState(false);
   const then = (f: () => void) => () => {
     onClose();
     f();
@@ -48,6 +55,18 @@ export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettin
             <span aria-hidden="true">❓</span>
             Reglas
           </button>
+          {progress && (
+            <button type="button" className="menu-wide menu-daily" aria-expanded={daily} onClick={() => setDaily(!daily)}>
+              <span aria-hidden="true">🎯</span>
+              Desafíos de hoy
+              <em>{paidToday(progress) === 3 ? '¡Todos hechos!' : `${paidToday(progress)} de 3`}</em>
+            </button>
+          )}
+          {progress && daily && (
+            <div className="menu-wide menu-daily-list">
+              <TodayChallenges progress={progress} />
+            </div>
+          )}
           {onFeedback && (
             <button type="button" className="menu-wide" onClick={then(onFeedback)}>
               <span aria-hidden="true">💬</span>

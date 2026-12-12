@@ -15,7 +15,7 @@ function todayOf(progress: Progress) {
 
 /** En Jugar: monedas y desafíos de hoy, en una línea. */
 export function DailyStrip({ coins, progress, onOpen }: { coins: number; progress: Progress; onOpen: () => void }) {
-  const paid = todayOf(progress).filter((d) => d.paid).length;
+  const paid = paidToday(progress);
   return (
     <button type="button" className="daily-strip" onClick={onOpen}>
       <span className="coins">🪙 {coins}</span>
@@ -38,6 +38,29 @@ function Bar({ value, goal }: { value: number; goal: number }) {
   );
 }
 
+/** Cuántos de los 3 desafíos de hoy ya se cobraron. */
+export function paidToday(progress: Progress): number {
+  return todayOf(progress).filter((d) => d.paid).length;
+}
+
+/** Los 3 desafíos de hoy con su avance (pantalla de desafíos y menú de la partida). */
+export function TodayChallenges({ progress }: { progress: Progress }) {
+  return (
+    <ul className="reward-list">
+      {todayOf(progress).map(({ challenge: c, done, paid }) => (
+        <li key={c.id} className={paid ? 'done' : ''}>
+          <span className={`reward-tier tier-${c.tier}`}>{TIER_NAME[c.tier]}</span>
+          <span className="reward-text">
+            <strong>{c.text}</strong>
+            {c.goal > 1 && !paid && <Bar value={done} goal={c.goal} />}
+          </span>
+          <span className="reward-prize">{paid ? '✓' : `🪙 ${TIER_REWARD[c.tier]}`}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Pantalla de desafíos: los del día, los logros y cómo se ganan monedas. */
 export function Challenges({ coins, progress, onShop }: { coins: number; progress: Progress; onShop: () => void }) {
   const claimed = new Set(progress.claimed);
@@ -54,18 +77,7 @@ export function Challenges({ coins, progress, onShop }: { coins: number; progres
       </div>
 
       <h3 className="field-label">Hoy</h3>
-      <ul className="reward-list">
-        {todayOf(progress).map(({ challenge: c, done, paid }) => (
-          <li key={c.id} className={paid ? 'done' : ''}>
-            <span className={`reward-tier tier-${c.tier}`}>{TIER_NAME[c.tier]}</span>
-            <span className="reward-text">
-              <strong>{c.text}</strong>
-              {c.goal > 1 && !paid && <Bar value={done} goal={c.goal} />}
-            </span>
-            <span className="reward-prize">{paid ? '✓' : `🪙 ${TIER_REWARD[c.tier]}`}</span>
-          </li>
-        ))}
-      </ul>
+      <TodayChallenges progress={progress} />
       <p className="field-hint">Cambian a la medianoche. Cuentan contra la compu y en red.</p>
 
       <h3 className="field-label">Logros</h3>
