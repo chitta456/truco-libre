@@ -59,7 +59,9 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
 
   function dispatchTeam(seat: Seat, a: TeamAction) {
     const n = netRef.current;
-    if (n?.role === 'guest') return netApi.guestSend(a, seat, a.type === 'sena' || a.type === 'ask' || a.type === 'tell');
+    // Señas, tantos y votos del mazo se mandan fuera de turno: no frenan la jugada propia.
+    const talk = a.type === 'sena' || a.type === 'ask' || a.type === 'tell' || a.type === 'mazoNo' || a.type === 'mazo';
+    if (n?.role === 'guest') return netApi.guestSend(a, seat, talk);
     if (n?.role === 'teamHost' && a.type === 'nextHand') return netApi.markTeamReady(seat);
 
     const t = teamRef.current;

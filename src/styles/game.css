@@ -424,6 +424,17 @@
   gap: 6px;
 }
 
+/* Propuesta de irse al mazo (equipos). */
+.mazo-bar {
+  background: rgba(239, 68, 68, 0.14);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.mazo-bar .btn-no {
+  background: #dc2626;
+  color: white;
+}
+
 .ask-buttons button {
   padding: 5px 12px;
   font-weight: 700;

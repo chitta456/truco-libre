@@ -130,10 +130,11 @@ Diseño de cartas básico al principio.
   https://api.trucardo.com.ar (GET / responde {"ok":true,"servicio":"reportes de Trucardo"}); el workers.dev sigue
   prendido para los APK instalados antes: apagarlo antes de lanzar.
   Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
-- Mazo en primera (pedido dic 2026 por el formulario de reportes): GameConfig/TeamConfig.mazoEnvido (ausente = sí):
-  irse al mazo con bazas.length 0, trucoLevel 0 (sin truco querido), envido 'none' y sin flor cantada -> envidoAward
-  de 1 para el otro (endHand de game.ts y team.ts; pica-pica lo pasa al duelo). Opción en "Más opciones" (Home,
-  Choices.mazoEnvido). NET_VERSION 5. Los reportes ahora mandan también la fase de la mano y los puntos (un reporte
+- Mazo en primera (pedido dic 2026 por el formulario de reportes): irse al mazo con bazas.length 0, trucoLevel 0 (sin
+  truco querido), envido 'none' y sin flor cantada -> envidoAward de 1 para el otro (mazoGivesEnvido en game.ts;
+  endHand de team.ts). REGLA FIJA desde el 12/12/2026 (el usuario: "que no sea opción, que sea fijo"; se jugó una
+  partida en red con la opción apagada en el celular del que creó la sala): GameConfig/TeamConfig.mazoEnvido quedó
+  solo por partidas guardadas y no se mira. NET_VERSION 5. Los reportes ahora mandan también la fase de la mano y los puntos (un reporte
   "después de un mazo" mostraba solo "Mano 1 · es mano Pedro": el motor SÍ anota el mazo; lo más probable es que
   se haya deshecho la jugada o empezado otra partida antes de mandarlo).
 - Tienda e inventario (pedido dic 2026: "que todos tengan infinitas monedas porque son los que van a probarla"):
@@ -340,10 +341,18 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   0,9–1,7 s y, si un compañero ya votó ese canto, 0,3–0,7 s (votan casi a la vez). El 1v1 sigue con AI_DELAY 700 ms. Al contestar un envido cada compu vota con sus tantos y los que
   le dijeron (unknownPartners): con que uno quiera se quiere, así que no cuenta con tantos de compañeros que no sabe. UI: botón "🗣️ Tantos" al
   pie (junto a Señas), AskBar "X pregunta si tenés tantos" [Tengo N] [Poco], tag "tiene N"/"poco". NET_VERSION 4 (5 desde mazo en primera).
+  Mazo por VOTACIÓN (pedido 12/12/2026): {type:'mazo'} = proponer o sumarse, {type:'mazoNo'} = "seguimos"; cualquier
+  asiento, fuera de turno, solo en fase 'play' y manos redondas (en pica-pica el duelo es individual). hand.mazoVote
+  {team, by, votes, baza, no}: todos sí -> endHand mazo; un no lo cancela; se cae al terminar la baza (openMazoVote
+  mira baza === bazas.length). canMazo/mazoAsked/openMazoVote; redactTeam la borra para el otro equipo. Compu:
+  aiMazoVote (ai/team.ts: sí solo si irse no vale menos que seguir; en primera sin envido casi siempre "seguimos"),
+  la aplica useComputer como las respuestas de tantos. UI: MazoButton en la cabecera si canMazo; MazoBar en TeamTurn
+  ("X quiere irse al mazo" Me voy también / Seguimos; "esperando a…"; "X dijo: seguimos"). Invitados: mazo y mazoNo
+  van como "talk" (no frenan). NET_VERSION 6. La compu nunca propone irse.
   Truco: contesta el equipo de asiento+1; si sube, el del que cantó; trucoHolder = equipo. Envido: en la 1ª baza antes
   de tirar; contesta el equipo de asiento+1 (o el del que cantó, al subir o "el envido está primero"); declaración: una vuelta desde el mano,
   se saltean los del equipo que va ganando, hay que decir más o son buenas. Flor: un equipo 3 c/u; los dos: 6 a la
-  más alta (empate: más cerca del mano). Mazo = pierde el equipo. Mazo que se gasta: rearma con < 3n.
+  más alta (empate: más cerca del mano). Mazo = pierde el equipo (por votación, ver arriba). Mazo que se gasta: rearma con < 3n.
   Pica-pica (config.picaPica, solo 3v3): entre 5 y target-5 (máximo de los dos) se alternan redonda/pica; la de pica
   son 3 duelos seguidos con el motor 1v1 (createGame con reparto/mano/pool/puntos del equipo; fase 'duelOver' entre
   duelos, nextHand pasa al siguiente). redactTeam(s, viewer) para la red (señas solo del equipo). SENAS/SENA_TEXT

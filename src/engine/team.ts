@@ -37,7 +37,7 @@ export interface TeamConfig {
   names: string[];
   /** Estilo de la compu en cada asiento; null = persona. */
   ai: (AiStyle | null)[];
-  /** Irse al mazo en la primera baza sin envido ni flor: el otro equipo suma 1 más (ver GameConfig). Ausente = sí. */
+  /** Ya no se usa (el mazo en primera es regla fija desde el 12/12/2026). */
   mazoEnvido?: boolean;
 }
 
@@ -132,6 +132,25 @@ export interface TeamHand {
   /** Pica-pica: los tres duelos, en orden. */
   duels: Duel[];
   duel: number;
+  /** Propuesta de irse al mazo (ver TeamMazoVote). Ausente en partidas guardadas antes del 12/12/2026. */
+  mazoVote?: TeamMazoVote | null;
+}
+
+/**
+ * Irse al mazo en equipos es una votación (pedido del usuario, 12/12/2026): cualquiera lo propone y el equipo se va
+ * solo si dicen que sí todos. Un "seguimos" la cancela; si alguien no contesta, se cae al terminar la baza. Es privada
+ * del equipo (redactTeam). En el pica-pica cada duelo es de a uno: ahí el mazo es individual, como en 1 contra 1.
+ */
+export interface TeamMazoVote {
+  team: TeamId;
+  /** El que lo propuso. */
+  by: Seat;
+  /** Por asiento: true = se va; null = todavía no dijo (los del otro equipo, siempre null). */
+  votes: (boolean | null)[];
+  /** Baza en la que se propuso (cantidad de bazas terminadas): cuando termina, la propuesta se cae. */
+  baza: number;
+  /** El que dijo "seguimos" (la propuesta quedó cancelada). */
+  no: Seat | null;
 }
 
 export interface TeamState {
@@ -152,7 +171,9 @@ export type TeamAction =
   /** Preguntarles a los compañeros si tienen tantos. */
   | { type: 'ask' }
   /** Contestar la pregunta: tus tantos de verdad, o null = "poco". */
-  | { type: 'tell'; points: number | null };
+  | { type: 'tell'; points: number | null }
+  /** Votar que no a la propuesta de irse al mazo ("seguimos"). El sí es { type: 'mazo' }. */
+  | { type: 'mazoNo' };
 
 /**
  * Señas (gestos) entre compañeros. En la pantalla solo se ve el gesto: qué quiere decir cada una hay que saberlo
@@ -327,6 +348,7 @@ function newHand(s: TeamState, number: number, mano: Seat, kind: 'redondo' | 'pi
     asks: [],
     duels: [],
     duel: 0,
+    mazoVote: null,
   };
 }
 
@@ -393,7 +415,6 @@ function startDuel(s: TeamState): void {
   const g = createGame({
     mode: 'normal',
     flor: s.config.flor,
-    mazoEnvido: s.config.mazoEnvido,
     persistentDeck: false,
     target: s.config.target,
     exact: false,
@@ -593,6 +614,26 @@ const NONE: Available = {
   nextHand: false,
 };
 
+/** La propuesta de mazo abierta del equipo de `seat` (null si no hay, la cancelaron o ya terminó esa baza). */
+export function openMazoVote(s: TeamState, seat: Seat): TeamMazoVote | null {
+  const v = s.hand.mazoVote;
+  if (!v || v.team !== teamOf(seat) || v.no !== null || v.baza !== s.hand.bazas.length) return null;
+  return v;
+}
+
+/** Puede proponer irse al mazo, o sumarse a la propuesta de un compañero. */
+export function canMazo(s: TeamState, seat: Seat): boolean {
+  const h = s.hand;
+  if (s.winner !== null || h.kind === 'pica' || h.phase !== 'play') return false;
+  return openMazoVote(s, seat)?.votes[seat] !== true;
+}
+
+/** Un compañero propuso irse al mazo y `seat` todavía no dijo nada. */
+export function mazoAsked(s: TeamState, seat: Seat): TeamMazoVote | null {
+  const v = openMazoVote(s, seat);
+  return v && v.votes[seat] === null && s.hand.phase === 'play' ? v : null;
+}
+
 /** Lo que puede hacer ese asiento ahora (misma forma que en 1 contra 1, para reusar botones e IA). */
 export function teamAvailable(s: TeamState, p: Seat): Available {
   const h = s.hand;
@@ -615,8 +656,9 @@ export function teamAvailable(s: TeamState, p: Seat): Available {
     noQuiero: responding,
     declareOptions: declareOptions(s, p),
     sonBuenas: isActor && h.phase === 'declare' && h.envido.best !== null,
-    // Al contestar un truco, "no quiero" es lo mismo que irse al mazo (y no deja afuera a los compañeros).
-    mazo: isActor && h.phase === 'play',
+    // Proponer (o votar) irse al mazo: cualquiera del equipo, en su turno o no. Al contestar un truco, "no quiero" ya
+    // es lo mismo que irse al mazo.
+    mazo: canMazo(s, p),
     flor: canSingFlor(s, p),
     nextHand: next,
   };
@@ -783,12 +825,18 @@ export function teamApply(state: TeamState, p: Seat, action: TeamAction): TeamSt
     return s;
   }
 
+  if (h.kind !== 'pica' && (action.type === 'mazo' || action.type === 'mazoNo')) {
+    voteMazo(s, p, action.type === 'mazo');
+    return s;
+  }
+
   if (!teamActors(s).includes(p)) fail('No es tu turno');
 
   if (h.kind === 'pica') {
     const d = h.duels[h.duel];
     const q = duelPlayer(s, p)!;
     const before = d.game!.log.length;
+    if (action.type === 'mazoNo') fail('En el pica-pica el mazo es de a uno');
     d.game = duelApply(d.game!, q, action);
     for (const line of d.game.log.slice(before)) log(s, line);
     if (d.game.hand.phase === 'over') finishDuel(s);
@@ -858,17 +906,34 @@ export function teamApply(state: TeamState, p: Seat, action: TeamAction): TeamSt
       break;
     }
 
-    case 'mazo': {
-      if (h.phase !== 'play') fail('No te podés ir al mazo ahora');
-      log(s, `${name} se va al mazo`);
-      endHand(s, (1 - teamOf(p)) as TeamId, 'mazo', trucoValue(h.trucoLevel));
-      break;
-    }
-
     default:
       fail('Eso no se puede en equipos');
   }
   return s;
+}
+
+/** Votar el mazo: sí (propone o se suma) o "seguimos" (la cancela). Si dicen que sí todos, se va el equipo entero. */
+function voteMazo(s: TeamState, p: Seat, yes: boolean): void {
+  const h = s.hand;
+  if (s.winner !== null || h.phase !== 'play') fail('No te podés ir al mazo ahora');
+  const t = teamOf(p);
+  let v = openMazoVote(s, p);
+  if (!yes) {
+    if (!v || v.votes[p] !== null) fail('No hay nada que votar');
+    v.no = p;
+    return;
+  }
+  if (v?.votes[p] === true) fail('Ya dijiste que te vas al mazo');
+  if (!v) {
+    v = { team: t, by: p, votes: Array(seats(s)).fill(null), baza: h.bazas.length, no: null };
+    h.mazoVote = v;
+  }
+  v.votes[p] = true;
+  const team = Array.from({ length: seats(s) }, (_, q) => q).filter((q) => teamOf(q) === t);
+  if (!team.every((q) => v.votes[q] === true)) return;
+  h.mazoVote = null;
+  log(s, `${team.map((q) => seatName(s, q)).join(' y ')} se van al mazo`);
+  endHand(s, (1 - t) as TeamId, 'mazo', trucoValue(h.trucoLevel));
 }
 
 /** Siguiente en decir los tantos: se saltean los de un equipo que ya va ganando; se da una sola vuelta. */
@@ -947,7 +1012,6 @@ function endHand(s: TeamState, winner: TeamId, reason: 'bazas' | 'noquiero' | 'm
   // Mazo en primera sin envido (cuando todavía se podía cantar: sin truco querido): el envido vale 1 para el otro.
   const mazoEnvido =
     reason === 'mazo' &&
-    s.config.mazoEnvido !== false &&
     h.bazas.length === 0 &&
     h.trucoLevel === 0 &&
     h.envido.status === 'none' &&
@@ -1052,6 +1116,7 @@ export function redactTeam(s: TeamState, viewer: Seat): TeamState {
   // Lo que vota cada uno y las preguntas de tantos quedan dentro del equipo.
   h.answers = (h.answers ?? []).map((a, q) => (teamOf(q) === teamOf(viewer) ? a : null));
   h.asks = (h.asks ?? []).filter((a) => teamOf(a.seat) === teamOf(viewer));
+  if (h.mazoVote && h.mazoVote.team !== teamOf(viewer)) h.mazoVote = null;
   for (const d of h.duels) {
     if (!d.game) continue;
     for (const i of [0, 1] as const) {

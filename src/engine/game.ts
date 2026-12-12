@@ -523,11 +523,13 @@ function awardEnvido(s: GameState, player: PlayerId, reason: string): void {
   s.hand.envidoAward = { player, points: s.hand.envido.points, reason };
 }
 
-/** Mazo en primera sin envido (cuando todavía se podía cantar: sin truco querido): el envido vale 1 para el otro. */
+/**
+ * Mazo en primera sin envido (cuando todavía se podía cantar: sin truco querido): el envido vale 1 para el otro.
+ * Regla fija desde el 12/12/2026 (antes era una opción, GameConfig.mazoEnvido, que ya no se mira).
+ */
 export function mazoGivesEnvido(s: GameState): boolean {
   const h = s.hand;
   return (
-    s.config.mazoEnvido !== false &&
     h.bazas.length === 0 &&
     h.trucoLevel === 0 &&
     h.envido.status === 'none' &&

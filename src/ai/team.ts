@@ -585,6 +585,20 @@ export function decideTeamRaw(s: TeamState, me: Seat, o: Opts): TeamAction | nul
   }
 }
 
+/**
+ * Un compañero propuso irse al mazo: la compu dice que sí solo si seguir no le conviene más (la mano está perdida y no
+ * hay nada que cuidar). En la primera baza sin envido el mazo regala 1 más, así que casi siempre dice "seguimos".
+ */
+export function aiMazoVote(s: TeamState, me: Seat, rng: () => number = Math.random): boolean {
+  const h = s.hand;
+  const ev = new Evaluator(s, me, makeWorlds(s, me, rng));
+  ev.settle();
+  const level = h.trucoLevel;
+  const primera = h.bazas.length === 0 && level === 0 && h.envido.status === 'none' && !h.florSung.some(Boolean);
+  const leave = ev.end([other(ev.team), trucoValue(level) + (primera ? 1 : 0)]);
+  return leave >= ev.play(level) - 0.05;
+}
+
 /** Señas que hace la compu al empezar la mano (a sus compañeros). */
 export function aiSenas(s: TeamState, q: Seat): SenaId[] {
   if (s.hand.kind === 'pica' || s.hand.phase === 'over') return [];

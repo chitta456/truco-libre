@@ -6,7 +6,7 @@ import type { GameState, PlayerId } from '../engine/types';
  * reciben el estado (cada uno, solo lo que puede ver). 1 contra 1: un invitado. Equipos: hasta 5 invitados, la compu
  * juega en los lugares que quedan libres. Subir NET_VERSION cuando cambie la forma de los estados o de los mensajes.
  */
-export const NET_VERSION = 5;
+export const NET_VERSION = 6;
 
 /** El anfitrión es siempre el jugador 1 (índice 0); el invitado, el 2. */
 export const HOST: PlayerId = 0;

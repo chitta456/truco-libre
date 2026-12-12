@@ -131,7 +131,7 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
           if (!g) return;
           if (a.type === 'nextHand') return markReady(GUEST);
           try {
-            if (a.type === 'sena' || a.type === 'ask' || a.type === 'tell') throw new IllegalAction('Eso es solo para equipos');
+            if (a.type === 'sena' || a.type === 'ask' || a.type === 'tell' || a.type === 'mazoNo') throw new IllegalAction('Eso es solo para equipos');
             const next = applyAction(g, GUEST, a);
             playEvents(g, next, GUEST, HOST);
             commit(next);

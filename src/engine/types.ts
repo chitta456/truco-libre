@@ -46,10 +46,7 @@ export interface GameConfig {
   target: number;
   /** Modo "a 6 exacto": pasarse = perder, sin falta envido. */
   exact: boolean;
-  /**
-   * Irse al mazo en la primera baza sin que se haya cantado envido (ni flor) y sin truco querido: el rival suma 1 más,
-   * por el envido que no se jugó (2 en vez de 1). Ausente = sí (la regla habitual); false = solo lo del truco.
-   */
+  /** Ya no se usa (12/12/2026: el mazo en primera es regla fija). Queda por partidas guardadas viejas. */
   mazoEnvido?: boolean;
 }
 

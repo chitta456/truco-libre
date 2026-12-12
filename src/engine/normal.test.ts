@@ -127,9 +127,20 @@ describe('modo normal: mazo en primera', () => {
     expect(s.log).toContain(`${s.config.playerNames[p]} se va al mazo`);
   });
 
-  it('con la opción apagada, solo 1', () => {
+  it('es fijo: una opción vieja guardada en false no lo apaga', () => {
     let s = game({ mazoEnvido: false });
     s = applyAction(s, s.hand.mano, { type: 'mazo' });
+    expect(s.scores[0] + s.scores[1]).toBe(2);
+  });
+
+  it('terminada la primera baza, irse al mazo da solo 1', () => {
+    let s = game();
+    const p = s.hand.mano;
+    const q = (1 - p) as PlayerId;
+    s = applyAction(s, p, { type: 'play', card: s.hand.hands![p][0] });
+    s = applyAction(s, q, { type: 'play', card: s.hand.hands![q][0] });
+    const next = s.hand.turn;
+    s = applyAction(s, next, { type: 'mazo' });
     expect(s.hand.envidoAward).toBeNull();
     expect(s.scores[0] + s.scores[1]).toBe(1);
   });

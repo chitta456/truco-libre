@@ -26,9 +26,10 @@ ancho de copa y de oro · 12 · 11 · 10 · 7 de copa y de basto · 6 · 5 · 4.
 - Truco (2) · retruco (3) · vale cuatro (4). Sin cantar, la mano vale 1.
 - No quiero: el que cantó gana lo anterior (1, 2 o 3).
 - Irse al mazo: el rival gana lo que vale la mano en ese momento.
-- **Mazo en primera** (opción, viene activada): si alguien se va al mazo en la primera baza sin que se haya cantado
-  envido (ni flor) y sin truco querido, el rival suma además 1 por el envido que no se jugó (sin truco: 2 en vez de 1).
-  Contestar un truco yéndose al mazo también cuenta (el envido estaba primero). Apagada: solo lo del truco.
+- **Mazo en primera** (regla fija desde el 12/12/2026; antes era una opción): si alguien se va al mazo antes de que
+  termine la primera baza, sin que se haya cantado envido (ni flor) y sin truco querido, el rival suma además 1 por el
+  envido que no se jugó (sin truco: 2 en vez de 1). Contestar un truco yéndose al mazo también cuenta (el envido estaba
+  primero). Terminada la primera baza, irse al mazo da solo lo del truco (1 si no se cantó).
 
 ## Envido en elección libre (cambia respecto al truco normal)
 - Se canta solo durante la 1ª baza. El envido está primero: si te cantan truco en la 1ª, podés responder con envido.
@@ -139,8 +140,11 @@ sigue la computadora en su lugar; si se le corta la conexión, se lo espera cuan
   más alto muestra al final y tiene que dar exacto (si no, los puntos son del otro equipo). Se puede mentir.
 - **Flor**: si cantan flor solo los de un equipo, 3 por cada flor. Si cantan de los dos equipos, la más alta se
   lleva 6 (empate: la más cerca del mano).
-- **Al mazo**: si uno se va al mazo, pierde todo su equipo. Mazo en primera: igual que en 1 contra 1 (1 más por el
-  envido si no se cantó y no hay truco querido).
+- **Al mazo** (votación, desde el 12/12/2026): cualquiera del equipo lo propone, en su turno o no, y el equipo entero
+  se va solo si dicen que sí todos ("Me voy también"). Un "Seguimos" la cancela; si alguien no contesta, se cae al
+  terminar la baza. El otro equipo no se entera. Mientras se contesta un canto no se vota (el "no quiero" ya es lo
+  mismo). La compu dice que sí solo con la mano perdida. En el pica-pica, cada duelo es de a uno: el mazo es individual.
+  Mazo en primera: igual que en 1 contra 1 (1 más por el envido si no se cantó y no hay truco querido).
 - **Mazo que se gasta**: igual que en 1 contra 1, pero se rearma cuando no alcanza para repartir (menos de 12 cartas
   en 2 contra 2, menos de 18 en 3 contra 3).
 - **Pica-pica** (3 contra 3, opción al crear la partida): cuando el que va ganando tiene entre 5 y 5 menos del final

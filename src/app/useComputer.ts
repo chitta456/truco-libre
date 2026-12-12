@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   actor,
   envidoOf,
+  mazoAsked,
   pendingAsk,
   teamActors,
   teamApply,
@@ -11,7 +12,7 @@ import {
   type Seat,
   type TeamAction,
 } from '../engine';
-import { aiSenas } from '../ai/team';
+import { aiMazoVote, aiSenas } from '../ai/team';
 import type { Match } from './useMatch';
 
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
@@ -175,6 +176,28 @@ export function useComputer(
       t.config.ai.forEach((style, q) => {
         while (style !== null && t && pendingAsk(t, q)) t = teamApply(t, q, { type: 'tell', points: envidoOf(t.hand.dealt[q]) });
       });
+      commitTeam(t);
+    }, tellPace());
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [team]);
+
+  // Equipos: si un compañero propone irse al mazo, la compu vota (sí, o "seguimos" si todavía hay partido).
+  useEffect(() => {
+    if (!team || netRef.current?.role === 'guest') return;
+    const waiting = team.config.ai.some((style, q) => style !== null && mazoAsked(team, q));
+    if (!waiting) return;
+    const timer = window.setTimeout(() => {
+      let t = teamRef.current;
+      if (!t || t.hand.number !== team.hand.number) return;
+      for (let q = 0; q < t.config.ai.length; q++) {
+        if (t.config.ai[q] === null || !mazoAsked(t, q)) continue;
+        try {
+          t = teamApply(t, q, aiMazoVote(t, q) ? { type: 'mazo' } : { type: 'mazoNo' });
+        } catch {
+          // ya no se puede votar (terminó la baza o la mano): no importa
+        }
+      }
       commitTeam(t);
     }, tellPace());
     return () => clearTimeout(timer);

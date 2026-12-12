@@ -6,6 +6,8 @@ import {
   senaMatches,
   senasFor,
   canAsk,
+  mazoAsked,
+  openMazoVote,
   pendingAsk,
   redactTeam,
   teamActor,
@@ -44,7 +46,16 @@ function withHands(s: TeamState, hands: CardId[][]): TeamState {
 }
 
 function run(s: TeamState, steps: [number, TeamAction][]): TeamState {
-  return steps.reduce((acc, [p, a]) => teamApply(acc, p, a), s);
+  return steps.reduce((acc, [p, a]) => (a.type === 'mazo' ? mazo(acc, p) : teamApply(acc, p, a)), s);
+}
+
+/** Se va al mazo el equipo de `seat`: dicen que sí todos (en el pica-pica, el del duelo solo). */
+function mazo(s: TeamState, seat: number): TeamState {
+  let t = teamApply(s, seat, { type: 'mazo' });
+  if (s.hand.kind === 'pica') return t;
+  for (let q = 0; q < s.hand.played.length; q++)
+    if (q !== seat && q % 2 === seat % 2 && t.hand.phase !== 'over') t = teamApply(t, q, { type: 'mazo' });
+  return t;
 }
 
 const play = (card: CardId): TeamAction => ({ type: 'play', card });
@@ -217,14 +228,58 @@ describe('equipos: truco', () => {
     expect(s.scores).toEqual([1, 0]);
   });
 
-  it('al mazo pierde todo el equipo', () => {
-    let s = game(2, { mazoEnvido: false });
-    s = run(s, [
-      [0, play(s.hand.hands[0][0])],
-      [1, { type: 'mazo' }],
-    ]);
+  it('al mazo: lo propone uno y se va el equipo entero solo si dicen que sí todos', () => {
+    let s = game(2);
+    s = teamApply(s, 0, play(s.hand.hands[0][0]));
+    // Lo propone J3 aunque no es su turno: la mano sigue.
+    s = teamApply(s, 3, { type: 'mazo' });
+    expect(s.hand.phase).toBe('play');
+    expect(mazoAsked(s, 1)).toMatchObject({ by: 3 });
+    expect(teamAvailable(s, 3).mazo).toBe(false);
+    s = teamApply(s, 1, { type: 'mazo' });
     expect(s.hand.winner).toBe(0);
-    expect(s.scores).toEqual([1, 0]);
+    expect(s.scores).toEqual([2, 0]);
+  });
+
+  it('al mazo: un "seguimos" cancela la propuesta y se puede volver a proponer', () => {
+    let s = game(3);
+    s = teamApply(s, 1, { type: 'mazo' });
+    s = teamApply(s, 3, { type: 'mazo' });
+    s = teamApply(s, 5, { type: 'mazoNo' });
+    expect(s.hand.phase).toBe('play');
+    expect(openMazoVote(s, 1)).toBeNull();
+    expect(mazoAsked(s, 3)).toBeNull();
+    expect(() => teamApply(s, 5, { type: 'mazoNo' })).toThrow(IllegalAction);
+    s = teamApply(s, 3, { type: 'mazo' });
+    expect(openMazoVote(s, 1)).toMatchObject({ by: 3 });
+  });
+
+  it('al mazo: la propuesta se cae cuando termina la baza', () => {
+    let s = game(2);
+    s = teamApply(s, 1, { type: 'mazo' });
+    for (let q = 0; q < 4; q++) {
+      const a = teamActor(s)!;
+      s = teamApply(s, a, play(s.hand.hands[a][0]));
+    }
+    expect(openMazoVote(s, 3)).toBeNull();
+    // El sí de J3 ahora es una propuesta nueva: J1 tiene que volver a decir.
+    s = teamApply(s, 3, { type: 'mazo' });
+    expect(s.hand.phase).toBe('play');
+    expect(mazoAsked(s, 1)).toMatchObject({ by: 3 });
+  });
+
+  it('al mazo: la propuesta solo la ve el equipo', () => {
+    let s = game(2);
+    s = teamApply(s, 1, { type: 'mazo' });
+    expect(redactTeam(s, 3).hand.mazoVote).toMatchObject({ by: 1 });
+    expect(redactTeam(s, 0).hand.mazoVote).toBeNull();
+    expect(redactTeam(s, 2).hand.mazoVote).toBeNull();
+  });
+
+  it('el mazo en primera es fijo: una opción vieja en false no lo apaga', () => {
+    let s = game(2, { mazoEnvido: false });
+    s = run(s, [[1, { type: 'mazo' }]]);
+    expect(s.scores).toEqual([2, 0]);
   });
 
   it('mazo en primera sin envido: el otro equipo suma 2 (1 por el envido)', () => {
@@ -235,7 +290,7 @@ describe('equipos: truco', () => {
     ]);
     expect(s.hand.envidoAward).toMatchObject({ team: 0, points: 1 });
     expect(s.scores).toEqual([2, 0]);
-    expect(s.log).toContain('J1 se va al mazo');
+    expect(s.log).toContain('J1 y J3 se van al mazo');
   });
 
   it('mazo después de la primera baza: solo lo del truco', () => {
@@ -245,7 +300,7 @@ describe('equipos: truco', () => {
       s = teamApply(s, a, play(s.hand.hands[a][0]));
     }
     expect(s.hand.bazas).toHaveLength(1);
-    s = teamApply(s, teamActor(s)!, { type: 'mazo' });
+    s = mazo(s, teamActor(s)!);
     expect(s.hand.envidoAward).toBeNull();
     expect(s.scores[0] + s.scores[1]).toBe(1);
   });
@@ -513,7 +568,7 @@ describe('equipos: flor', () => {
 describe('equipos: mazo que se gasta', () => {
   it('con menos cartas que las que hacen falta se rearma', () => {
     let s = game(2);
-    s = teamApply(s, 0, { type: 'mazo' });
+    s = mazo(s, 0);
     s = { ...s, pool: s.pool.slice(0, 11) };
     s = teamApply(s, 0, { type: 'nextHand' });
     expect(s.pool).toHaveLength(40);
@@ -535,9 +590,9 @@ describe('equipos: mazo que se gasta', () => {
 
 describe('equipos: pica-pica', () => {
   function toPica(): TeamState {
-    let s = game(3, { picaPica: true, mazoEnvido: false });
+    let s = game(3, { picaPica: true });
     s.scores = [10, 8];
-    s = teamApply(s, 0, { type: 'mazo' });
+    s = mazo(s, 0);
     return teamApply(s, 0, { type: 'nextHand' });
   }
 
@@ -558,19 +613,20 @@ describe('equipos: pica-pica', () => {
     expect(d.game!.hand.dealt).toEqual([s.hand.dealt[4], s.hand.dealt[1]]);
     expect(teamActor(s)).toBe(1);
     expect(teamAvailable(s, 2).playableCards).toEqual([]);
-    s = teamApply(s, 1, { type: 'mazo' });
+    s = mazo(s, 1);
     expect(s.hand.phase).toBe('duelOver');
-    expect(s.scores).toEqual([11, 9]);
+    // Mazo en primera: 2 (1 por el envido), también en el duelo.
+    expect(s.scores).toEqual([12, 10]);
     expect(teamAvailable(s, 3).nextHand).toBe(true);
     s = teamApply(s, 0, { type: 'nextHand' });
     expect(s.hand.duel).toBe(1);
     expect(teamActor(s)).toBe(2);
-    s = teamApply(s, 2, { type: 'mazo' });
+    s = mazo(s, 2);
     s = teamApply(s, 0, { type: 'nextHand' });
     expect(teamActor(s)).toBe(3);
-    s = teamApply(s, 3, { type: 'mazo' });
+    s = mazo(s, 3);
     expect(s.hand.phase).toBe('over');
-    expect(s.scores).toEqual([12, 10]);
+    expect(s.scores).toEqual([14, 12]);
     s = teamApply(s, 0, { type: 'nextHand' });
     expect(s.hand.kind).toBe('redondo');
     expect(s.hand.mano).toBe(2);

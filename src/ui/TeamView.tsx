@@ -8,6 +8,9 @@ import {
   seatName,
   seats,
   canAsk,
+  canMazo,
+  mazoAsked,
+  openMazoVote,
   pendingAsk,
   teamActor,
   teamActors,
@@ -517,7 +520,7 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        {av?.mazo && <MazoButton key={key} onMazo={() => dispatch(me, { type: 'mazo' })} />}
+        {canMazo(s, me) && !mazoAsked(s, me) && <MazoButton key={key} onMazo={() => dispatch(me, { type: 'mazo' })} />}
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>
@@ -530,6 +533,7 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
         )}
       </div>
       <AskBar s={s} me={me} dispatch={dispatch} />
+      {!over && <MazoBar s={s} me={me} dispatch={dispatch} />}
       {over ? (
         <TeamSummary s={s} me={me} ready={ready ?? null} dispatch={dispatch} onRematch={onRematch} onSetup={onSetup} />
       ) : (
@@ -567,6 +571,52 @@ function AskBar({ s, me, dispatch }: { s: TeamState; me: Seat; dispatch: (seat: 
       </div>
     </div>
   );
+}
+
+/**
+ * Mazo por votación: un compañero propuso irse ("Me voy también" / "Seguimos"), o esperás a que contesten los tuyos,
+ * o alguien dijo que siguen. Solo lo ve tu equipo.
+ */
+function MazoBar({ s, me, dispatch }: { s: TeamState; me: Seat; dispatch: (seat: Seat, a: TeamAction) => void }) {
+  const h = s.hand;
+  const asked = mazoAsked(s, me);
+  if (asked)
+    return (
+      <div className="ask-bar mazo-bar" role="status">
+        <span>
+          <strong>{seatName(s, asked.by)}</strong> quiere irse al mazo
+        </span>
+        <div className="ask-buttons">
+          <button type="button" className="btn-no" onClick={() => dispatch(me, { type: 'mazo' })}>
+            Me voy también
+          </button>
+          <button type="button" onClick={() => dispatch(me, { type: 'mazoNo' })}>
+            Seguimos
+          </button>
+        </div>
+      </div>
+    );
+  const open = openMazoVote(s, me);
+  if (open) {
+    const missing = open.votes.flatMap((v, q) => (teamOf(q) === teamOf(me) && v === null ? [seatName(s, q)] : []));
+    return (
+      <div className="ask-bar mazo-bar" role="status">
+        <span>
+          Al mazo: esperando a <strong>{missing.join(' y ')}</strong>
+        </span>
+      </div>
+    );
+  }
+  const v = h.mazoVote;
+  if (v && v.team === teamOf(me) && v.no !== null && v.baza === h.bazas.length && v.no !== me)
+    return (
+      <div className="ask-bar mazo-bar" role="status">
+        <span>
+          <strong>{seatName(s, v.no)}</strong> dijo: seguimos
+        </span>
+      </div>
+    );
+  return null;
 }
 
 function awardText(kind: 'flor' | 'envido' | 'truco', x: { reason: string }, trucoLevel: number, one: boolean): string {
