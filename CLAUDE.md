@@ -20,6 +20,9 @@ proyecto de Firebase truco-libre, Worker truco-libre-reportes, D1 truco-libre, c
 Truco argentino 1v1 con dos juegos: **truco normal** (reparto al azar, contra la compu, mazo que se gasta; v0.7) y
 **elección libre** (las 40 cartas a la vista, cada jugador elige qué carta tirar; el concepto original).
 Reglas completas y vigentes: ver REGLAS.md (fuente de verdad; actualizarla con cada cambio de reglas).
+MAPA.md (12/12/2026, pedido del usuario: "no sé casi nada de programación… me gustaría empezar a entender"): mapa
+en lenguaje simple de piezas, servicios, carpetas y glosario. Actualizarlo si cambia una pieza grande. Al terminar
+algo, explicarle en 1–2 líneas qué se tocó y por qué.
 
 ## Decisiones clave (cerradas)
 - Bazas como truco normal (sale el ganador). Sin flor.
