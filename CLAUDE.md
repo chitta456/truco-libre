@@ -283,7 +283,9 @@ Diseño de cartas básico al principio.
   CLOUDFLARE_API_TOKEN (permiso solo Cloudflare Pages: Edit) y CLOUDFLARE_ACCOUNT_ID (no va en el repo); sin token
   se saltea. CORS del Worker incluye https://trucardo.com.ar. Para el login en el dominio: dominio autorizado en
   Firebase + https://trucardo.com.ar/ en las URIs de redirección del cliente web de Google + worker.js nuevo pegado
-  (pasos dados al usuario el 12/12/2026). Pendiente: que github.io avise "nos mudamos" o redirija.
+  (pasos dados al usuario el 12/12/2026; CONFIRMADO: entró con Google en trucardo.com.ar desde el iPhone y le llegó
+  el regalo Fundador). Ojo: cada dirección tiene su propio guardado local (en trucardo.com.ar el nombre arrancó vacío;
+  lo de la cuenta sí se trae). Pendiente: que github.io avise "nos mudamos" o redirija.
 - Revisión diaria de reportes (pedido 12/12/2026): tarea programada "Revisar reportes de Trucardo"
   (trig_018zKGo11CwiKe81udsPHMfJ, 19:34 hora argentina, en esta sesión): leer en Gmail los mails de los reportes,
   avisar SOLO si hay que cambiar algo o decidir; "nunca cambies nada sin consultar"; no marcar/mover/borrar mails.
