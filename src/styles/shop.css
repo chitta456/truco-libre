@@ -358,6 +358,15 @@
     linear-gradient(rgba(255, 244, 230, 0.13) 50%, transparent 0) 0 0 / 36px 36px;
 }
 
+/* Personalizar y Aprender: los recuadros separados (iban pegados y los bordes se encimaban). */
+.customize,
+.learn,
+.shop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* Personalizar: la tienda y el inventario. */
 .shop-head {
   display: flex;
