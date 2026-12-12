@@ -9,7 +9,8 @@ se renueva cada año, NIC avisa por mail; trucardo.ar también estaba libre y no
 Free, misma cuenta que el Worker) el 11/12/2026; nameservers riya.ns.cloudflare.com y vicky.ns.cloudflare.com
 (se cargan en nic.ar → Delegaciones). Servidor en **https://api.trucardo.com.ar** desde el 12/12/2026: en el Worker,
 Domains → Add Route `api.trucardo.com.ar/*` (zona trucardo.com.ar, fail closed; "Add Domain" decía "No zones match")
-+ registro DNS AAAA `api` → `100::` con proxy (naranja). El secret FEEDBACK_URL ya apunta ahí. Falta: web y correo
++ registro DNS AAAA `api` → `100::` con proxy (naranja). El secret FEEDBACK_URL ya apunta ahí. Web en
+**https://trucardo.com.ar** desde el 12/12/2026 (Cloudflare Pages, ver Deploy). Falta: correo
 (Email Routing) en el dominio y marca en INPI
 (clases 9 y 41; búsqueda por nombre idéntico en portaltramites.inpi.gob.ar → MARCAS → Consultas, 11/12/2026: "No se
 encontraron registros"; falta la fonética y registrarla antes de lanzar). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
@@ -263,7 +264,16 @@ Diseño de cartas básico al principio.
   y status bar black-translucent: desde el ícono abre a pantalla completa; .app y .modal respetan env(safe-area-inset-*).
   iOS guarda el ícono viejo: hay que borrar el acceso y volver a agregarlo. Ojo: desde el ícono el localStorage es
   aparte del de Safari.
-- Deploy: GitHub Actions -> GitHub Pages (https://chitta456.github.io/truco-libre/) en cada push a main.
+- Deploy: GitHub Actions (deploy.yml) en cada push a main -> GitHub Pages (https://chitta456.github.io/truco-libre/)
+  y Cloudflare Pages: proyecto "trucardo" (https://trucardo.pages.dev) con dominio propio https://trucardo.com.ar
+  (CNAME @ -> trucardo.pages.dev, "Active" el 12/12/2026). El paso usa wrangler con los secrets del repo
+  CLOUDFLARE_API_TOKEN (permiso solo Cloudflare Pages: Edit) y CLOUDFLARE_ACCOUNT_ID (no va en el repo); sin token
+  se saltea. CORS del Worker incluye https://trucardo.com.ar. Para el login en el dominio: dominio autorizado en
+  Firebase + https://trucardo.com.ar/ en las URIs de redirección del cliente web de Google + worker.js nuevo pegado
+  (pasos dados al usuario el 12/12/2026). Pendiente: que github.io avise "nos mudamos" o redirija.
+- Revisión diaria de reportes (pedido 12/12/2026): tarea programada "Revisar reportes de Trucardo"
+  (trig_018zKGo11CwiKe81udsPHMfJ, 19:34 hora argentina, en esta sesión): leer en Gmail los mails de los reportes,
+  avisar SOLO si hay que cambiar algo o decidir; "nunca cambies nada sin consultar"; no marcar/mover/borrar mails.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado
