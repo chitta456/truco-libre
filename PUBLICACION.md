@@ -25,7 +25,10 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
       debamos mejorar?" SÍ juntan datos (mensaje, contacto opcional, modelo/navegador, pantalla, idioma, últimas
       jugadas, país por IP) y pasan por Cloudflare y Resend: declararlo en la política y en "Seguridad de los datos"
       de Play (envío opcional, iniciado por el usuario, para soporte/diagnóstico).
-- [x] Dominio propio: **trucardo.com.ar** (nic.ar, 11/12/2026, $8.500 por año). Falta delegarlo a Cloudflare.
+- [x] Dominio propio: **trucardo.com.ar** (nic.ar, 11/12/2026, $8.500 por año), delegado a Cloudflare.
+  - [x] Servidor (reportes y cuentas) en https://api.trucardo.com.ar (12/12/2026).
+  - [ ] Web en trucardo.com.ar.
+  - [ ] Correo contacto@trucardo.com.ar (Email Routing → trucardo.app@gmail.com).
       Sirve para la política de
       privacidad, para que los links de invitación abran la app (Android App Links necesita un archivo en
       la raíz del dominio, cosa que con chitta456.github.io/truco-libre no se puede) y para el TURN.
@@ -251,8 +254,8 @@ Orden propuesto: 1) lanzar gratis como está; 2) servidor propio para el juego e
 6. Clave de firma de Android (upload key), para después: la crea Claude y se la pasa al usuario para guardarla, o la
    crea el usuario con instrucciones. Recién hace falta para subir a Play (con la cuenta creada); el APK de prueba sale igual.
 7. appId: `com.trucardo.app` (decidido 11/12/2026). Correo de contacto: trucardo.app@gmail.com.
-8. Servidor de reportes: hoy en el workers.dev de la cuenta personal de Cloudflare (la dirección lleva el nombre del
-   usuario). Con el dominio propio, pasarlo a reportes.<dominio> (o a una cuenta de Cloudflare del juego).
+8. Servidor de reportes y cuentas: desde el 12/12/2026 en https://api.trucardo.com.ar (mismo Worker). El workers.dev
+   de la cuenta personal (lleva el nombre del usuario) sigue prendido para los APK viejos; apagarlo antes de lanzar.
 
 ## Repo público o privado (decidido dic 2026)
 

@@ -7,7 +7,10 @@ Correo oficial (público, lo dio el usuario): trucardo.app@gmail.com (va en priv
 responsable que dio el usuario para la política). Dominio: **trucardo.com.ar**, registrado y pagado por el usuario en nic.ar el 11/12/2026 ($8.500 por año;
 se renueva cada año, NIC avisa por mail; trucardo.ar también estaba libre y no se sacó). Zona agregada en Cloudflare (plan
 Free, misma cuenta que el Worker) el 11/12/2026; nameservers riya.ns.cloudflare.com y vicky.ns.cloudflare.com
-(se cargan en nic.ar → Delegaciones). Después: web, reportes/cuentas (api.) y correo (Email Routing) en el dominio y marca en INPI
+(se cargan en nic.ar → Delegaciones). Servidor en **https://api.trucardo.com.ar** desde el 12/12/2026: en el Worker,
+Domains → Add Route `api.trucardo.com.ar/*` (zona trucardo.com.ar, fail closed; "Add Domain" decía "No zones match")
++ registro DNS AAAA `api` → `100::` con proxy (naranja). El secret FEEDBACK_URL ya apunta ahí. Falta: web y correo
+(Email Routing) en el dominio y marca en INPI
 (clases 9 y 41; búsqueda por nombre idéntico en portaltramites.inpi.gob.ar → MARCAS → Consultas, 11/12/2026: "No se
 encontraron registros"; falta la fonética y registrarla antes de lanzar). Ya existen: Truco Argentino, Truco Blyts, Gran Truco Argentino, Truco Argento, Truco FJD.
 Lo INTERNO sigue con el nombre viejo a propósito (no romper nada): repo y dirección de Pages /truco-libre/,
@@ -120,7 +123,9 @@ Diseño de cartas básico al principio.
   de la app mientras la prueben amigos y familia, y la quiere sacar más adelante (dominio propio). En esa cuenta está
   "tera", otro proyecto del usuario: no tocarlo ni cambiar el subdominio. Para actualizar el Worker: `npm run build:server` y pegar
   server/worker.js en "Edit code" del panel, o deploy.sh con un token. Sin el binding LIMITER por ahora. Desde el
-  contenedor no se llega a workers.dev (proxy): lo prueba el usuario.
+  contenedor no se llega a workers.dev (proxy): lo prueba el usuario. Desde el 12/12/2026 la app usa
+  https://api.trucardo.com.ar (GET / responde {"ok":true,"servicio":"reportes de Trucardo"}); el workers.dev sigue
+  prendido para los APK instalados antes: apagarlo antes de lanzar.
   Con dominio propio: verificarlo en Resend y poner REPORT_FROM (o pasar a Cloudflare Email Service).
 - Mazo en primera (pedido dic 2026 por el formulario de reportes): GameConfig/TeamConfig.mazoEnvido (ausente = sí):
   irse al mazo con bazas.length 0, trucoLevel 0 (sin truco querido), envido 'none' y sin flor cantada -> envidoAward
