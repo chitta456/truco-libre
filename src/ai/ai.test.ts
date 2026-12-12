@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BUDGET, DEFAULT_CONFIG, actor, applyAction, createGame } from '../engine/game';
+import type { CardId } from '../engine/cards';
 import type { AiStyle, GameConfig, GameState } from '../engine/types';
 import { chooseAction } from './decide';
 
@@ -83,6 +84,45 @@ describe('IA', () => {
       for (const style of ['calculadora', 'picara'] as AiStyle[])
         expect(chooseAction(s, 1, { style, rng: seeded(3) })).toEqual({ type: 'noQuiero' });
     }
+  });
+
+  describe('truco normal: cantar y subir (el rival no ve las cartas de la compu)', () => {
+    const cfg: GameConfig = { ...DEFAULT_CONFIG, mode: 'normal', persistentDeck: true };
+    /** Partida con las manos armadas; J1 (vos) es mano y la compu es J2. */
+    function dealt(human: CardId[], ai: CardId[]): GameState {
+      let seed = 1;
+      while (actor(createGame(cfg, seed)) !== 0) seed++;
+      const s = createGame(cfg, seed);
+      const hands = [human, ai];
+      s.hand.dealt = hands.map((h) => [...h]) as typeof s.hand.dealt;
+      s.hand.hands = hands.map((h) => [...h]) as typeof s.hand.hands;
+      return s;
+    }
+    const plays = (s: GameState, cards: [0 | 1, CardId][]) =>
+      cards.reduce((t, [p, card]) => applyAction(t, p, { type: 'play', card }), s);
+
+    it('con la mano ganada en la tercera, canta truco antes de tirar (cantar no pierde nada)', () => {
+      let s = dealt(['7-oro', '4-copa', '5-basto'], ['6-copa', '3-basto', '1-espada']);
+      s = plays(s, [[0, '7-oro'], [1, '6-copa'], [0, '4-copa'], [1, '3-basto']]);
+      for (const style of ['calculadora', 'picara'] as AiStyle[])
+        expect(chooseAction(s, 1, { style, rng: seeded(5) })).toEqual({ type: 'truco' });
+    });
+
+    it('si le cantan truco con la mano ganada, sube a retruco', () => {
+      let s = dealt(['4-copa', '7-oro', '5-basto'], ['3-basto', '6-copa', '1-espada']);
+      s = plays(s, [[0, '4-copa'], [1, '3-basto'], [1, '6-copa'], [0, '7-oro']]);
+      s = applyAction(s, 0, { type: 'truco' });
+      expect(chooseAction(s, 1, { style: 'calculadora', rng: seeded(5) })).toEqual({ type: 'truco' });
+    });
+
+    it('con 33 le sube al envido; con 29 no lo rechaza', () => {
+      let s = dealt(['4-espada', '5-copa', '6-basto'], ['7-oro', '6-oro', '4-copa']);
+      s = applyAction(s, 0, { type: 'envido', call: 'envido' });
+      expect(chooseAction(s, 1, { style: 'calculadora', rng: seeded(5) })?.type).toBe('envido');
+      let t = dealt(['4-espada', '5-copa', '6-basto'], ['7-copa', '2-copa', '4-basto']);
+      t = applyAction(t, 0, { type: 'envido', call: 'envido' });
+      expect(chooseAction(t, 1, { style: 'calculadora', rng: seeded(5) })?.type).not.toBe('noQuiero');
+    });
   });
 
   for (const [name, cfg] of CONFIGS) {

@@ -83,6 +83,13 @@ Diseño de cartas básico al principio.
   wantsEnvido: querer un envido solo si supera a no querer por 0,25 (salvo que no querer pierda la partida). La
   pícara de la elección libre ya no quiere un falta envido de mentira (después no hay nada que asustar).
   Pendiente/futuro: más "psicología" (mentiras más finas, niveles de dificultad).
+- Cantos de la IA 1v1 (12/12/2026, por reportes: tiraba el ancho en la tercera sin cantar truco, nunca subía a
+  retruco ni al envido): trucoCall/envidoCall de normal.ts suponían un rival que ve todo (quiere solo si gana), y así
+  cantar nunca convenía. Ahora el rival quiere siempre si le conviene y, si no, con BLUFF_ACCEPT_TRUCO [0,.15,.1,.08]
+  / BLUFF_ACCEPT_ENVIDO .15. Medido con partidas compu nueva contra vieja (200 a 15, mismas cartas con lugares
+  cambiados; script en el scratchpad h2h/): 145 de 200 (la vieja contra sí misma daba 104). El modelo de umbrales de
+  tantos de la IA de equipos (ai/rival.ts) aplicado al envido 1v1 perdía 63 a 137: no usarlo ahí. Canta truco ~4
+  veces por partida. Tests en ai.test.ts ("truco normal: cantar y subir").
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
   team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress, account; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;

@@ -26,23 +26,10 @@ import {
 import type { AiStyle, BazaResult, EnvidoCall } from '../engine/types';
 import { decide } from './decide';
 import { matchValue, wantsEnvido } from './equity';
+import { ACCEPT_LOSING, ACCEPT_WINNING, RAISE_DISCOUNT, envidoThreshold } from './rival';
 
 const WORLDS = 500;
 const POWER: Record<string, number> = Object.fromEntries(FULL_DECK.map((c) => [c, power(c)]));
-
-/** Probabilidad de que el rival quiera el truco (por nivel) cuando va a perder la mano (no lo sabe) y cuando va a ganar. */
-const ACCEPT_LOSING = [0, 0.45, 0.35, 0.25];
-const ACCEPT_WINNING = 0.9;
-
-/** Tantos con los que el rival quiere un envido por tantos puntos. */
-function envidoThreshold(points: number, falta: boolean): number {
-  if (falta) return 31;
-  if (points <= 2) return 25;
-  if (points <= 3) return 27;
-  if (points <= 5) return 28;
-  if (points <= 7) return 29;
-  return 30;
-}
 
 type Pts = [TeamId, number];
 
@@ -458,7 +445,7 @@ class Evaluator {
   envidoCall(level: number, calls: EnvidoCall[]): number {
     const falta = calls.includes('falta');
     const points = envidoPoints(this.s, calls);
-    const threshold = envidoThreshold(points, falta) - (calls.length > 1 ? 3 : 0);
+    const threshold = envidoThreshold(points, falta) - (calls.length > 1 ? RAISE_DISCOUNT : 0);
     const nq = envidoNoQuieroPoints(calls);
     const pts = trucoValue(level as 0 | 1 | 2 | 3);
     return this.avg((w, i) => {

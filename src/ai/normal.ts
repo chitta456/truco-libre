@@ -28,6 +28,16 @@ const WIN = 1000;
 /** Manos posibles del rival que se evalúan por decisión. */
 const WORLDS = 300;
 
+/**
+ * Cuánto quiere el rival un canto que va a perder (no ve mis cartas). Si va a ganar, quiere siempre. Truco por nivel
+ * (truco, retruco, vale cuatro) y envido. Antes era 0 (el rival lo sabía todo): cantar o subir nunca convenía y la
+ * compu no cantaba truco ni con la mano ganada. Medido (dic 2026, 200 partidas a 15 contra la versión anterior):
+ * con 0,15 gana 145 de 200; con el modelo de umbrales de tantos de la IA de equipos para el envido perdía 63 a 137
+ * (subía de más).
+ */
+const BLUFF_ACCEPT_TRUCO = [0, 0.15, 0.1, 0.08];
+const BLUFF_ACCEPT_ENVIDO = 0.15;
+
 const POWER: Record<string, number> = Object.fromEntries(FULL_DECK.map((c) => [c, power(c)]));
 
 type Pts = [PlayerId, number];
@@ -265,18 +275,26 @@ class Evaluator {
     return this.avg((w) => this.endIn(w, truco));
   }
 
-  /** Cantar truco (o subir) a `level`: el rival elige querer o no querer según sus cartas. */
+  /** Cantar truco (o subir) a `level`: el rival quiere si le conviene y, si no, a veces igual (no ve mis cartas). */
   trucoCall(level: number): number {
-    return this.avg((w) => Math.min(this.playIn(w, level), this.endIn(w, [this.me, level])));
+    return this.avg((w) => {
+      const yes = this.playIn(w, level);
+      const no = this.endIn(w, [this.me, level]);
+      const a = yes < no ? 1 : BLUFF_ACCEPT_TRUCO[level];
+      return a * yes + (1 - a) * no;
+    });
   }
 
-  /** Cantar un envido (o subirlo): el rival elige querer o no según sus tantos. */
+  /** Cantar un envido (o subirlo): el rival quiere si le conviene y, si no, a veces igual. */
   envidoCall(level: number, calls: EnvidoCall[]): number {
     const points = calls.includes('falta') ? faltaPoints(this.s) : calls.reduce((t, c) => t + (c === 'envido' ? 2 : 3), 0);
     const nq = envidoNoQuieroPoints(calls);
-    return this.avg((w) =>
-      Math.min(this.playIn(w, level, { kind: 'accept', points }), this.playIn(w, level, { kind: 'fixed', award: [this.me, nq] })),
-    );
+    return this.avg((w) => {
+      const yes = this.playIn(w, level, { kind: 'accept', points });
+      const no = this.playIn(w, level, { kind: 'fixed', award: [this.me, nq] });
+      const a = yes < no ? 1 : BLUFF_ACCEPT_ENVIDO;
+      return a * yes + (1 - a) * no;
+    });
   }
 
   /** Mejor carta para tirar (entre las de igual valor, la más baja). */
