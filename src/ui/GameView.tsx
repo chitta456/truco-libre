@@ -375,14 +375,14 @@ function ScorePanel({ s, me, isHuman }: { s: GameState; me: PlayerId; isHuman: (
           ) : (
             tags
           )}
-          {left > 0 && (
-            <span className="backs" aria-label={`Le quedan ${left} cartas`}>
-              {Array.from({ length: left }, (_, i) => (
-                <CardBack key={i} />
-              ))}
-            </span>
-          )}
         </div>
+        {left > 0 && (
+          <div className="rival-hand" role="img" aria-label={`Le quedan ${left} cartas`}>
+            {Array.from({ length: left }, (_, i) => (
+              <CardBack key={i} />
+            ))}
+          </div>
+        )}
       </div>
     );
   };

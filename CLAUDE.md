@@ -243,7 +243,10 @@ Diseño de cartas básico al principio.
   nueva partida/salir; muestra variante y número de mano) y ↶ deshacer al lado. Mesa (rival arriba, vos abajo; bazas
   ganadas con brillo dorado, perdidas oscurecidas) + ScorePanel a la derecha (puntos grandes, Fosforos.tsx cuadrados de
   5 con malas/buenas a 30, mano, borde al que le toca, "pensando…", dorsos de las cartas que le quedan al rival,
-  fichas truco/envido, "dijo N"/"son buenas"/flor). Se sacaron el contador de manos y el panel Bets (historial chico).
+  fichas truco/envido, "dijo N"/"son buenas"/flor). Dorsos grandes (pedido 12/12/2026: el dorso comprado "solo se ve
+  chiquito"): 1v1 = .rival-hand, abanico con las cartas que le quedan al rival debajo de su bloque del tanteador
+  (alto según el lugar con container-type size; en PC debajo, porque al lado tapaba los fósforos a 30); equipos = las
+  cartas que le quedan a cada uno boca abajo en sus lugares de la mesa (.slot-back). Se sacaron el contador de manos y el panel Bets (historial chico).
   Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero). Pedido 12/12/2026 (pulgar
   derecho): la fila va AL REVÉS (lo primero a la derecha, Falta a la izquierda: buttons.reverse() en ActionButtons) y
   "Al mazo" es MazoButton, chico en la cabecera al lado del ☰, con segundo toque en 3 s ("¿Al mazo?"); 1v1 y equipos. Animaciones CSS:

@@ -459,14 +459,53 @@
   animation-delay: 0.4s;
 }
 
+/* Cartas que le quedan al rival (1v1): en abanico, del tamaño que deje el tanteador, para que se luzca el dorso. */
+.score-player.top {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rival-hand {
+  flex: 1 1 0;
+  min-height: 22px;
+  max-height: 58px;
+  margin-top: 4px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  container-type: size;
+}
+
+.rival-hand .card-back {
+  height: 100cqh;
+  width: auto;
+  aspect-ratio: 2 / 3;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  transform-origin: 50% 100%;
+}
+
+.rival-hand .card-back + .card-back {
+  margin-left: -28cqh;
+}
+
+.rival-hand .card-back:nth-child(1):not(:last-child) {
+  transform: rotate(-9deg);
+}
+
+.rival-hand .card-back:nth-child(3) {
+  transform: rotate(9deg);
+}
+
 .backs {
   display: inline-flex;
   margin-left: auto;
 }
 
 .backs .card-back {
-  width: 10px;
-  height: 15px;
+  width: 13px;
+  height: 19.5px;
 }
 
 .backs .card-back + .card-back {

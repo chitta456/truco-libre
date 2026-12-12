@@ -225,6 +225,24 @@
     grid-area: rival;
   }
 
+  /* El abanico va debajo del rival y el tanteador crece un poco (la mesa sobra en PC); al lado taparía los fósforos. */
+  .game.mode-normal:not(.mode-team) .score {
+    align-items: start;
+  }
+
+  .game.mode-normal:not(.mode-team) .score-chips {
+    align-self: center;
+  }
+
+  .game.mode-normal:not(.mode-team) .rival-hand {
+    flex: none;
+    height: 58px;
+    max-height: none;
+    margin-top: 8px;
+    justify-content: flex-start;
+    padding-left: 10px;
+  }
+
   .game.mode-normal:not(.mode-team) .score-chips {
     grid-area: chips;
     flex-direction: column;

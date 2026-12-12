@@ -319,7 +319,13 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
         <div className="seat-cards">
           {[0, 1, 2].map((i) => (
             <div key={i} className={`slot ${place === 'bottom' ? 'from-bottom' : 'from-top'} ${t.marks[q][i] ?? ''}`}>
-              {cards[i] ? <CardView id={cards[i]} size="table" /> : <EmptySlot />}
+              {cards[i] ? (
+                <CardView id={cards[i]} size="table" />
+              ) : q !== me && i < cards.length + t.left[q] ? (
+                <CardBack className="slot-back" />
+              ) : (
+                <EmptySlot />
+              )}
             </div>
           ))}
         </div>
@@ -361,13 +367,6 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
                 <span className="tag">mostró {envidoOf([...t.shown[q], ...t.played[q]])}</span>
               )}
             </>
-          )}
-          {q !== me && t.left[q] > 0 && (
-            <span className="backs" aria-label={`Le quedan ${t.left[q]} cartas`}>
-              {Array.from({ length: t.left[q] }, (_, i) => (
-                <CardBack key={i} />
-              ))}
-            </span>
           )}
         </div>
         {bubbles
