@@ -75,6 +75,7 @@ solo.
 | `server/` | **El servidor** (Worker). `server/worker.js` es el archivo que se pega en Cloudflare |
 | `android/` | Lo necesario para armar la app de Android |
 | `public/` | Ícono, política de privacidad y archivos que se publican tal cual |
+| `borrar-cuenta/` + `src/borrar/` | Página aparte para borrar la cuenta (trucardo.com.ar/borrar-cuenta; la pide Google Play) |
 | `tienda/` | Imágenes para la ficha de Google Play |
 | `e2e/` | Prueba que recorre toda la app como si fuera una persona |
 | `.github/workflows/` | Las instrucciones del robot de GitHub |

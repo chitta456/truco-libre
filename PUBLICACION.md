@@ -109,7 +109,9 @@ relativas (`base: './'`), así que anda tal cual.
 - Cuenta (opcional): Información personal > ID de usuario (el uid de Firebase; nombre y mail los ve la app pero
   no se guardan en el servidor) y Actividad en la app > Otras acciones (monedas, compras de la tienda, desafíos).
   Para "Funcionalidad de la app" y "Administración de la cuenta". Firebase (Google) y Cloudflare procesan en
-  nombre del desarrollador. Se puede borrar desde la app (Personalizar → Borrar mi cuenta).
+  nombre del desarrollador. Se puede borrar desde la app (Personalizar → Borrar mi cuenta) o en la web:
+  **URL para borrar la cuenta (la pide Play): https://trucardo.com.ar/borrar-cuenta** (y en
+  https://trucardo.com.ar/privacidad.html#borrar-cuenta; si no puede entrar con Google, por mail, en 7 días).
 - Tipos, todos "recopilados", opcionales, para "Asistencia de la app"/"Estadísticas y diagnóstico", no compartidos
   con terceros (Cloudflare y Resend son proveedores que procesan en nombre del desarrollador):
   - Mensajes en la app / otro contenido generado por el usuario: el texto del reporte.
@@ -192,8 +194,11 @@ la versión de Play sin avisarle primero.
   - [ ] Camino premium (mazo estrella de la temporada + más premios + comprar niveles): necesita Google Play
         Billing y validar la compra en el servidor.
   - [ ] Antes de Play: agregar en Firebase la huella SHA-1 de la firma de Play (Play Console → Integridad de la
-        app) y, si Play lo pide, un link web para pedir el borrado (la versión web con "Borrar mi cuenta" o una
-        sección en privacidad.html).
+        app).
+  - [x] Link web para borrar la cuenta (13/12/2026): https://trucardo.com.ar/borrar-cuenta (entrar con Google +
+        "Borrar mi cuenta"; si no puede entrar, mail a trucardo.app@gmail.com con el asunto "Borrar mi cuenta de
+        Trucardo", se borra en 7 días) + sección #borrar-cuenta en privacidad.html. Cargar esa URL en Play Console
+        (Seguridad de los datos → Borrado de cuentas).
 - [ ] Video con premio (AdMob, solo en la app, nunca obligatorio). Después de las cuentas.
 - [ ] Comprar monedas (Google Play Billing, validando la compra en el servidor). Después de las cuentas.
 - [x] Cuentas: ficha, política de privacidad y Seguridad de los datos actualizadas (dic 2026).

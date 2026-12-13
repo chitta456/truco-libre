@@ -190,6 +190,14 @@ Diseño de cartas básico al principio.
   'online'; compras con cuenta las cobra el servidor (Shop onBuy async, "Comprando…"); sesión vencida -> "Volver a
   entrar". ui/Account.tsx (AccountCard arriba de la tienda en Personalizar: Continuar con Google / Cerrar sesión /
   Borrar mi cuenta). Se ve solo si hay FEEDBACK_URL.
+  Página web de borrado (la pide Google Play; 13/12/2026): https://trucardo.com.ar/borrar-cuenta = segunda página
+  del build (borrar-cuenta/index.html + src/borrar/main.ts, sin React; vite.config.ts rolldownOptions.input main +
+  borrar, por eso el bundle del juego se llama main-*.js). Entrar con Google (signInWithGoogle) -> "Borrar mi cuenta"
+  = DELETE /cuenta + deleteFirebaseUser + salir; si el juego de ese navegador tenía esa cuenta, borra 'account' del
+  storage. Si no puede entrar: mail a trucardo.app@gmail.com, asunto "Borrar mi cuenta de Trucardo", en 7 días.
+  privacidad.html: sección 3 #borrar-cuenta (fecha 13/12/2026). Dominios autorizados en Firebase (verificado
+  13/12/2026 con GET identitytoolkit.googleapis.com/v1/projects?key=<apiKey pública>): localhost,
+  truco-libre.firebaseapp.com, truco-libre.web.app, chitta456.github.io, trucardo.com.ar (no www).
   Servidor: server/src/ (TS; index.ts reparte, cuentas.ts, token.ts verifica RS256 con las claves de Google,
   reportes.js) usa src/rewards.ts y src/shop.ts (cleanProgress/sanitizeFacts/cleanInventory) -> `npm run
   build:server` genera server/worker.js (versionado; volver a generarlo si cambian reglas de monedas o el server).

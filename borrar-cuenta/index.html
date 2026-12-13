@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#3a2210" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <title>Borrar tu cuenta · Trucardo</title>
+    <!-- Página aparte del juego (la pide Google Play): entrar con Google y borrar la cuenta. Ver src/borrar/main.ts. -->
+    <style>
+      body {
+        margin: 0;
+        font: 16px/1.55 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        color: #1f2937;
+        background: #fffaf0;
+      }
+      header {
+        padding: 22px 18px 18px;
+        text-align: center;
+        background: radial-gradient(ellipse at 50% 30%, #1f7a4a, #155c37 60%, #0f4428);
+        border-bottom: 4px solid #3a2210;
+      }
+      .marca {
+        margin: 0;
+        font-size: 2.3rem;
+        font-style: italic;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        color: #facc15;
+        text-shadow: 0 2px 0 #3a2210;
+      }
+      .marca-sub {
+        margin: 2px 0 0;
+        color: #ecfdf5;
+        font-size: 0.95rem;
+      }
+      main {
+        max-width: 620px;
+        margin: 0 auto;
+        padding: 20px 18px 48px;
+      }
+      h1 {
+        font-size: 1.45rem;
+        margin: 6px 0 8px;
+      }
+      h2 {
+        font-size: 1.08rem;
+        margin: 24px 0 6px;
+      }
+      li {
+        margin: 4px 0;
+      }
+      a {
+        color: #17613a;
+      }
+      .caja {
+        margin: 18px 0;
+        padding: 16px;
+        border-radius: 14px;
+        background: white;
+        border: 1px solid #e7dcc4;
+        box-shadow: 0 2px 10px rgba(58, 34, 16, 0.08);
+      }
+      .caja p {
+        margin: 0 0 12px;
+      }
+      .caja p:last-child {
+        margin-bottom: 0;
+      }
+      button {
+        font: inherit;
+        font-weight: 800;
+        min-height: 46px;
+        padding: 0 20px;
+        border-radius: 12px;
+        border: 0;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+      .entrar {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: white;
+        color: #1f2937;
+        border: 1.5px solid #d1d5db;
+      }
+      .borrar {
+        background: #b91c1c;
+        color: white;
+      }
+      .salir {
+        min-height: 0;
+        padding: 0;
+        margin-left: 14px;
+        background: none;
+        color: #17613a;
+        font-weight: 600;
+        text-decoration: underline;
+      }
+      .aviso {
+        font-weight: 700;
+      }
+      .aviso.ok {
+        color: #166534;
+      }
+      .aviso.error {
+        color: #b91c1c;
+      }
+      .chico {
+        color: #6b7280;
+        font-size: 0.9rem;
+      }
+      .pie {
+        margin-top: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="marca">Trucardo</p>
+      <p class="marca-sub">Truco argentino</p>
+    </header>
+    <main>
+      <h1>Borrar tu cuenta de Trucardo</h1>
+      <p>
+        Desde acá podés borrar tu cuenta de Trucardo y todos sus datos cuando quieras, sin instalar nada ni pedirle a
+        nadie. Entrá con la misma cuenta de Google que usás en el juego.
+      </p>
+
+      <h2>Qué se borra</h2>
+      <ul>
+        <li>Tu número de usuario, tu nombre y tu correo.</li>
+        <li>Tus monedas y lo que compraste en la tienda.</li>
+        <li>El progreso de desafíos, logros y pase de temporada.</li>
+      </ul>
+      <p>
+        Se borra al instante y no guardamos copia. Lo que esté guardado en tu celular queda ahí hasta que desinstales la
+        app o borres sus datos.
+      </p>
+
+      <section class="caja" id="accion" aria-live="polite">
+        <p>Cargando…</p>
+      </section>
+      <noscript><p class="aviso error">Para borrar la cuenta desde acá hace falta JavaScript. Si no podés, escribinos (abajo).</p></noscript>
+
+      <h2>¿No podés entrar con Google?</h2>
+      <p>
+        Escribí a
+        <a href="mailto:trucardo.app@gmail.com?subject=Borrar%20mi%20cuenta%20de%20Trucardo">trucardo.app@gmail.com</a>
+        con el asunto <b>"Borrar mi cuenta de Trucardo"</b> y la borramos dentro de los 7 días.
+      </p>
+      <p>También podés borrarla en el juego: Personalizar → "Borrar mi cuenta".</p>
+
+      <p class="pie chico">
+        <a href="../privacidad.html#borrar-cuenta">Política de privacidad</a> ·
+        <a href="../">Ir al juego</a>
+      </p>
+    </main>
+    <script type="module" src="/src/borrar/main.ts"></script>
+  </body>
+</html>
