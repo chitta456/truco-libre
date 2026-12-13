@@ -239,6 +239,8 @@ interface Props {
   tag?: string;
   className?: string;
   style?: React.CSSProperties;
+  /** Dorso encima de la cara: en el reparto la carta llega boca abajo y se da vuelta (lo anima el CSS de .deal). */
+  cover?: boolean;
   onClick?: () => void;
 }
 
@@ -255,6 +257,7 @@ export function CardView({
   tag,
   className,
   style,
+  cover,
   onClick,
 }: Props) {
   const cardStyle = useContext(CardStyleContext);
@@ -295,6 +298,7 @@ export function CardView({
           </span>
         </>
       )}
+      {cover && <CardBack className="card-cover" />}
       {corner !== null && <span className="card-cost">{corner}</span>}
       {tag && <span className="card-tag">{tag}</span>}
     </button>
@@ -364,14 +368,14 @@ function BackPattern({ dorso }: { dorso: string }) {
 }
 
 /** Dorso de carta (las del rival que todavía no tiró). */
-export function CardBack({ className }: { className?: string }) {
+export function CardBack({ className, style }: { className?: string; style?: CSSProperties }) {
   const dorso = useContext(DorsoContext);
   const look = dataLook<DorsoLook>('dorso', dorso);
   return (
     <svg
       viewBox="0 0 20 30"
       className={`card-back back-${dorso} ${look ? 'back-data' : ''} ${className ?? ''}`}
-      style={look ? (dorsoVars(look) as CSSProperties) : undefined}
+      style={look ? ({ ...dorsoVars(look), ...style } as CSSProperties) : style}
       aria-hidden="true"
     >
       <rect x="0.5" y="0.5" width="19" height="29" rx="2.5" className="back-bg" />

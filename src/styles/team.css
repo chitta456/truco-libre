@@ -166,6 +166,16 @@
   aspect-ratio: 2 / 3;
   opacity: 0.92;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.4));
+  animation: back-in 0.42s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards;
+  animation-delay: var(--deal, 0s);
+}
+
+/* Reparto: las cartas de cada lugar llegan boca abajo desde el medio. */
+@keyframes back-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(-20deg);
+  }
 }
 
 .seat-tags {

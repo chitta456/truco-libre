@@ -202,6 +202,7 @@ export function TeamView(props: Props) {
       <TeamTurn {...props} />
       <CardsPanel
         hand={hand}
+        round={h.number}
         dealt={h.dealt[me] ?? []}
         flor={s.config.flor}
         pool={pool}
@@ -322,7 +323,7 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
               {cards[i] ? (
                 <CardView id={cards[i]} size="table" />
               ) : q !== me && i < cards.length + t.left[q] ? (
-                <CardBack className="slot-back" />
+                <CardBack className="slot-back" style={{ '--deal': `${i * 80}ms` } as CSSProperties} />
               ) : (
                 <EmptySlot />
               )}

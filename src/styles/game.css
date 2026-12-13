@@ -87,6 +87,13 @@
 }
 
 .mesa-cards {
+  --t: min(
+    var(--t-max),
+    var(--t-max-h),
+    calc((100cqw - var(--score-w) - 8px - 15px - (var(--cols) - 1) * 6px) / var(--cols))
+  );
+  /* Alto de la franja de arriba donde asoman las cartas del rival (truco normal). */
+  --fan: calc(var(--t) * 0.8);
   position: relative;
   flex: 1;
   min-width: 0;
@@ -99,12 +106,48 @@
   padding: 6px;
 }
 
+.mesa-cards.with-fan {
+  padding-top: calc(var(--fan) + 4px);
+}
+
+/*
+ * Las cartas que le quedan al rival, boca abajo y en abanico, asomando por el borde de arriba como en una mesa de
+ * verdad (pedido 13/12/2026: que se luzca el dorso). Del tamaño de las cartas tiradas; no tapa la fila del rival.
+ */
+.rival-fan {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--fan);
+  overflow: hidden;
+  border-radius: 13px 13px 0 0;
+  pointer-events: none;
+}
+
+.rival-fan .card-back {
+  position: absolute;
+  left: calc(50% - var(--t) / 2);
+  bottom: calc(var(--t) * 0.07);
+  width: var(--t);
+  height: calc(var(--t) * 1.5);
+  /* --o: lugar en el abanico (-1, 0, 1; con dos cartas ±0,5). */
+  transform-origin: 50% -60%;
+  transform: translateX(calc(var(--o, 0) * var(--t) * 0.36)) rotate(calc(var(--o, 0) * -8deg));
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+  transition: transform 0.3s ease;
+  animation: fan-in 0.42s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards;
+  animation-delay: var(--deal, 0s);
+}
+
+@keyframes fan-in {
+  from {
+    opacity: 0;
+    transform: translateY(80%) scale(0.6);
+  }
+}
+
 .mesa-grid {
-  --t: min(
-    var(--t-max),
-    var(--t-max-h),
-    calc((100cqw - var(--score-w) - 8px - 15px - (var(--cols) - 1) * 6px) / var(--cols))
-  );
   display: grid;
   grid-template-columns: repeat(var(--cols), var(--t));
   grid-template-rows: auto 18px auto;
@@ -457,59 +500,6 @@
 
 .thinking i:nth-child(3) {
   animation-delay: 0.4s;
-}
-
-/* Cartas que le quedan al rival (1v1): en abanico, del tamaño que deje el tanteador, para que se luzca el dorso. */
-.score-player.top {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.rival-hand {
-  flex: 1 1 0;
-  min-height: 22px;
-  max-height: 58px;
-  margin-top: 4px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  container-type: size;
-}
-
-.rival-hand .card-back {
-  height: 100cqh;
-  width: auto;
-  aspect-ratio: 2 / 3;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
-  transform-origin: 50% 100%;
-}
-
-.rival-hand .card-back + .card-back {
-  margin-left: -28cqh;
-}
-
-.rival-hand .card-back:nth-child(1):not(:last-child) {
-  transform: rotate(-9deg);
-}
-
-.rival-hand .card-back:nth-child(3) {
-  transform: rotate(9deg);
-}
-
-.backs {
-  display: inline-flex;
-  margin-left: auto;
-}
-
-.backs .card-back {
-  width: 13px;
-  height: 19.5px;
-}
-
-.backs .card-back + .card-back {
-  margin-left: -3px;
 }
 
 .score-chips {

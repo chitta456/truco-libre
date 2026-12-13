@@ -285,10 +285,23 @@ function Mesa({ s, me, isHuman, bubbles }: { s: GameState; me: PlayerId; isHuman
           {b.text}
         </div>
       ));
+  // Truco normal: las cartas que le quedan al rival, boca abajo en abanico, asomando arriba de la mesa (se luce el dorso).
+  const normal = isNormal(s);
+  const left = normal && h.phase !== 'over' ? 3 - h.played[rival].length : 0;
   return (
     <section className="mesa">
-      <div className="mesa-cards">
-        <div className="mesa-grid" style={{ '--cols': hasComp ? 4 : 3 } as CSSProperties}>
+      <div className={`mesa-cards${normal ? ' with-fan' : ''}`} style={{ '--cols': hasComp ? 4 : 3 } as CSSProperties}>
+        {left > 0 && (
+          <div key={h.number} className="rival-fan" role="img" aria-label={`Le quedan ${left} cartas`}>
+            {Array.from({ length: left }, (_, i) => (
+              <CardBack
+                key={i}
+                style={{ '--o': i - (left - 1) / 2, '--deal': `${i * 80}ms` } as CSSProperties}
+              />
+            ))}
+          </div>
+        )}
+        <div className="mesa-grid">
           {row(rival, 'top')}
           {[0, 1, 2].map(result)}
           {hasComp && <div className="baza-result baza-label">{isNormal(s) ? 'mostró' : 'completó'}</div>}
@@ -352,7 +365,6 @@ function ScorePanel({ s, me, isHuman }: { s: GameState; me: PlayerId; isHuman: (
     if (!normal && (e.status === 'accepted' || e.status === 'declaring'))
       tags.push(<span key="tt" className="tag">tiene {currentTantos(s, p)}</span>);
     if (b) tags.push(<span key="b" className="tag" title={b.mode === 'recharge' ? `Fichas (tope ${b.cap})` : 'Fichas'}>🔸{s.fichas[p]}</span>);
-    const left = normal && p !== me && h.phase !== 'over' ? 3 - h.played[p].length : 0;
     return (
       <div className={`score-player p${p} ${where} ${active ? 'active' : ''}`}>
         <div className="score-name">
@@ -376,13 +388,6 @@ function ScorePanel({ s, me, isHuman }: { s: GameState; me: PlayerId; isHuman: (
             tags
           )}
         </div>
-        {left > 0 && (
-          <div className="rival-hand" role="img" aria-label={`Le quedan ${left} cartas`}>
-            {Array.from({ length: left }, (_, i) => (
-              <CardBack key={i} />
-            ))}
-          </div>
-        )}
       </div>
     );
   };
@@ -841,6 +846,7 @@ function HandPanel(props: PoolProps) {
       onConfirm={onConfirm}
       onCancel={onCancel}
       hint={props.hint}
+      round={s.hand.number}
     />
   );
 }
@@ -862,6 +868,8 @@ export interface CardsPanelProps {
   extra?: ReactElement | null;
   /** Carta sugerida (consejos y lecciones). */
   hint?: CardId | null;
+  /** Número de mano: con otra mano las cartas se vuelven a repartir aunque repita alguna. */
+  round?: number;
 }
 
 export function CardsPanel(props: CardsPanelProps) {
@@ -877,11 +885,12 @@ export function CardsPanel(props: CardsPanelProps) {
         <div className="hand-cards">
           {hand.map((id, i) => (
             <CardView
-              key={id}
+              key={`${props.round ?? ''}-${id}`}
               id={id}
               size="hand"
               className={`deal${props.hint === id && playable.has(id) ? ' hinted' : ''}`}
-              style={{ animationDelay: `${i * 90}ms` }}
+              style={{ '--deal': `${i * 80}ms` } as CSSProperties}
+              cover
               showPower={prefs.poolOrder === 'fuerza'}
               selectable={playable.has(id)}
               chosen={selected === id}

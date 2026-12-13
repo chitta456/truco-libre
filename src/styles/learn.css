@@ -313,11 +313,13 @@
 .hand-cards .card.hinted {
   outline: 4px solid transparent;
   outline-offset: 3px;
-  animation: deal 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards, hint-ring 1.3s ease-in-out infinite;
+  animation: deal 0.75s backwards, hint-ring 1.3s ease-in-out infinite;
+  animation-delay: var(--deal, 0s), 0s;
 }
 
+/* Con translate (no transform) para no pelearse con el reparto, que anima transform. */
 .hand-cards .card.hinted:not(.chosen) {
-  transform: translateY(-8px);
+  translate: 0 -8px;
 }
 
 .actions .btn.hinted,

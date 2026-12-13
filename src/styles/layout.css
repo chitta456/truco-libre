@@ -114,7 +114,8 @@
 /* Celular acostado: poca altura. */
 @media (orientation: landscape) and (max-height: 500px) {
   .game {
-    --t-max-h: 17dvh;
+    /* 15 (antes 17): arriba de la mesa asoman las cartas del rival. */
+    --t-max-h: 15dvh;
     --score-w: 124px;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 4px 10px;
@@ -159,8 +160,8 @@
 @media (min-width: 900px) and (min-height: 600px) {
   .game.mode-normal {
     --t-max: 190px;
-    /* Dos filas de cartas (1,5 de alto cada una) + el anotador abajo. */
-    --t-max-h: calc((100dvh - 270px) / 3);
+    /* Dos filas de cartas (1,5 de alto cada una) + la franja de las cartas del rival (0,8) + el anotador abajo. */
+    --t-max-h: calc((100dvh - 210px) / 3.8);
     --score-w: 168px;
     grid-template-columns: minmax(400px, 5fr) minmax(0, 6fr);
     grid-template-rows: minmax(0, 1fr) auto auto minmax(0, 0.35fr);
@@ -223,24 +224,6 @@
 
   .game.mode-normal:not(.mode-team) .score-player.top {
     grid-area: rival;
-  }
-
-  /* El abanico va debajo del rival y el tanteador crece un poco (la mesa sobra en PC); al lado taparía los fósforos. */
-  .game.mode-normal:not(.mode-team) .score {
-    align-items: start;
-  }
-
-  .game.mode-normal:not(.mode-team) .score-chips {
-    align-self: center;
-  }
-
-  .game.mode-normal:not(.mode-team) .rival-hand {
-    flex: none;
-    height: 58px;
-    max-height: none;
-    margin-top: 8px;
-    justify-content: flex-start;
-    padding-left: 10px;
   }
 
   .game.mode-normal:not(.mode-team) .score-chips {

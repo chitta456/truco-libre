@@ -256,9 +256,17 @@ Diseño de cartas básico al principio.
   ganadas con brillo dorado, perdidas oscurecidas) + ScorePanel a la derecha (puntos grandes, Fosforos.tsx cuadrados de
   5 con malas/buenas a 30, mano, borde al que le toca, "pensando…", dorsos de las cartas que le quedan al rival,
   fichas truco/envido, "dijo N"/"son buenas"/flor). Dorsos grandes (pedido 12/12/2026: el dorso comprado "solo se ve
-  chiquito"): 1v1 = .rival-hand, abanico con las cartas que le quedan al rival debajo de su bloque del tanteador
-  (alto según el lugar con container-type size; en PC debajo, porque al lado tapaba los fósforos a 30); equipos = las
-  cartas que le quedan a cada uno boca abajo en sus lugares de la mesa (.slot-back). Se sacaron el contador de manos y el panel Bets (historial chico).
+  chiquito"; 13/12/2026, el hermano del usuario: "se ve muy poco en partida", el usuario confirmó A + B):
+  A) 1v1 truco normal = .rival-fan: las cartas que le quedan al rival, boca abajo en abanico del tamaño de las
+  tiradas, asomando por el borde de arriba de .mesa-cards (franja --fan = 0,8·--t; .mesa-cards.with-fan la reserva
+  siempre en truco normal para que no salte; --t ahora se define en .mesa-cards y --cols va ahí). No tapa la fila del
+  rival; los globos (z-index 5) van encima. PC: --t-max-h = (100dvh − 210px)/3,8; acostado 15dvh (antes 17).
+  B) Reparto: tus cartas llegan boca abajo con tu dorso (CardView cover -> .card-cover) y se dan vuelta una por una
+  (keyframes deal + deal-cover, 0,75 s, --deal = i·80 ms; < 1 s); las del rival (fan-in) y las de cada lugar en
+  equipos (.slot-back, back-in) llegan desde el medio. CardsPanel round = número de mano (key) para repartir de
+  nuevo aunque se repita una carta. prefers-reduced-motion: sin reparto ni vuelta. El aro de consejos usa translate
+  (no transform) para no pisar el reparto. Equipos: siguen las cartas boca abajo en cada lugar (.slot-back).
+  Quedaron para más adelante: C (en red el rival ve tu dorso) y D (mazo en la mesa). Se sacaron el contador de manos y el panel Bets (historial chico).
   Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero). Pedido 12/12/2026 (pulgar
   derecho): la fila va AL REVÉS (lo primero a la derecha, Falta a la izquierda: buttons.reverse() en ActionButtons) y
   "Al mazo" es MazoButton, chico en la cabecera al lado del ☰, con segundo toque en 3 s ("¿Al mazo?"); 1v1 y equipos. Animaciones CSS:
