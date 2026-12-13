@@ -507,6 +507,10 @@ con anfitrión que ve todo no sirve para ranked: hace falta servidor (el motor p
   y la gente tarda en actualizar). Los premios nuevos van en la app con 2–3 semanas de anticipación, dormidos hasta
   la fecha; si los cosméticos se definen como datos (colores/dibujo), pueden llegar sin actualizar. Actualizar el JS
   por aire (Capacitor live updates) lo permite Play para JS en WebView: opción para más adelante.
+- REGLA (13/12/2026, pedido del usuario): nada pago en la versión de Play (publicidad, compra de monedas, premium
+  del pase) hasta que el usuario cambie el domicilio de su cuenta de desarrollador (Google lo muestra en público al
+  cobrar). Hasta que diga que lo cambió, no agregar anuncios ni compras con dinero real a Play sin avisarle antes.
+  Anotado en PUBLICACION.md, Etapa 7. No escribir en el repo de quién es el domicilio ni la dirección.
 - Requisito previo: cuentas/perfiles (fase 4) para guardar compras. Monetizar recién cuando haya jugadores que vuelvan.
 - Modo competitivo con arenas por copas, cosméticos por arena y medallas al top (pedido dic 2026): ver
   PUBLICACION.md. Necesita servidor que mande (hoy el anfitrión P2P ve todo), cuentas con borrado y gente suficiente

@@ -163,6 +163,13 @@ Cuando Android muestre que hay gente que vuelve a jugar.
 
 Regla: la jugabilidad queda gratis y limpia. Nada de vidas, nada de publicidad forzada, nada que dé ventaja.
 
+**Regla (13/12/2026): nada pago en Play hasta cambiar el domicilio.** Antes de poner cualquier cosa paga en la
+versión de Google Play (publicidad, compra de monedas, camino premium del pase), el usuario tiene que cambiar el
+domicilio de su cuenta de desarrollador: al cobrar, Google lo muestra en público y el que está cargado hoy no tiene
+que quedar a la vista. Hasta que el usuario diga que lo cambió, no se agregan anuncios ni compras con dinero real a
+la versión de Play sin avisarle primero.
+- [ ] El usuario: cambiar el domicilio de la cuenta de desarrollador de Play (avisar cuando esté).
+
 - Candidatas (ya anotadas): cosméticos (mazos, mesas, voces), modo historia, premium con estadísticas/ligas,
   pase de temporada solo cosmético.
 - [x] Tienda e inventario dentro de Personalizar (dic 2026): 6 mazos, 6 dorsos, 6 manteles.
