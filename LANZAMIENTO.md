@@ -84,6 +84,16 @@ cuenta; lo que es sin conexión sigue andando. La app pregunta las versiones vig
 api.trucardo.com.ar, sale del worker.js), así que el cartel aparece en las apps viejas cuando se pega el worker.js de
 la versión nueva: el día del lanzamiento, DESPUÉS de publicar en Play (si no, el botón Actualizar no encuentra nada).
 
+## Próxima versión (en `dev`)
+
+Adriano (14/12/2026): "Que prueben la 50, y vamos corrigiendo todo en una actualización posterior, agreguemos también
+lo de los amigos, que puedan añadirse y retarse a partidas (sin chat de momento porque modifica las condiciones de
+Play)". La 50 queda para la prueba cerrada; en la próxima van:
+- [x] Cartel "¡Hay una versión nueva!" (hecho en dev).
+- [ ] Arreglos de los reportes del 14/12 (botón del mazo, orden del envido) y la flecha de deshacer: falta que
+      Adriano elija las opciones.
+- [ ] Amigos: agregarse y retarse a partidas, SIN chat. Falta que Adriano decida cómo (preguntas mandadas el 14/12).
+
 ## Versiones lanzadas
 
 | Versión | Play (versionCode) | Commit | Fecha | Notas |
