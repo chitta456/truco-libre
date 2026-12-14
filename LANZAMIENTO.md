@@ -72,7 +72,9 @@ Adriano: "me parece bien, sería como una web / app de desarrollador, para hacer
   2. Bajar el AAB de la corrida de "App de Android" de ese commit y subirlo a Play. Esperar la aprobación.
   3. El día del lanzamiento (orden de arriba): `git push origin <commit>:main` publica la web; en Play, Publicar.
   4. Anotar la versión en la tabla de abajo.
-- Lo que solo cambia documentos o la configuración de GitHub puede ir directo a `main` (no cambia el juego).
+- Lo que solo cambia documentos, pruebas o la configuración de GitHub puede ir directo a `main` (no cambia el juego);
+  después se trae a `dev` con `git merge main`, así `dev` siempre tiene todo lo de `main` y el día del lanzamiento
+  `main` avanza sin conflictos.
 
 ## Cartel "actualizá la app"
 

@@ -59,7 +59,8 @@ async function openCompu(p, { mode = 'Truco normal', size = '1 contra 1' } = {})
 }
 async function leaveGame(p) {
   await p.getByRole('button', { name: 'Menú' }).first().click();
-  await p.getByRole('button', { name: /Nueva partida|Salir de la sala/ }).click();
+  // El del menú (si la partida terminó, el resumen también tiene "Salir de la sala").
+  await p.locator('.menu-leave').click();
   await sleep(400);
 }
 
