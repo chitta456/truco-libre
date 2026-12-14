@@ -84,6 +84,11 @@ Adriano: "me parece bien, sería como una web / app de desarrollador, para hacer
    la del jugador ("Hay una versión nueva de Trucardo" · Actualizar · ✕). Con ✕ no vuelve por esa versión. Sale de
    comparar la versión de la app con `ultima` de GET /version (la de package.json con la que se armó el worker.js).
 2. **Cartel que bloquea lo online** (como el de Clash Royale): solo cuando la versión nueva no es compatible.
+   Lo decide el servidor y frena solo lo online (crear sala, unirse, cuenta, compras). Lo sin conexión (contra la
+   compu, anotador, Aprender) siempre se abre (Adriano, 14/12/2026: "las funciones offline, como el anotador, siempre
+   te deje abrirlas, y las competitivas deban estar actualizadas"). Al cerrar el cartel grande queda arriba del inicio
+   un cartelito "Actualizá Trucardo para jugar en red…" con Actualizar (vuelve cada vez que se abre la app). No se usa
+   la actualización forzada de Play (bloquea la app entera); el botón Actualizar abre la ficha de Play.
 
 Cuando una versión nueva no es compatible con la anterior (cambió `NET_VERSION`, el juego en red, o `API_VERSION`,
 lo que la app habla con el servidor), la app vieja muestra un cartel pidiendo actualizar para jugar en red y usar la
@@ -98,9 +103,14 @@ lo de los amigos, que puedan añadirse y retarse a partidas (sin chat de momento
 Play)". La 50 queda para la prueba cerrada; en la próxima van:
 - [x] Aviso de versión nueva en dos niveles: cartelito que sugiere y cartel que bloquea lo online solo si la versión
       ya no es compatible (hecho en dev). La 50 no lo tiene: la primera que lo trae es la próxima.
-- [ ] Arreglos de los reportes del 14/12 (botón del mazo, orden del envido) y la flecha de deshacer: falta que
-      Adriano elija las opciones.
-- [ ] Amigos: agregarse y retarse a partidas, SIN chat. Falta que Adriano decida cómo (preguntas mandadas el 14/12).
+- [ ] Flecha de deshacer: sacarla; queda solo en el tutorial (Aprender), y ahí no da monedas (Adriano, 14/12/2026).
+- [ ] Arreglos de los reportes del 14/12: botón del mazo (falta que Adriano lo confirme) y orden del envido (elige
+      entre las 3 opciones de propuestas/envido-orden.png).
+- [ ] Amigos: agregarse y retarse a partidas, SIN chat. Respuestas de Adriano (14/12/2026):
+      solo con cuenta de Google; se agregan con código de amigo + link para WhatsApp y TAMBIÉN buscando por nombre;
+      el servidor guarda el nombre de Personalizar (actualizar privacidad.html; la Seguridad de los datos de Play la
+      carga Adriano); retos solo con la app abierta (sin notificaciones por ahora); equipos con amigos después;
+      extras: ver si está conectado, ganadas/perdidas contra cada amigo, borrar y bloquear.
 
 ## Versiones lanzadas
 
