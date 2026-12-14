@@ -148,7 +148,11 @@ Diseño de cartas básico al principio.
   ui/UpdateNotice.tsx UpdateBanner: cartelito arriba del inicio "Hay una versión nueva" [Actualizar] [✕], sin bloquear
   nada; "✕" guarda la versión en storage 'update' {later} y no vuelve por esa. Por eso en cada lanzamiento: subir
   la versión de package.json en dev antes de armar el AAB, y pegar el worker.js de esa versión el día del
-  lanzamiento (después de publicar en Play). No se usó In-App Updates de Play (plugin nativo, sin probar acá). Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
+  lanzamiento (después de publicar en Play). No se usó In-App Updates de Play (plugin nativo, sin probar acá).
+  Lo sin conexión SIEMPRE abierto (14/12/2026, "las funciones offline, como el anotador, siempre te deje abrirlas, y
+  las competitivas deban estar actualizadas"): con red/api atrasados, al cerrar el cartel grande queda el
+  UpdateBanner kind 'vieja' ("Actualizá Trucardo para jugar en red…"; ✕ lo esconde hasta volver a abrir la app);
+  useUpdate().banner decide 'vieja' / 'nueva' / nada. Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
   Clave de subida de Play (upload key) creada el 14/12/2026 en el contenedor y entregada al usuario (PKCS12, alias
   upload, vence 2054, CN=Trucardo; SHA-1 40:FB:F8:B8:E0:0F:A5:76:3A:7C:C5:F9:4D:0E:E8:02:0F:ED:21:92). NUNCA va al
   repo (.gitignore: *.jks); la guarda el usuario. Play firma con su propia clave (Play App Signing): para el login con
@@ -352,6 +356,11 @@ Diseño de cartas básico al principio.
   Trucardo" (trig_018zKGo11CwiKe81udsPHMfJ, 19:34 hora argentina). PAUSADA el 14/12/2026 por pedido del usuario
   ("que deje de revisar el mail"): ahora los revisa otro canal dos veces por día y pasa los que el usuario decide
   trabajar. No leer el mail buscando reportes. Siempre: "nunca cambies nada sin consultar"; no marcar/mover/borrar mails.
+- Próxima versión (después de la 50; en dev): lista y decisiones en LANZAMIENTO.md "Próxima versión". Amigos
+  (decidido por Adriano 14/12/2026): solo con cuenta de Google, código de amigo + link de WhatsApp y búsqueda por
+  nombre, el servidor guarda el nombre de Personalizar (actualizar privacidad.html), retos solo con la app abierta,
+  1v1 (equipos después), conectado / ganadas-perdidas por amigo / borrar y bloquear; SIN chat. Deshacer: sacarlo,
+  solo en el tutorial y sin monedas ahí.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado
