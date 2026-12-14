@@ -7,6 +7,7 @@ import {
   parseHostMsg,
   peerId,
   randomCode,
+  versionClash,
   type GuestMsg,
   type HostMsg,
   type LobbyInfo,
@@ -115,6 +116,8 @@ export interface HostCallbacks {
   onFail(message: string): void;
   /** Aviso mientras la conexión tarda (null = ya está). */
   onHint?(hint: string | null): void;
+  /** Alguien quiso entrar con otra versión del juego en red (se lo rechazó). */
+  onVersionClash?(name: string, theirs: number): void;
 }
 
 /** El que crea la sala: corre el motor y le manda el estado a cada invitado. */
@@ -183,7 +186,10 @@ export class HostSession extends Session {
       const m = parseGuestMsg(raw);
       if (!m) return;
       if (m.t === 'hello') {
-        if (m.v !== NET_VERSION) return this.reject(c, 'version');
+        if (m.v !== NET_VERSION) {
+          this.cb.onVersionClash?.(m.name, m.v);
+          return this.reject(c, 'version');
+        }
         const known = this.tokens.has(m.token);
         if (!known && this.tokens.size >= this.maxGuests) return this.reject(c, 'full');
         if (!this.cb.onGuest(m.name, m.token)) return this.reject(c, 'full');
@@ -212,7 +218,7 @@ export class HostSession extends Session {
   }
 
   private reject(c: DataConnection, reason: 'full' | 'version') {
-    const msg: HostMsg = { t: 'reject', reason };
+    const msg: HostMsg = reason === 'version' ? { t: 'reject', reason, v: NET_VERSION } : { t: 'reject', reason };
     const send = () => c.send(JSON.stringify(msg));
     if (c.open) send();
     else c.on('open', send);
@@ -268,6 +274,8 @@ export interface GuestCallbacks {
   onBye(): void;
   /** Aviso mientras la conexión tarda (null = ya está). */
   onHint?(hint: string | null): void;
+  /** El que creó la sala tiene una versión más nueva del juego en red: hay que actualizar (antes de onFail). */
+  onOutdated?(): void;
 }
 
 /** El que entra con el código: manda sus jugadas y muestra lo que le manda el anfitrión. */
@@ -378,11 +386,11 @@ export class GuestSession extends Session {
           break;
         case 'reject':
           this.closed = true;
-          this.cb.onFail(
-            m.reason === 'version'
-              ? 'Los dos tienen que tener la misma versión del juego: recarguen la página.'
-              : `La sala ${this.code} ya está completa.`,
-          );
+          if (m.reason === 'version') {
+            const clash = versionClash(m.v, 'guest');
+            if (clash.newer) this.cb.onOutdated?.();
+            this.cb.onFail(clash.text);
+          } else this.cb.onFail(`La sala ${this.code} ya está completa.`);
           break;
         case 'bye':
           this.closed = true;

@@ -76,3 +76,82 @@
   border: 1px solid #e5e7eb;
   padding: 3px 8px;
 }
+
+/* --- "Hay una versión nueva" (UpdateNotice): cartel en el medio, sobre todo lo demás --- */
+
+.update-modal {
+  align-items: center;
+  /* Arriba también de los avisos de error (30). */
+  z-index: 35;
+  background: rgba(10, 6, 2, 0.72);
+}
+
+.update-notice {
+  max-width: 340px;
+  text-align: center;
+  color: #fdf6e3;
+  background:
+    var(--felt-fuzz),
+    radial-gradient(ellipse at 50% 0%, var(--mesa-hi), var(--felt) 55%, var(--felt-dark));
+  border: 3px solid #eab308;
+  border-radius: 20px;
+  box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.55);
+  padding: 22px 20px 16px;
+  animation: update-pop 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.update-notice h2 {
+  justify-content: center;
+  margin: 8px 0 6px;
+  font-size: 1.45rem;
+  font-style: italic;
+  color: var(--gold);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.update-notice p {
+  margin: 0 0 8px;
+  line-height: 1.4;
+}
+
+.update-icon {
+  display: block;
+  margin: 0 auto;
+  border-radius: 20px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.update-small {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.update-go {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  text-decoration: none;
+  text-align: center;
+}
+
+.update-later {
+  margin-top: 12px;
+  background: none;
+  border: 0;
+  color: rgba(253, 246, 227, 0.75);
+  text-decoration: underline;
+  font-size: 0.95rem;
+}
+
+@keyframes update-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-notice {
+    animation: none;
+  }
+}

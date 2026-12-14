@@ -14,7 +14,8 @@ import type { FactsSink } from './useRewards';
 export type BuyResult = 'ok' | 'short' | 'offline' | 'error';
 
 /** Cómo está la cuenta, para mostrarlo. */
-export type AccountStatus = 'idle' | 'signing' | 'syncing' | 'offline' | 'error';
+/** outdated = el servidor ya habla una versión más nueva: hay que actualizar la app (update.ts). */
+export type AccountStatus = 'idle' | 'signing' | 'syncing' | 'offline' | 'error' | 'outdated';
 
 /** Si falló con internet, el problema es el servidor (caído o sin configurar), no la conexión. */
 const offlineOrServer = (): AccountStatus => (navigator.onLine ? 'error' : 'offline');
@@ -31,6 +32,10 @@ export function useAccount(
   progressRef: MutableRefObject<Progress>,
   replaceProgress: (p: Progress) => void,
   sink: FactsSink,
+  /** Esta versión ya no sirve para la cuenta (lo dice el servidor): no se manda nada, queda todo en el celular. */
+  isOutdated: () => boolean = () => false,
+  /** Muestra el cartel "Hay una versión nueva". */
+  onOutdated: () => void = () => {},
 ) {
   const [account, setAccountState] = useState<SavedAccount | null>(loadAccount);
   const [status, setStatus] = useState<AccountStatus>('idle');
@@ -67,6 +72,10 @@ export function useAccount(
   function syncNow(): Promise<void> {
     const job = (running.current ?? Promise.resolve()).then(async () => {
       if (!accRef.current) return;
+      if (isOutdated()) {
+        setStatus('outdated');
+        return;
+      }
       setStatus('syncing');
       const r = await sync(
         () => accRef.current!,
@@ -119,6 +128,10 @@ export function useAccount(
 
   /** Entrar con Google. En el iPhone desde el ícono, por otra ventana y el traspaso (handoff.ts). */
   function signIn(): Promise<void> {
+    if (isOutdated()) {
+      onOutdated();
+      return Promise.resolve();
+    }
     if (isIosHomeScreen() && ACCOUNTS_URL) {
       startIosLogin();
       return Promise.resolve();
@@ -254,6 +267,10 @@ export function useAccount(
       if (!next) return 'short';
       setInventory(next);
       return 'ok';
+    }
+    if (isOutdated()) {
+      onOutdated();
+      return 'error';
     }
     if (!accRef.current.synced) await syncNow();
     if (!accRef.current?.synced) return offlineOrServer() === 'offline' ? 'offline' : 'error';

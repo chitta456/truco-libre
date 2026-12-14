@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, available, createGame } from '../engine/game';
 import { createTeamGame, redactTeam, teamApply, teamAvailable, type TeamConfig } from '../engine/team';
-import { GUEST, HOST, parseCode, parseGuestMsg, parseHostMsg, randomCode, redact } from './protocol';
+import { GUEST, HOST, NET_VERSION, parseCode, parseGuestMsg, parseHostMsg, randomCode, redact, versionClash } from './protocol';
 
 describe('red: protocolo', () => {
   const s = createGame({ ...DEFAULT_CONFIG, mode: 'normal', persistentDeck: true, flor: true }, 7);
@@ -42,6 +42,20 @@ describe('red: protocolo', () => {
     });
     expect(parseHostMsg(JSON.stringify({ t: 'state', state: 1, ready: [] }))).toBeNull();
     expect(parseHostMsg(JSON.stringify({ t: 'reject', reason: 'version' }))).toEqual({ t: 'reject', reason: 'version' });
+    expect(parseHostMsg(JSON.stringify({ t: 'reject', reason: 'version', v: 9 }))).toEqual({ t: 'reject', reason: 'version', v: 9 });
+    expect(parseHostMsg(JSON.stringify({ t: 'reject', reason: 'version', v: 'x' }))).toEqual({ t: 'reject', reason: 'version' });
+  });
+
+  it('versiones distintas: dice quién tiene que actualizar', () => {
+    const newer = versionClash(NET_VERSION + 1, 'guest');
+    expect(newer.newer).toBe(true);
+    expect(newer.text).toContain('actualizá la tuya');
+    const older = versionClash(NET_VERSION - 1, 'guest');
+    expect(older).toEqual({ newer: false, text: expect.stringContaining('El que creó la sala tiene una versión vieja') });
+    expect(versionClash(NET_VERSION - 1, 'host', 'Ana').text).toContain('Ana quiso entrar con una versión vieja');
+    expect(versionClash(NET_VERSION + 1, 'host', 'Ana')).toEqual({ newer: true, text: expect.stringContaining('Ana tiene una versión más nueva') });
+    // Un anfitrión viejo no manda su versión: no se sabe quién está atrasado.
+    expect(versionClash(undefined, 'guest')).toEqual({ newer: false, text: expect.stringContaining('versiones distintas') });
   });
 
   it('equipos: cada uno ve solo sus cartas y las señas de su equipo', () => {

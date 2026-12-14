@@ -18,7 +18,7 @@ import {
   type TeamAction,
   type TeamConfig,
 } from '../engine';
-import { GUEST, HOST, redact, type LobbyInfo, type Ready } from '../net/protocol';
+import { GUEST, HOST, redact, versionClash, type LobbyInfo, type Ready } from '../net/protocol';
 import { GuestSession, HostSession } from '../net/session';
 import { configLabel } from '../ui/GameView';
 import { AI_PARTNER_NAMES, AI_RIVAL_NAMES } from '../ui/Home';
@@ -33,7 +33,13 @@ import type { Match } from './useMatch';
  * Juego en red: la sala del anfitrión (corre el motor, valida las jugadas de los invitados y les manda lo que pueden
  * ver) y la conexión del invitado. Retoma la sala si se recargó la página.
  */
-export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => void) {
+export function useNet(
+  m: Match,
+  boot: Boot,
+  setError: (msg: string | null) => void,
+  /** Esta versión ya no sirve para jugar en red con los demás: cartel "Hay una versión nueva". */
+  onOutdated: () => void = () => {},
+) {
   const { game, team, net, ready, gameRef, teamRef, netRef, readyRef, commit, commitTeam, setNet, updateNet, setReady } = m;
   const [invite, setInvite] = useState<string | null>(boot.invite);
   /** Invitado en una sala de equipos que todavía no empezó. */
@@ -152,6 +158,11 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
           leave(`${(x?.role === 'host' && x.guestName) || 'El otro jugador'} se fue de la sala`);
         },
         onFail: (msg) => leave(msg),
+        onVersionClash: (name, theirs) => {
+          const clash = versionClash(theirs, 'host', name);
+          setError(clash.text);
+          if (clash.newer) onOutdated();
+        },
       },
       { code: n.code ?? undefined, tokens, maxGuests: n.role === 'host' ? 1 : n.config.size * 2 - 1 },
     );
@@ -326,6 +337,7 @@ export function useNet(m: Match, boot: Boot, setError: (msg: string | null) => v
           setError(msg);
         },
         onFail: (msg) => leave(msg),
+        onOutdated,
         onBye: () => {
           const host = gameRef.current?.config.playerNames[HOST] ?? teamRef.current?.config.names[0];
           leave(`${host ?? 'El que creó la sala'} cerró la sala`);

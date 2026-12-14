@@ -21,6 +21,7 @@ const STATUS_TEXT = {
   syncing: 'Guardando…',
   offline: 'Sin conexión: se guarda cuando vuelva internet.',
   error: 'El servidor no responde: lo nuevo queda en este celular y se guarda en tu cuenta cuando vuelva.',
+  outdated: 'Hay una versión nueva: actualizá Trucardo para guardar en tu cuenta. Lo que ganes queda en este celular hasta entonces.',
 } as const;
 
 /** Mientras entra: qué hacer (iPhone: la ventana de Google es aparte) y cómo dejar de esperar. */

@@ -71,7 +71,7 @@ Diseño de cartas básico al principio.
   posibles 0-7 y 20-33; pedido dic 2026: si la mentira gana, al mostrar pierde el envido; sirve para despistar en el
   truco; la IA ya pesa mundos con mentiras).
   Setup: "Juego" (normal por defecto si no hay partida previa), rival compu o "En red", opciones mazo que se gasta / flor.
-- `src/net/`: juego en red P2P. protocol.ts (NET_VERSION: subirlo si cambia GameState o los mensajes; códigos de 5
+- `src/net/`: juego en red P2P. protocol.ts (NET_VERSION, definido en src/compat.ts: subirlo si cambia GameState o los mensajes; códigos de 5
   letras sin I/O/0/1; peer id 'truco-libre-CODE'; redact() saca al invitado las cartas del anfitrión y la semilla;
   parse* validan lo que llega). session.ts: HostSession (anfitrión = jugador 0, corre el motor, valida jugadas del
   invitado, rechaza a un tercero 'full' por token) y GuestSession (jugador 1, manda acciones/ready, reintenta al
@@ -132,8 +132,17 @@ Diseño de cartas básico al principio.
   actualizan en cada push. Compatibilidad con versiones viejas de Play: no subir NET_VERSION ni cambiar la forma del
   estado de partida sin subir otra versión a Play; el Worker (se actualiza solo cuando el usuario pega worker.js)
   tiene que seguir aceptando lo que mandan las apps viejas; temporadas nuevas del pase van en la app (la vieja no
-  las conoce). No hay versión mínima ni aviso de "actualizá la app" (el rechazo por NET_VERSION dice "recarguen la
-  página"). Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
+  las conoce). Cartel "¡Hay una versión nueva!" (pedido 14/12/2026, "como el clash royale, pidiendo actualizar la app
+  para funciones online"; en dev): src/compat.ts tiene NET_VERSION (red) y API_VERSION (servidor; subirlas solo si la
+  versión nueva deja de entenderse con la anterior). El Worker publica las suyas en GET /version (server/src/index.ts);
+  src/update.ts + app/useUpdate.ts preguntan al abrir, al volver internet y al volver a la app (cada 1 h); si el
+  servidor tiene números más altos: ui/UpdateNotice.tsx (una vez solo; después al tocar Crear sala/Unirme o la
+  cuenta). Bloquea solo lo online: la cuenta no sincroniza (status 'outdated', lo ganado queda pendiente en el
+  celular), no deja entrar con Google ni comprar con cuenta. "Actualizar" = link a la ficha de Play en la app,
+  recargar en la web. En la sala: el rechazo por versión ahora lleva la versión del anfitrión (reject.v) y cada uno ve
+  quién tiene que actualizar (versionClash en protocol.ts); al que está atrasado le sale el cartel. El worker.js con
+  números nuevos se pega el día del lanzamiento DESPUÉS de publicar en Play. Probado con dos builds (NET 6 y 7) y un
+  servidor falso; falta probar el link a Play en un Android real. Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
   Clave de subida de Play (upload key) creada el 14/12/2026 en el contenedor y entregada al usuario (PKCS12, alias
   upload, vence 2054, CN=Trucardo; SHA-1 40:FB:F8:B8:E0:0F:A5:76:3A:7C:C5:F9:4D:0E:E8:02:0F:ED:21:92). NUNCA va al
   repo (.gitignore: *.jks); la guarda el usuario. Play firma con su propia clave (Play App Signing): para el login con

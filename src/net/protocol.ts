@@ -1,12 +1,30 @@
 import type { TeamAction, TeamState } from '../engine/team';
 import type { GameState, PlayerId } from '../engine/types';
+import { NET_VERSION } from '../compat';
 
 /**
  * Juego en red: el que crea la sala (anfitrión) es el árbitro y corre el motor; los invitados mandan sus jugadas y
  * reciben el estado (cada uno, solo lo que puede ver). 1 contra 1: un invitado. Equipos: hasta 5 invitados, la compu
  * juega en los lugares que quedan libres. Subir NET_VERSION cuando cambie la forma de los estados o de los mensajes.
  */
-export const NET_VERSION = 6;
+export { NET_VERSION };
+
+/**
+ * Qué decir cuando el que crea la sala y el que entra tienen versiones distintas del juego en red. theirs = la versión
+ * del otro (undefined si es una app vieja que no la manda); seen = desde dónde se ve: el que entra ('guest') o el que
+ * creó la sala ('host', con el nombre del que quiso entrar). newer = el otro tiene una más nueva: hay que actualizar.
+ */
+export function versionClash(theirs: number | undefined, seen: 'guest' | 'host', name = ''): { text: string; newer: boolean } {
+  const other = seen === 'guest' ? 'El que creó la sala' : name || 'Alguien';
+  if (theirs === undefined)
+    return {
+      text: 'Tienen versiones distintas de Trucardo: el que tenga la vieja tiene que actualizarla (en el celular, desde Play; en la web, recargando la página).',
+      newer: false,
+    };
+  if (theirs > NET_VERSION) return { text: `${other} tiene una versión más nueva de Trucardo: actualizá la tuya para jugar en red.`, newer: true };
+  const verb = seen === 'guest' ? 'tiene' : 'quiso entrar con';
+  return { text: `${other} ${verb} una versión vieja de Trucardo: tiene que actualizarla para jugar con vos.`, newer: false };
+}
 
 /** El anfitrión es siempre el jugador 1 (índice 0); el invitado, el 2. */
 export const HOST: PlayerId = 0;
@@ -60,7 +78,8 @@ export type HostMsg =
   | { t: 'state'; state: GameState | TeamState; ready: Ready; seat: number; away: number[] }
   | { t: 'lobby'; lobby: LobbyInfo }
   | { t: 'error'; message: string }
-  | { t: 'reject'; reason: 'full' | 'version' }
+  /** v: la versión del que creó la sala (al rechazar por versión), para saber quién tiene que actualizar. */
+  | { t: 'reject'; reason: 'full' | 'version'; v?: number }
   | { t: 'bye' };
 
 /**
@@ -130,7 +149,11 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
       case 'error':
         return { t: 'error', message: String(m.message ?? 'Error') };
       case 'reject':
-        return { t: 'reject', reason: m.reason === 'version' ? 'version' : 'full' };
+        return {
+          t: 'reject',
+          reason: m.reason === 'version' ? 'version' : 'full',
+          ...(typeof m.v === 'number' && Number.isFinite(m.v) ? { v: m.v } : {}),
+        };
       case 'bye':
         return { t: 'bye' };
       default:

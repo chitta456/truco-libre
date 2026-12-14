@@ -1303,9 +1303,39 @@ async function handle(request, env, send = fetch) {
 * El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
 * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
 */
+/**
+* GET /version: las versiones de lo online de este servidor (las de la última versión lanzada). Una app con números
+* más bajos muestra "Hay una versión nueva" (src/update.ts). Por eso este worker.js se pega el día del lanzamiento,
+* después de publicar en Play (LANZAMIENTO.md).
+*/
+function versionReply(request) {
+	if (request.method !== "GET" && request.method !== "OPTIONS") return null;
+	const origin = request.headers.get("Origin");
+	if (origin && !ALLOWED_ORIGINS.includes(origin)) return null;
+	const headers = {
+		"Content-Type": "application/json",
+		"Cache-Control": "no-store",
+		...cors(origin)
+	};
+	if (request.method === "OPTIONS") return new Response(null, {
+		status: 204,
+		headers
+	});
+	return new Response(JSON.stringify({
+		red: 6,
+		api: 1
+	}), {
+		status: 200,
+		headers
+	});
+}
 var src_default = { fetch(request, env) {
 	const path = new URL(request.url).pathname;
 	if (path === "/cuenta" || path.startsWith("/cuenta/")) return handleAccount(request, env, ALLOWED_ORIGINS);
+	if (path === "/version") {
+		const r = versionReply(request);
+		if (r) return Promise.resolve(r);
+	}
 	return handle(request, env);
 } };
-export { src_default as default };
+export { src_default as default, versionReply };

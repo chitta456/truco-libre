@@ -8,6 +8,7 @@ import { useAutosave, useMatch } from './app/useMatch';
 import { useNet } from './app/useNet';
 import { usePlay } from './app/usePlay';
 import { useAccount } from './app/useAccount';
+import { useUpdate } from './app/useUpdate';
 import { useRewards, type FactsSink } from './app/useRewards';
 import { useError, useSettings } from './app/useSettings';
 import { FEEDBACK_URL, flushReports } from './feedback';
@@ -29,6 +30,7 @@ import { Rules } from './ui/Rules';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { TeamView, teamConfigLabel } from './ui/TeamView';
 import { TopBar } from './ui/TopBar';
+import { UpdateNotice } from './ui/UpdateNotice';
 
 /**
  * La app: arma las piezas (app/) y elige qué pantalla mostrar. La partida y la sala viven en useMatch; la red en
@@ -54,7 +56,8 @@ export function App() {
   const [showFeedback, setShowFeedback] = useState(false);
 
   const m = useMatch(boot);
-  const netApi = useNet(m, boot, setError);
+  const update = useUpdate();
+  const netApi = useNet(m, boot, setError, () => update.force('red'));
   const play = usePlay(m, netApi, setError);
   const thinking = useComputer(m, play.dispatch, play.dispatchTeam, setError);
   const { coachTurn, advice } = useCoach(m.game, m.net, prefs.tips);
@@ -62,7 +65,15 @@ export function App() {
   useAutosave(m, netApi.lobbyInfo);
   const factsSink: FactsSink = useRef(null);
   const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null, setInventory, factsSink);
-  const account = useAccount(inventory, setInventory, rewards.progressRef, rewards.replaceProgress, factsSink);
+  const account = useAccount(
+    inventory,
+    setInventory,
+    rewards.progressRef,
+    rewards.replaceProgress,
+    factsSink,
+    () => update.ref.current.api,
+    () => update.block('api'),
+  );
   // Reportes que quedaron sin mandar (sin internet): al abrir y cuando vuelve la conexión.
   useEffect(() => {
     const flush = () => void flushReports();
@@ -130,7 +141,7 @@ export function App() {
             view={lobby}
             hint={netApi.hint}
             defaultName={prefs.name.trim() || 'Jugador 2'}
-            onJoin={(name) => invite && netApi.joinRoom(invite, name)}
+            onJoin={(name) => invite && !update.block('red') && netApi.joinRoom(invite, name)}
             onCancel={() => (invite ? netApi.setInvite(null) : leave())}
             onStart={netApi.startNetTeam}
             onSwap={netApi.swapTeam}
@@ -182,9 +193,9 @@ export function App() {
             progress={rewards.progress}
             onStart={play.start}
             onStartTeam={play.startTeam}
-            onHost={netApi.hostRoom}
-            onHostTeam={netApi.hostTeamRoom}
-            onJoin={netApi.joinRoom}
+            onHost={(c) => update.block('red') || netApi.hostRoom(c)}
+            onHostTeam={(c) => update.block('red') || netApi.hostTeamRoom(c)}
+            onJoin={(code, name) => update.block('red') || netApi.joinRoom(code, name)}
             onRules={() => setShowRules(true)}
             onLesson={openLesson}
           />
@@ -237,6 +248,7 @@ export function App() {
             onClose={() => setShowFeedback(false)}
           />
         )}
+        {update.notice && <UpdateNotice why={update.notice} onClose={update.close} />}
       </div>
       </DorsoContext.Provider>
     </CardStyleContext.Provider>
