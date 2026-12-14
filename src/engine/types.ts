@@ -48,6 +48,11 @@ export interface GameConfig {
   exact: boolean;
   /** Ya no se usa (12/12/2026: el mazo en primera es regla fija). Queda por partidas guardadas viejas. */
   mazoEnvido?: boolean;
+  /**
+   * Partida guiada de Aprender: es la única con deshacer y no da monedas, desafíos ni pase (Adriano 14/12/2026:
+   * "Sacarla, dejarla solo en el tutorial, y que no de monedas eso"). Nunca va en red.
+   */
+  guided?: boolean;
 }
 
 /** 0 = no se cantó, 1 = truco, 2 = retruco, 3 = vale cuatro. */

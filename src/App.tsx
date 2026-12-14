@@ -110,6 +110,7 @@ export function App() {
       persistentDeck: false,
       target: 15,
       exact: false,
+      guided: true,
     });
   }
 
@@ -156,8 +157,6 @@ export function App() {
             prefs={prefs}
             onPrefs={setPrefs}
             onMenu={() => setShowMenu(true)}
-            onUndo={net ? null : play.undoTeam}
-            canUndo={m.teamHistory.length > 0}
             ready={net ? ready : null}
             onRematch={() => (net ? play.dispatchTeam(mySeat, { type: 'nextHand' }) : play.startTeam(team.config))}
             onSetup={() => (net ? leave() : m.commitTeam(null))}
@@ -173,7 +172,7 @@ export function App() {
             me={me}
             ready={net ? ready : null}
             onMenu={() => setShowMenu(true)}
-            onUndo={net ? null : play.undo}
+            onUndo={!net && game.config.guided ? play.undo : null}
             canUndo={m.history.length > 0}
             onRematch={() => (net ? play.dispatch(me ?? HOST, { type: 'nextHand' }) : play.start(game.config))}
             onSetup={() => (net ? leave() : m.commit(null))}

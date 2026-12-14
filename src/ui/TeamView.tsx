@@ -48,8 +48,6 @@ interface Props {
   onRematch: () => void;
   onSetup: () => void;
   onMenu: () => void;
-  onUndo: (() => void) | null;
-  canUndo: boolean;
   /** En red: quién ya tocó "Siguiente mano". */
   ready?: boolean[] | null;
 }
@@ -504,7 +502,7 @@ function statusText(s: TeamState, me: Seat, isHuman: (q: Seat) => boolean): stri
   }
 }
 
-function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo, ready }: Props) {
+function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, ready }: Props) {
   const h = s.hand;
   const text = statusText(s, me, isHuman);
   const mine = teamActors(s).includes(me);
@@ -524,13 +522,6 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, onUndo
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>
-        {onUndo && (
-          <button type="button" className="icon-btn" onClick={onUndo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 7L4 12l5 5M4.5 12H15a5 5 0 0 1 0 10h-2" />
-            </svg>
-          </button>
-        )}
       </div>
       <AskBar s={s} me={me} dispatch={dispatch} />
       {!over && <MazoBar s={s} me={me} dispatch={dispatch} />}

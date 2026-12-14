@@ -1,5 +1,5 @@
 // Prueba de regresión de toda la app en un navegador (Playwright): contra la compu 1v1 y 2v2, elección libre,
-// deshacer, retomar al recargar, consejos, lecciones, anotador, ajustes y juego en red 1v1 y 2v2.
+// deshacer (solo en la partida guiada), retomar al recargar, consejos, lecciones, anotador, ajustes y juego en red 1v1 y 2v2.
 // Uso (necesita playwright instalado):
 //   node e2e/mini-peer.cjs &
 //   VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 npx vite build --outDir /tmp/e2e && npx vite preview --outDir /tmp/e2e --port 4173 &
@@ -76,10 +76,7 @@ async function leaveGame(p) {
     await play(p, 10);
     const before = await get(p, 'game');
     check('1v1: se guarda la partida', !!before && !!before.hand);
-    const undo = p.getByRole('button', { name: 'Deshacer' });
-    if (await undo.isEnabled()) { await undo.click(); await sleep(300); }
-    const afterUndo = await get(p, 'game');
-    check('1v1: deshacer cambia el estado', JSON.stringify(afterUndo) !== JSON.stringify(before) || !(await undo.isEnabled()));
+    check('1v1: sin flecha de deshacer (solo en la partida guiada)', (await p.getByRole('button', { name: 'Deshacer' }).count()) === 0);
     await sleep(1500);
     const saved = await get(p, 'game');
     await p.reload(); await sleep(800);
@@ -144,6 +141,21 @@ async function leaveGame(p) {
     check('lección: se marca hecha', ((await get(p, 'learn')) || []).includes('bazas'));
     await p.goBack(); await sleep(500);
     check('lección: "atrás" sale', (await p.locator('.tabbar').count()) > 0);
+    // Partida guiada (lección 5): la única con deshacer, y no paga nada.
+    await p.getByRole('button', { name: 'Aprender', exact: true }).click();
+    await p.getByRole('button', { name: /Partida guiada/ }).click();
+    await sleep(500);
+    const seen0 = ((await get(p, 'progress'))?.seen || []).length;
+    const coins0 = (await get(p, 'inventory'))?.coins ?? null;
+    for (let i = 0; i < 80 && ((await get(p, 'game'))?.hand.number ?? 1) < 2; i++) { await step(p); await sleep(250); }
+    check('guiada: se jugó una mano entera', ((await get(p, 'game'))?.hand.number ?? 1) >= 2);
+    const undoG = p.getByRole('button', { name: 'Deshacer' });
+    check('guiada: tiene deshacer', (await undoG.count()) > 0);
+    check('guiada: no paga monedas ni cuenta manos', ((await get(p, 'progress'))?.seen || []).length === seen0 && ((await get(p, 'inventory'))?.coins ?? null) === coins0);
+    const beforeUndo = await get(p, 'game');
+    if (await undoG.isEnabled()) { await undoG.click(); await sleep(300); }
+    check('guiada: deshacer cambia el estado', JSON.stringify(await get(p, 'game')) !== JSON.stringify(beforeUndo) || !(await undoG.isEnabled()));
+    await leaveGame(p);
     // Anotador.
     await p.getByRole('button', { name: 'Anotador', exact: true }).click();
     for (let i = 0; i < 3; i++) await p.locator('.anot-tap').first().click();

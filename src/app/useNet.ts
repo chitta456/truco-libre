@@ -297,7 +297,6 @@ export function useNet(
 
   function hostTeamRoom(config: TeamConfig) {
     m.rememberTeam(config);
-    m.setTeamHistory([]);
     commit(null);
     commitTeam(null);
     setReady([]);
@@ -353,7 +352,6 @@ export function useNet(
   function joinRoom(code: string, name: string) {
     setInvite(null);
     m.setHistory([]);
-    m.setTeamHistory([]);
     commit(null);
     commitTeam(null);
     setLobbyInfo(null);

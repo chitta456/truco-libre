@@ -4,7 +4,6 @@ import {
   applyAction,
   createGame,
   createTeamGame,
-  teamActors,
   teamApply,
   type Action,
   type GameConfig,
@@ -14,14 +13,13 @@ import {
   type TeamConfig,
 } from '../engine';
 import { GUEST, HOST } from '../net/protocol';
-import { ME } from './net';
 import { playEvents, playTeamEvents } from './sounds';
 import type { Match } from './useMatch';
 import type { NetApi } from './useNet';
 
 /** Empezar partidas, jugar (local o mandándolo a la sala), deshacer y abandonar. */
 export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null) => void) {
-  const { game, team, net, history, teamHistory, gameRef, teamRef, netRef, commit, commitTeam } = m;
+  const { game, team, net, history, gameRef, teamRef, netRef, commit, commitTeam } = m;
 
   function start(config: GameConfig) {
     m.rememberConfig(config);
@@ -33,7 +31,6 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
 
   function startTeam(config: TeamConfig) {
     m.rememberTeam(config);
-    m.setTeamHistory([]);
     commit(null);
     commitTeam(createTeamGame(config));
   }
@@ -69,7 +66,6 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
     try {
       const next = teamApply(t, seat, a);
       playTeamEvents(t, next, seat, m.mySeatNow());
-      if (!n) m.setTeamHistory((h) => [...h.slice(-150), t]);
       commitTeam(next);
       setError(null);
     } catch (e) {
@@ -89,16 +85,6 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
     commit(prev);
   }
 
-  function undoTeam() {
-    // Vuelve hasta la última decisión tuya.
-    const rest = [...teamHistory];
-    let prev = rest.pop();
-    while (prev && !teamActors(prev).includes(ME) && rest.length > 0) prev = rest.pop();
-    if (!prev) return;
-    m.setTeamHistory(rest);
-    commitTeam(prev);
-  }
-
   /** Abandona la partida (o sale de la sala), preguntando antes. */
   function newGame() {
     if (net) {
@@ -110,10 +96,9 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
     commit(null);
     commitTeam(null);
     m.setHistory([]);
-    m.setTeamHistory([]);
   }
 
-  return { start, startTeam, dispatch, dispatchTeam, undo, undoTeam, newGame };
+  return { start, startTeam, dispatch, dispatchTeam, undo, newGame };
 }
 
 export type PlayApi = ReturnType<typeof usePlay>;

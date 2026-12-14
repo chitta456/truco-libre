@@ -94,7 +94,7 @@ const match = (over: Partial<MatchFacts> = {}): MatchFacts => ({
 const total = (gains: { coins: number }[]) => gains.reduce((a, g) => a + g.coins, 0);
 
 describe('premios: lo que pasó en la partida', () => {
-  it('1 contra 1: una vez por mano, la partida al final, y nada para dos en el mismo celular', () => {
+  it('1 contra 1: una vez por mano, la partida al final, nada para dos en el mismo celular ni en la partida guiada', () => {
     const rnd = rng(3);
     let s: GameState = createGame(CONFIG, 11);
     const facts: Facts[] = [];
@@ -104,6 +104,9 @@ describe('premios: lo que pasó en la partida', () => {
       const next = a === null ? applyAction(s, 0, { type: 'nextHand' }) : applyAction(s, a, randomAction(available(s, a), rnd));
       facts.push(...gameFacts(s, next, 0, false));
       expect(gameFacts(s, next, null, false)).toEqual([]);
+      // La partida guiada de Aprender (la que tiene deshacer) no paga nada.
+      const guided = (g: GameState): GameState => ({ ...g, config: { ...g.config, guided: true } });
+      expect(gameFacts(guided(s), guided(next), 0, false)).toEqual([]);
       // Volver a mirar el mismo estado no suma de nuevo.
       expect(gameFacts(next, next, 0, false)).toEqual([]);
       s = next;

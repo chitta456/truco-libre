@@ -58,7 +58,7 @@ const tantosOf = (cards: CardId[] | undefined): number | null => (cards && cards
  */
 export function gameFacts(prev: GameState | null, next: GameState, me: PlayerId | null, net: boolean): Facts[] {
   const h = next.hand;
-  if (me === null || h.phase !== 'over') return [];
+  if (me === null || next.config.guided || h.phase !== 'over') return [];
   if (prev && prev.hand.number === h.number && prev.hand.phase === 'over') return [];
   const e = h.envido;
   const key = handKey(h.number, h.dealt?.[me], h.played);

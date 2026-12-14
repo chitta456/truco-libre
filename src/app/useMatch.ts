@@ -15,9 +15,8 @@ export function useMatch(boot: Boot) {
   const [team, setTeam] = useState<TeamState | null>(boot.team);
   const [net, setNetState] = useState<Net | null>(boot.savedNet?.net ?? null);
   const [ready, setReadyState] = useState<Ready>(boot.savedNet?.ready ?? [false, false]);
-  /** Para deshacer (solo sin red). */
+  /** Para deshacer (solo en la partida guiada de Aprender). */
   const [history, setHistory] = useState<GameState[]>([]);
-  const [teamHistory, setTeamHistory] = useState<TeamState[]>([]);
   /** Opciones de la última partida (el inicio arranca con ellas). */
   const [lastConfig, setLastConfig] = useState<GameConfig | null>(boot.lastConfig);
   const [lastTeam, setLastTeam] = useState<TeamConfig | null>(boot.lastTeam);
@@ -78,7 +77,6 @@ export function useMatch(boot: Boot) {
     net,
     ready,
     history,
-    teamHistory,
     lastConfig,
     lastTeam,
     gameRef,
@@ -91,7 +89,6 @@ export function useMatch(boot: Boot) {
     updateNet,
     setReady,
     setHistory,
-    setTeamHistory,
     rememberConfig,
     rememberTeam,
     mySeatNow,
