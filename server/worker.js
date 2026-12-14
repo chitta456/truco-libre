@@ -1,4 +1,11 @@
 // ARCHIVO GENERADO con `npm run build:server` desde server/src/. No editarlo: se pega entero en el panel de Cloudflare.
+// src/compat.ts
+/**
+* Versión de esta app (la de package.json). Se sube al armar cada versión para Play (LANZAMIENTO.md). El servidor
+* publica la última lanzada; si es más nueva que esta, se sugiere actualizar con un cartelito que se puede cerrar
+* (sin bloquear nada: el bloqueo es solo por NET_VERSION/API_VERSION).
+*/
+var APP_VERSION = "0.1.0";
 /** XP por partida terminada: ganar da el doble. A 30 vale el doble que a 15; a 6 exacto, menos (es corta). */
 function matchXp(f) {
 	const base = f.exact ? 6 : f.target >= 30 ? 30 : 15;
@@ -1304,8 +1311,9 @@ async function handle(request, env, send = fetch) {
 * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
 */
 /**
-* GET /version: las versiones de lo online de este servidor (las de la última versión lanzada). Una app con números
-* más bajos muestra "Hay una versión nueva" (src/update.ts). Por eso este worker.js se pega el día del lanzamiento,
+* GET /version: la última versión lanzada (ultima) y las versiones de lo online (red, api). Una app más vieja que
+* ultima ve un cartelito que sugiere actualizar; una con red o api más bajos, el cartel que bloquea lo online
+* (src/update.ts). Por eso este worker.js se pega el día del lanzamiento,
 * después de publicar en Play (LANZAMIENTO.md).
 */
 function versionReply(request) {
@@ -1322,6 +1330,7 @@ function versionReply(request) {
 		headers
 	});
 	return new Response(JSON.stringify({
+		ultima: APP_VERSION,
 		red: 6,
 		api: 1
 	}), {

@@ -7,3 +7,21 @@
  */
 export const NET_VERSION = 6;
 export const API_VERSION = 1;
+
+/**
+ * Versión de esta app (la de package.json). Se sube al armar cada versión para Play (LANZAMIENTO.md). El servidor
+ * publica la última lanzada; si es más nueva que esta, se sugiere actualizar con un cartelito que se puede cerrar
+ * (sin bloquear nada: el bloqueo es solo por NET_VERSION/API_VERSION).
+ */
+export const APP_VERSION: string = __APP_VERSION__;
+
+/** ¿a es una versión más nueva que b? ("0.10.0" > "0.9.2"; lo que no es número cuenta como 0.) */
+export function isNewer(a: string, b: string): boolean {
+  const pa = a.split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = b.split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d !== 0) return d > 0;
+  }
+  return false;
+}

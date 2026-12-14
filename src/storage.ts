@@ -33,7 +33,9 @@ export type StoreKey =
   /** Cuenta con Google: quién entró y lo que falta mandar al servidor (account/sync.ts). */
   | 'account'
   /** Entrada con Google esperando la vuelta (iPhone desde el ícono: account/handoff.ts). */
-  | 'login';
+  | 'login'
+  /** Versión nueva que el jugador dejó para después (el cartelito no vuelve a salir por esa). */
+  | 'update';
 
 const PREFIX = 'truco-libre/v1/';
 const VERSION_KEY = 'truco-libre/version';

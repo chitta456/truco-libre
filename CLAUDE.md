@@ -142,7 +142,13 @@ Diseño de cartas básico al principio.
   recargar en la web. En la sala: el rechazo por versión ahora lleva la versión del anfitrión (reject.v) y cada uno ve
   quién tiene que actualizar (versionClash en protocol.ts); al que está atrasado le sale el cartel. El worker.js con
   números nuevos se pega el día del lanzamiento DESPUÉS de publicar en Play. Probado con dos builds (NET 6 y 7) y un
-  servidor falso; falta probar el link a Play en un Android real. Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
+  servidor falso; falta probar el link a Play en un Android real.
+  Segundo nivel (aprobado 14/12/2026, "Sí, sumalo"): GET /version también trae `ultima` = APP_VERSION (package.json,
+  define __APP_VERSION__ también en server/vite.config.ts); si es más nueva que la de la app (isNewer en compat.ts),
+  ui/UpdateNotice.tsx UpdateBanner: cartelito arriba del inicio "Hay una versión nueva" [Actualizar] [✕], sin bloquear
+  nada; "✕" guarda la versión en storage 'update' {later} y no vuelve por esa. Por eso en cada lanzamiento: subir
+  la versión de package.json en dev antes de armar el AAB, y pegar el worker.js de esa versión el día del
+  lanzamiento (después de publicar en Play). No se usó In-App Updates de Play (plugin nativo, sin probar acá). Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
   Clave de subida de Play (upload key) creada el 14/12/2026 en el contenedor y entregada al usuario (PKCS12, alias
   upload, vence 2054, CN=Trucardo; SHA-1 40:FB:F8:B8:E0:0F:A5:76:3A:7C:C5:F9:4D:0E:E8:02:0F:ED:21:92). NUNCA va al
   repo (.gitignore: *.jks); la guarda el usuario. Play firma con su propia clave (Play App Signing): para el login con

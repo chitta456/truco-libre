@@ -30,7 +30,7 @@ import { Rules } from './ui/Rules';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { TeamView, teamConfigLabel } from './ui/TeamView';
 import { TopBar } from './ui/TopBar';
-import { UpdateNotice } from './ui/UpdateNotice';
+import { UpdateBanner, UpdateNotice } from './ui/UpdateNotice';
 
 /**
  * La app: arma las piezas (app/) y elige qué pantalla mostrar. La partida y la sala viven en useMatch; la red en
@@ -122,6 +122,7 @@ export function App() {
       <DorsoContext.Provider value={look.dorso}>
       <div className={`app ${inGame ? 'in-game' : ''}`}>
         {!inGame && <TopBar muted={sound.muted} onMute={toggleMute} onSettings={() => setShowSettings(true)} />}
+        {!inGame && !lobby && update.latest && <UpdateBanner version={update.latest} onLater={update.later} />}
 
         {error && (
           <div className="error" role="alert" onClick={() => setError(null)}>

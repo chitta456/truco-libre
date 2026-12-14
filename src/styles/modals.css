@@ -155,3 +155,45 @@
     animation: none;
   }
 }
+
+/* El cartelito que solo sugiere actualizar (UpdateBanner): arriba del inicio, se cierra con ✕. */
+.update-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 8px;
+  padding: 8px 8px 8px 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(234, 179, 8, 0.6);
+  color: #fdf6e3;
+  font-size: 0.9rem;
+}
+
+.update-banner span {
+  flex: 1;
+}
+
+.update-banner small {
+  opacity: 0.7;
+}
+
+.update-banner-go {
+  border: 0;
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: #3b2506;
+  background: linear-gradient(180deg, #fde047, #eab308);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.update-banner-later {
+  border: 0;
+  background: none;
+  color: rgba(253, 246, 227, 0.7);
+  font-size: 1rem;
+  padding: 4px 6px;
+}
