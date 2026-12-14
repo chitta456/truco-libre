@@ -1,6 +1,6 @@
 # Imágenes para la ficha de Google Play
 
-- `icono-512.png`: ícono de la app (512×512, sale de `public/icon.svg`).
+- `icono-512.png`: ícono de la app (512×512, PNG de 32 bits con alfa como pide Play; sale de `public/icon.svg`).
 - `grafico-destacado.jpg`: gráfico destacado (1024×500).
 - `captura-1.jpg` … `captura-7.jpg`: capturas de celular (1080×1920, 9:16), en este orden.
 
