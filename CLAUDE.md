@@ -333,9 +333,10 @@ Diseño de cartas básico al principio.
   lo de la cuenta sí se trae). Desde el 14/12/2026 github.io es la WEB DE PRUEBA (rama dev, pages-prueba.yml por
   workflow_run, porque Pages solo deja publicar desde main); trucardo.com.ar sale solo de main (deploy.yml "Web y
   pruebas", que en dev solo prueba y arma).
-- Revisión diaria de reportes (pedido 12/12/2026): tarea programada "Revisar reportes de Trucardo"
-  (trig_018zKGo11CwiKe81udsPHMfJ, 19:34 hora argentina, en esta sesión): leer en Gmail los mails de los reportes,
-  avisar SOLO si hay que cambiar algo o decidir; "nunca cambies nada sin consultar"; no marcar/mover/borrar mails.
+- Revisión de reportes: hasta el 14/12/2026 la hacía esta sesión con la tarea programada "Revisar reportes de
+  Trucardo" (trig_018zKGo11CwiKe81udsPHMfJ, 19:34 hora argentina). PAUSADA el 14/12/2026 por pedido del usuario
+  ("que deje de revisar el mail"): ahora los revisa otro canal dos veces por día y pasa los que el usuario decide
+  trabajar. No leer el mail buscando reportes. Siempre: "nunca cambies nada sin consultar"; no marcar/mover/borrar mails.
 - Repo: github.com/chitta456/truco-libre (público).
 
 ## Estado

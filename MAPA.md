@@ -36,7 +36,8 @@ algo en internet o mandar un mail, habla con **un servidor propio** en Cloudflar
 | Servicio | Para qué | Quién lo maneja |
 |---|---|---|
 | **GitHub** | Guarda todo el código y su historial. Su robot (GitHub Actions) arma la web y el APK | Yo cambio el código; vos, los secrets |
-| **GitHub Pages** | Publica la web (chitta456.github.io/truco-libre) | Automático |
+| **GitHub Pages** | La web de prueba (chitta456.github.io/truco-libre): lo último de la rama `dev` | Automático |
+| **Cloudflare Pages** | La web de verdad (trucardo.com.ar): lo lanzado, la rama `main` | Automático, solo el día del lanzamiento |
 | **Cloudflare** | El Worker, la base D1 y la guía (DNS) de trucardo.com.ar | Vos, desde el panel (yo solo puedo mirar) |
 | **nic.ar** | Registro del dominio trucardo.com.ar (se renueva cada año) | Vos |
 | **Firebase** | Login con Google | Vos, desde el panel |
@@ -109,3 +110,5 @@ Los archivos que terminan en `.test.ts` son **pruebas**: juegan miles de situaci
 - **P2P (red entre pares)**: los celulares se hablan directo, sin pasar por un servidor nuestro.
 - **IA**: acá no es ChatGPT. Es un programa que calcula jugadas, y corre en el mismo celular.
 - **Pruebas (tests)**: programas que revisan que el juego haga lo correcto. Corren solos en cada push.
+- **Rama (`dev` / `main`)**: dos copias del código. En `dev` se trabaja todos los días (web y APK de prueba); `main`
+  es lo lanzado y solo avanza el día del lanzamiento (ver LANZAMIENTO.md).
