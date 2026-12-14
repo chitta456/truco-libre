@@ -48,8 +48,9 @@ Todo con el commit que se va a lanzar.
 1. Play: publicar la versión aprobada (con "Publicación administrada" prendida, Play la deja aprobada y esperando
    hasta que tocás Publicar).
 2. Web: pasar ese mismo commit a `main` (se publica sola en trucardo.com.ar en ~2 minutos).
-3. Si cambió el servidor: pegar el worker.js nuevo (tiene que aceptar las dos versiones; si la nueva no es
-   compatible, desde ahí las apps viejas muestran el cartel "actualizá la app").
+3. Pegar el worker.js de esa versión (SIEMPRE: lleva el número de la versión lanzada). Tiene que aceptar las dos
+   versiones. Desde ahí las apps viejas ven el cartelito "Hay una versión nueva" y, solo si la nueva no es
+   compatible, el cartel que bloquea lo online.
 4. Revisar que trucardo.com.ar muestre el commit nuevo (sale en los reportes) y que la app de Play se actualice.
 5. Mirar los reportes las 48 h siguientes.
 
@@ -68,7 +69,8 @@ Adriano: "me parece bien, sería como una web / app de desarrollador, para hacer
 - **`main`** = lo lanzado. trucardo.com.ar se publica solo desde `main` ("Web y pruebas"). A `main` solo se pasa el
   día del lanzamiento, y siempre un commit que ya está en `dev` (avance directo, sin cambios propios).
 - Lanzar una versión:
-  1. Elegir el commit de `dev` y correr la lista de pruebas de arriba con la web de prueba y el APK de ese commit.
+  1. En `dev`, subir la versión de `package.json` (por ejemplo 0.1.0 → 0.2.0) y armar `server/worker.js`
+     (`npm run build:server`). Elegir ese commit y correr la lista de pruebas con la web de prueba y su APK.
   2. Bajar el AAB de la corrida de "App de Android" de ese commit y subirlo a Play. Esperar la aprobación.
   3. El día del lanzamiento (orden de arriba): `git push origin <commit>:main` publica la web; en Play, Publicar.
   4. Anotar la versión en la tabla de abajo.
@@ -76,7 +78,12 @@ Adriano: "me parece bien, sería como una web / app de desarrollador, para hacer
   después se trae a `dev` con `git merge main`, así `dev` siempre tiene todo lo de `main` y el día del lanzamiento
   `main` avanza sin conflictos.
 
-## Cartel "actualizá la app"
+## Aviso de versión nueva (dos niveles)
+
+1. **Cartelito que sugiere** (no bloquea nada): sale arriba del inicio cuando hay una versión lanzada más nueva que
+   la del jugador ("Hay una versión nueva de Trucardo" · Actualizar · ✕). Con ✕ no vuelve por esa versión. Sale de
+   comparar la versión de la app con `ultima` de GET /version (la de package.json con la que se armó el worker.js).
+2. **Cartel que bloquea lo online** (como el de Clash Royale): solo cuando la versión nueva no es compatible.
 
 Cuando una versión nueva no es compatible con la anterior (cambió `NET_VERSION`, el juego en red, o `API_VERSION`,
 lo que la app habla con el servidor), la app vieja muestra un cartel pidiendo actualizar para jugar en red y usar la
@@ -89,7 +96,8 @@ la versión nueva: el día del lanzamiento, DESPUÉS de publicar en Play (si no,
 Adriano (14/12/2026): "Que prueben la 50, y vamos corrigiendo todo en una actualización posterior, agreguemos también
 lo de los amigos, que puedan añadirse y retarse a partidas (sin chat de momento porque modifica las condiciones de
 Play)". La 50 queda para la prueba cerrada; en la próxima van:
-- [x] Cartel "¡Hay una versión nueva!" (hecho en dev).
+- [x] Aviso de versión nueva en dos niveles: cartelito que sugiere y cartel que bloquea lo online solo si la versión
+      ya no es compatible (hecho en dev). La 50 no lo tiene: la primera que lo trae es la próxima.
 - [ ] Arreglos de los reportes del 14/12 (botón del mazo, orden del envido) y la flecha de deshacer: falta que
       Adriano elija las opciones.
 - [ ] Amigos: agregarse y retarse a partidas, SIN chat. Falta que Adriano decida cómo (preguntas mandadas el 14/12).
