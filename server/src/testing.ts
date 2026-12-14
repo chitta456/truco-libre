@@ -17,6 +17,9 @@ export function memoryD1(): D1 & { sqlite: DatabaseSync } {
         async first<T>() {
           return (sqlite.prepare(sql).get(...(args as never[])) as T | undefined) ?? null;
         },
+        async all<T>() {
+          return { results: sqlite.prepare(sql).all(...(args as never[])) as T[] };
+        },
         async run() {
           const r = sqlite.prepare(sql).run(...(args as never[]));
           return { meta: { changes: Number(r.changes) } };

@@ -800,6 +800,365 @@ function cleanInventory(raw, fallback = EMPTY_INVENTORY) {
 		owned: [...new Set(owned)]
 	};
 }
+// src/friends.ts
+/**
+* Amigos (pedido de Adriano, 14/12/2026): agregarse con un código de amigo (o el link para WhatsApp) o buscando por
+* nombre, y retarse a partidas 1 contra 1. Sin chat. Solo con cuenta de Google: el servidor guarda el nombre de
+* Personalizar, el código, la lista de amigos, si estás conectado y las ganadas y perdidas entre amigos.
+* Esto es lo que comparten la app y el servidor (server/src/amigos.ts).
+*/
+/** Sin I, O, 0 ni 1 (como los códigos de sala), para dictarlo sin confusiones. */
+var ALPHABET$1 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** Un reto sin contestar se vence a los 2 minutos. */
+var CHALLENGE_TTL_MS = 12e4;
+/** Conectado = la app preguntó hace menos de esto. */
+var ONLINE_MS = 9e4;
+function randomFriendCode(rng = Math.random) {
+	let code = "";
+	for (let i = 0; i < 6; i++) code += ALPHABET$1[Math.floor(rng() * 32)];
+	return code;
+}
+/** Lo que escribió la persona, como código de amigo; null si no es uno. */
+function parseFriendCode(input) {
+	if (typeof input !== "string") return null;
+	const code = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
+	if (code.length !== 6) return null;
+	return [...code].every((c) => ALPHABET$1.includes(c)) ? code : null;
+}
+/**
+* El nombre que ven los amigos: sin espacios de más ni caracteres raros, de 2 a 20. Letras (con tildes), números,
+* espacios y . - _ '. null si no sirve.
+*/
+function cleanName(input) {
+	if (typeof input !== "string") return null;
+	const name = input.normalize("NFC").replace(/[^\p{L}\p{N} .\-_']/gu, "").replace(/\s+/g, " ").trim();
+	if (name.length < 2 || name.length > 20) return null;
+	return /[\p{L}\p{N}]/u.test(name) ? name : null;
+}
+/** Para buscar: minúsculas y sin tildes ("José" lo encuentra "jose"). */
+function searchKey(input) {
+	return input.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+var cleanRules = (r) => (r.points === 15 || r.points === 30) && typeof r.flor === "boolean" ? {
+	points: r.points,
+	flor: r.flor
+} : null;
+// src/net/protocol.ts
+/** Sin I, O, 0 ni 1 para que no se confundan al dictarlo. */
+var ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/** Normaliza lo que escribe la persona; null si no es un código válido. */
+function parseCode(input) {
+	const code = input.toUpperCase().replace(/[^A-Z0-9]/g, "");
+	if (code.length !== 5) return null;
+	return [...code].every((c) => ALPHABET.includes(c)) ? code : null;
+}
+// server/src/amigos.ts
+/**
+* Amigos (14/12/2026): perfil público (nombre de Personalizar + código de amigo), pedidos de amistad, bloqueos, retos
+* a partidas 1 contra 1 y ganadas/perdidas entre amigos. Sin chat. La partida en sí sigue siendo P2P: el que reta
+* abre una sala y el servidor solo le pasa el código al retado si acepta.
+*
+* Rutas (dentro de /cuenta, con el token de Firebase; todas POST):
+*   /cuenta/amigos              { name, playing } -> FriendsState (la app pregunta cada 20 s con la app abierta; también
+*                               marca "conectado")
+*   /cuenta/amigos/buscar       { q } -> { results: Person[] }
+*   /cuenta/amigos/pedir        { code }        pedir amistad (si el otro ya te había pedido, quedan amigos)
+*   /cuenta/amigos/responder    { code, accept }
+*   /cuenta/amigos/borrar       { code }        borra la amistad o el pedido que mandaste
+*   /cuenta/amigos/bloquear     { code }        y desbloquear { code }
+*   /cuenta/amigos/retar        { code, room, points, flor } -> { id }
+*   /cuenta/amigos/reto         { id, action: 'aceptar' | 'rechazar' | 'cancelar' } -> { room? }
+*   /cuenta/amigos/resultado    { id, n, won }  la partida n de ese reto (revanchas: 2, 3…)
+*/
+var FRIENDS_SCHEMA = [
+	`CREATE TABLE IF NOT EXISTS perfiles (
+  uid TEXT PRIMARY KEY,
+  codigo TEXT NOT NULL UNIQUE,
+  nombre TEXT NOT NULL,
+  busca TEXT NOT NULL,
+  visto INTEGER NOT NULL DEFAULT 0,
+  jugando INTEGER NOT NULL DEFAULT 0
+)`,
+	`CREATE TABLE IF NOT EXISTS amistades (
+  a TEXT NOT NULL,
+  b TEXT NOT NULL,
+  estado TEXT NOT NULL,
+  desde INTEGER NOT NULL,
+  PRIMARY KEY (a, b)
+)`,
+	"CREATE INDEX IF NOT EXISTS amistades_b ON amistades (b)",
+	"CREATE TABLE IF NOT EXISTS bloqueos (uid TEXT NOT NULL, otro TEXT NOT NULL, PRIMARY KEY (uid, otro))",
+	`CREATE TABLE IF NOT EXISTS retos (
+  id TEXT PRIMARY KEY,
+  de TEXT NOT NULL,
+  para TEXT NOT NULL,
+  sala TEXT NOT NULL,
+  puntos INTEGER NOT NULL,
+  flor INTEGER NOT NULL,
+  estado TEXT NOT NULL,
+  creado INTEGER NOT NULL
+)`,
+	"CREATE INDEX IF NOT EXISTS retos_para ON retos (para, estado)",
+	"CREATE INDEX IF NOT EXISTS retos_de ON retos (de, creado)",
+	`CREATE TABLE IF NOT EXISTS partidas_amigos (
+  reto TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  ganador TEXT NOT NULL,
+  perdedor TEXT NOT NULL,
+  PRIMARY KEY (reto, n)
+)`,
+	"CREATE INDEX IF NOT EXISTS partidas_ganador ON partidas_amigos (ganador)",
+	"CREATE INDEX IF NOT EXISTS partidas_perdedor ON partidas_amigos (perdedor)"
+];
+/** La marca de "conectado" se escribe como mucho cada esto (cada escritura cuenta en el plan gratis de D1). */
+var SEEN_EVERY_MS = 45e3;
+/** Retos por minuto que puede mandar uno (para que no se use para molestar). */
+var MAX_CHALLENGES_PER_MIN = 5;
+var MAX_MATCHES_PER_CHALLENGE = 100;
+var profileByUid = (db, uid) => db.prepare("SELECT uid, codigo, nombre, visto, jugando FROM perfiles WHERE uid = ?").bind(uid).first();
+var profileByCode = (db, code) => db.prepare("SELECT uid, codigo, nombre, visto, jugando FROM perfiles WHERE codigo = ?").bind(code).first();
+var person = (p) => ({
+	code: p.codigo,
+	name: p.nombre
+});
+async function blockedEither(db, a, b) {
+	return !!await db.prepare("SELECT 1 AS x FROM bloqueos WHERE (uid = ? AND otro = ?) OR (uid = ? AND otro = ?)").bind(a, b, b, a).first();
+}
+async function friendship(db, a, b) {
+	return db.prepare("SELECT a, b, estado FROM amistades WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").bind(a, b, b, a).first();
+}
+var removeFriendship = (db, a, b) => db.prepare("DELETE FROM amistades WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").bind(a, b, b, a).run();
+/** Un reto pendiente que ya pasó su tiempo cuenta como vencido. */
+var statusOf = (estado, creado, now) => estado === "pendiente" && creado < now - 12e4 ? "vencido" : estado;
+/** Crea el perfil (con un código nuevo) o actualiza el nombre y la marca de conectado. */
+async function touchProfile(db, uid, name, playing, now) {
+	const p = await profileByUid(db, uid);
+	if (!p) {
+		for (let i = 0; i < 8; i++) {
+			const code = randomFriendCode();
+			if ((await db.prepare("INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(uid, code, name, searchKey(name), now, playing ? 1 : 0).run()).meta.changes === 1) return {
+				uid,
+				codigo: code,
+				nombre: name,
+				visto: now,
+				jugando: playing ? 1 : 0
+			};
+			const again = await profileByUid(db, uid);
+			if (again) return again;
+		}
+		throw new Error("no se pudo crear el código de amigo");
+	}
+	const changedName = p.nombre !== name;
+	const changedPlaying = p.jugando !== (playing ? 1 : 0);
+	if (changedName || changedPlaying || p.visto < now - SEEN_EVERY_MS) {
+		await db.prepare("UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ? WHERE uid = ?").bind(name, searchKey(name), now, playing ? 1 : 0, uid).run();
+		return {
+			...p,
+			nombre: name,
+			visto: now,
+			jugando: playing ? 1 : 0
+		};
+	}
+	return p;
+}
+async function stateOf(db, me, now) {
+	const rows = (await db.prepare(`SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando FROM amistades f
+         JOIN perfiles p ON p.uid = CASE WHEN f.a = ? THEN f.b ELSE f.a END
+         WHERE f.a = ? OR f.b = ? ORDER BY p.busca`).bind(me.uid, me.uid, me.uid).all()).results;
+	const record = /* @__PURE__ */ new Map();
+	const games = (await db.prepare("SELECT ganador, perdedor, COUNT(*) AS c FROM partidas_amigos WHERE ganador = ? OR perdedor = ? GROUP BY ganador, perdedor").bind(me.uid, me.uid).all()).results;
+	for (const g of games) {
+		const other = g.ganador === me.uid ? g.perdedor : g.ganador;
+		const r = record.get(other) ?? {
+			won: 0,
+			lost: 0
+		};
+		if (g.ganador === me.uid) r.won += Number(g.c);
+		else r.lost += Number(g.c);
+		record.set(other, r);
+	}
+	const friends = [];
+	const received = [];
+	const sent = [];
+	for (const r of rows) {
+		const other = r.a === me.uid ? r.b : r.a;
+		if (r.estado === "amigos") friends.push({
+			...person(r),
+			online: r.visto >= now - ONLINE_MS,
+			playing: r.visto >= now - 9e4 && r.jugando === 1,
+			...record.get(other) ?? {
+				won: 0,
+				lost: 0
+			}
+		});
+		else if (r.a === me.uid) sent.push(person(r));
+		else received.push(person(r));
+	}
+	const blocked = (await db.prepare("SELECT p.codigo, p.nombre FROM bloqueos k JOIN perfiles p ON p.uid = k.otro WHERE k.uid = ? ORDER BY p.busca").bind(me.uid).all()).results.map(person);
+	const challenges = (await db.prepare(`SELECT r.id, r.puntos, r.flor, p.codigo, p.nombre FROM retos r JOIN perfiles p ON p.uid = r.de
+         WHERE r.para = ? AND r.estado = 'pendiente' AND r.creado >= ? ORDER BY r.creado DESC LIMIT 5`).bind(me.uid, now - CHALLENGE_TTL_MS).all()).results.map((r) => ({
+		id: r.id,
+		...person(r),
+		points: r.puntos === 30 ? 30 : 15,
+		flor: r.flor === 1
+	}));
+	const last = await db.prepare(`SELECT r.id, r.estado, r.creado, p.codigo, p.nombre FROM retos r JOIN perfiles p ON p.uid = r.para
+       WHERE r.de = ? ORDER BY r.creado DESC LIMIT 1`).bind(me.uid).first();
+	return {
+		me: person(me),
+		friends,
+		received,
+		sent,
+		blocked,
+		challenges,
+		mine: last ? {
+			id: last.id,
+			...person(last),
+			status: statusOf(last.estado, last.creado, now)
+		} : null
+	};
+}
+var newId = () => Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(9)), (b) => b.toString(16).padStart(2, "0")).join("");
+async function handleFriends(db, uid, path, body, now, json) {
+	if (path === "/cuenta/amigos") {
+		const name = cleanName(body.name);
+		if (!name) return json(400, {
+			error: "nombre",
+			message: "Poné un nombre de 2 a 20 letras en Personalizar."
+		});
+		return json(200, await stateOf(db, await touchProfile(db, uid, name, body.playing === true, now), now));
+	}
+	if (!await profileByUid(db, uid)) return json(409, { error: "sin perfil" });
+	const target = async () => {
+		const code = parseFriendCode(body.code);
+		const p = code ? await profileByCode(db, code) : null;
+		return p && p.uid !== uid ? p : null;
+	};
+	switch (path) {
+		case "/cuenta/amigos/buscar": {
+			const q = typeof body.q === "string" ? searchKey(body.q).slice(0, 20) : "";
+			if (q.length < 3) return json(200, { results: [] });
+			const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+			return json(200, { results: (await db.prepare(`SELECT p.codigo, p.nombre FROM perfiles p WHERE p.busca LIKE ? ESCAPE '\\' AND p.uid != ?
+             AND NOT EXISTS (SELECT 1 FROM bloqueos k WHERE (k.uid = p.uid AND k.otro = ?) OR (k.uid = ? AND k.otro = p.uid))
+             ORDER BY p.busca LIMIT 10`).bind(like, uid, uid, uid).all()).results.map(person) });
+		}
+		case "/cuenta/amigos/pedir": {
+			const other = await target();
+			if (!other) return json(404, {
+				error: "no existe",
+				message: "No hay nadie con ese código."
+			});
+			if (await blockedEither(db, uid, other.uid)) return json(200, { ok: true });
+			const f = await friendship(db, uid, other.uid);
+			if (f?.estado === "amigos") return json(200, { ok: true });
+			if (f && f.a === other.uid) {
+				await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ?").bind(now, other.uid, uid).run();
+				return json(200, {
+					ok: true,
+					friends: true
+				});
+			}
+			if (f) return json(200, { ok: true });
+			const count = await db.prepare("SELECT COUNT(*) AS c FROM amistades WHERE a = ? OR b = ?").bind(uid, uid).first();
+			if (Number(count?.c ?? 0) >= 100) return json(409, {
+				error: "lleno",
+				message: `Podés tener hasta 100 amigos.`
+			});
+			await db.prepare("INSERT INTO amistades (a, b, estado, desde) VALUES (?, ?, 'pedido', ?) ON CONFLICT DO NOTHING").bind(uid, other.uid, now).run();
+			return json(200, { ok: true });
+		}
+		case "/cuenta/amigos/responder": {
+			const other = await target();
+			if (!other) return json(404, { error: "no existe" });
+			if (body.accept === true) await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ? AND estado = 'pedido'").bind(now, other.uid, uid).run();
+			else await db.prepare("DELETE FROM amistades WHERE a = ? AND b = ? AND estado = 'pedido'").bind(other.uid, uid).run();
+			return json(200, { ok: true });
+		}
+		case "/cuenta/amigos/borrar": {
+			const other = await target();
+			if (!other) return json(404, { error: "no existe" });
+			await removeFriendship(db, uid, other.uid);
+			return json(200, { ok: true });
+		}
+		case "/cuenta/amigos/bloquear": {
+			const other = await target();
+			if (!other) return json(404, { error: "no existe" });
+			await db.prepare("INSERT INTO bloqueos (uid, otro) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(uid, other.uid).run();
+			await removeFriendship(db, uid, other.uid);
+			await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE estado = 'pendiente' AND ((de = ? AND para = ?) OR (de = ? AND para = ?))").bind(uid, other.uid, other.uid, uid).run();
+			return json(200, { ok: true });
+		}
+		case "/cuenta/amigos/desbloquear": {
+			const other = await target();
+			if (!other) return json(404, { error: "no existe" });
+			await db.prepare("DELETE FROM bloqueos WHERE uid = ? AND otro = ?").bind(uid, other.uid).run();
+			return json(200, { ok: true });
+		}
+		case "/cuenta/amigos/retar": {
+			const other = await target();
+			const room = parseCode(typeof body.room === "string" ? body.room : "");
+			const rules = cleanRules(body);
+			if (!other || !room || !rules) return json(400, { error: "datos" });
+			if ((await friendship(db, uid, other.uid))?.estado !== "amigos" || await blockedEither(db, uid, other.uid)) return json(403, { error: "no son amigos" });
+			const recent = await db.prepare("SELECT COUNT(*) AS c FROM retos WHERE de = ? AND creado >= ?").bind(uid, now - 6e4).first();
+			if (Number(recent?.c ?? 0) >= MAX_CHALLENGES_PER_MIN) return json(429, {
+				error: "muchos retos",
+				message: "Esperá un minuto para retar de nuevo."
+			});
+			await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE de = ? AND estado = 'pendiente'").bind(uid).run();
+			const id = newId();
+			await db.prepare("INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?)").bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now).run();
+			return json(200, { id });
+		}
+		case "/cuenta/amigos/reto": {
+			const id = typeof body.id === "string" ? body.id : "";
+			const r = await db.prepare("SELECT id, de, para, sala, estado, creado FROM retos WHERE id = ?").bind(id).first();
+			if (!r || r.de !== uid && r.para !== uid) return json(404, { error: "no existe" });
+			const status = statusOf(r.estado, r.creado, now);
+			const action = body.action;
+			if (action === "cancelar" && r.de === uid) {
+				if (status === "pendiente") await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE id = ?").bind(id).run();
+				return json(200, { ok: true });
+			}
+			if ((action === "aceptar" || action === "rechazar") && r.para === uid) {
+				if (status !== "pendiente") return json(409, {
+					error: status,
+					message: status === "vencido" ? "El reto se venció." : "El reto ya no está."
+				});
+				const next = action === "aceptar" ? "aceptado" : "rechazado";
+				if ((await db.prepare("UPDATE retos SET estado = ? WHERE id = ? AND estado = 'pendiente'").bind(next, id).run()).meta.changes !== 1) return json(409, {
+					error: "ya no está",
+					message: "El reto ya no está."
+				});
+				return json(200, action === "aceptar" ? {
+					ok: true,
+					room: r.sala
+				} : { ok: true });
+			}
+			return json(400, { error: "acción" });
+		}
+		case "/cuenta/amigos/resultado": {
+			const id = typeof body.id === "string" ? body.id : "";
+			const n = body.n;
+			if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > MAX_MATCHES_PER_CHALLENGE || typeof body.won !== "boolean") return json(400, { error: "datos" });
+			const r = await db.prepare("SELECT de, para, estado FROM retos WHERE id = ?").bind(id).first();
+			if (!r || r.estado !== "aceptado" || r.de !== uid && r.para !== uid) return json(404, { error: "no existe" });
+			const other = r.de === uid ? r.para : r.de;
+			await db.prepare("INSERT INTO partidas_amigos (reto, n, ganador, perdedor) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(id, n, body.won ? uid : other, body.won ? other : uid).run();
+			return json(200, { ok: true });
+		}
+	}
+	return json(404, { error: "no existe" });
+}
+/** Al borrar la cuenta: el perfil, las amistades, los bloqueos, los retos y las partidas entre amigos. */
+async function deleteFriends(db, uid) {
+	await db.prepare("DELETE FROM perfiles WHERE uid = ?").bind(uid).run();
+	await db.prepare("DELETE FROM amistades WHERE a = ? OR b = ?").bind(uid, uid).run();
+	await db.prepare("DELETE FROM bloqueos WHERE uid = ? OR otro = ?").bind(uid, uid).run();
+	await db.prepare("DELETE FROM retos WHERE de = ? OR para = ?").bind(uid, uid).run();
+	await db.prepare("DELETE FROM partidas_amigos WHERE ganador = ? OR perdedor = ?").bind(uid, uid).run();
+}
 // server/src/token.ts
 /**
 * Verificación de los tokens de Firebase Authentication, sin dependencias (WebCrypto, anda igual en Workers y en
@@ -906,7 +1265,8 @@ async function handoff(db, path, body, now, json) {
 *   POST   /cuenta          entrar: devuelve la cuenta; si no existe la crea con lo que tenía el celular
 *   POST   /cuenta/hechos   { facts, date, lessons } -> suma premios
 *   POST   /cuenta/compra   { kind, id } -> compra en la tienda
-*   DELETE /cuenta          borra la cuenta y todo lo guardado
+*   DELETE /cuenta          borra la cuenta y todo lo guardado (también lo de amigos)
+*   POST   /cuenta/amigos…  amigos y retos (server/src/amigos.ts)
 *
 * Regalo de la beta: mientras la variable REGALO_FUNDADOR del Worker no sea "no", cada cuenta recibe el mazo
 * Fundador al entrar o sincronizar. El día del lanzamiento se pone REGALO_FUNDADOR = no en el panel.
@@ -938,7 +1298,9 @@ var ready = /* @__PURE__ */ new WeakMap();
 function ensureSchema(db) {
 	let p = ready.get(db);
 	if (!p) {
-		p = db.prepare(SCHEMA).run().then(() => db.prepare(HANDOFF_SCHEMA).run());
+		p = db.prepare(SCHEMA).run().then(() => db.prepare(HANDOFF_SCHEMA).run()).then(async () => {
+			for (const sql of FRIENDS_SCHEMA) await db.prepare(sql).run();
+		});
 		ready.set(db, p);
 	}
 	return p;
@@ -1053,8 +1415,10 @@ async function route(request, env, origins, deps, origin, headers, json) {
 	if (path === "/cuenta" && request.method === "POST") return enter(db, uid, body, now, json, gifts);
 	if (path === "/cuenta" && request.method === "DELETE") {
 		await db.prepare("DELETE FROM cuentas WHERE uid = ?").bind(uid).run();
+		await deleteFriends(db, uid);
 		return json(200, { ok: true });
 	}
+	if ((path === "/cuenta/amigos" || path.startsWith("/cuenta/amigos/")) && request.method === "POST") return handleFriends(db, uid, path, body, now, json);
 	if (path === "/cuenta/hechos" && request.method === "POST") return facts(db, uid, body, now, json, gifts);
 	if (path === "/cuenta/compra" && request.method === "POST") return purchase(db, uid, body, now, json);
 	return json(404, { error: "no existe" });

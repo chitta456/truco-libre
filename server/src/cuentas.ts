@@ -9,7 +9,8 @@
  *   POST   /cuenta          entrar: devuelve la cuenta; si no existe la crea con lo que tenía el celular
  *   POST   /cuenta/hechos   { facts, date, lessons } -> suma premios
  *   POST   /cuenta/compra   { kind, id } -> compra en la tienda
- *   DELETE /cuenta          borra la cuenta y todo lo guardado
+ *   DELETE /cuenta          borra la cuenta y todo lo guardado (también lo de amigos)
+ *   POST   /cuenta/amigos…  amigos y retos (server/src/amigos.ts)
  *
  * Regalo de la beta: mientras la variable REGALO_FUNDADOR del Worker no sea "no", cada cuenta recibe el mazo
  * Fundador al entrar o sincronizar. El día del lanzamiento se pone REGALO_FUNDADOR = no en el panel.
@@ -19,6 +20,7 @@ import { applyFacts, cleanPass, cleanProgress, sanitizeFacts, type Progress } fr
 import { SEASONS } from '../../src/seasons';
 import { BETA_GIFT } from '../../src/seasons/t0-beta';
 import { START_COINS, buy, cleanInventory, findItem, forSale, grant, itemByKey, type ItemKind } from '../../src/shop';
+import { FRIENDS_SCHEMA, deleteFriends, handleFriends } from './amigos';
 import { googleKeys, verifyIdToken, type KeySource } from './token';
 import { HANDOFF_SCHEMA, handoff } from './traspaso';
 
@@ -37,6 +39,7 @@ const MAX_BODY = 64_000;
 export interface D1Statement {
   bind(...values: unknown[]): D1Statement;
   first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
   run(): Promise<{ meta: { changes: number } }>;
 }
 export interface D1 {
@@ -101,7 +104,10 @@ function ensureSchema(db: D1) {
     p = db
       .prepare(SCHEMA)
       .run()
-      .then(() => db.prepare(HANDOFF_SCHEMA).run());
+      .then(() => db.prepare(HANDOFF_SCHEMA).run())
+      .then(async () => {
+        for (const sql of FRIENDS_SCHEMA) await db.prepare(sql).run();
+      });
     ready.set(db, p);
   }
   return p;
@@ -233,8 +239,11 @@ async function route(
   if (path === '/cuenta' && request.method === 'POST') return enter(db, uid, body, now, json, gifts);
   if (path === '/cuenta' && request.method === 'DELETE') {
     await db.prepare('DELETE FROM cuentas WHERE uid = ?').bind(uid).run();
+    await deleteFriends(db, uid);
     return json(200, { ok: true });
   }
+  if ((path === '/cuenta/amigos' || path.startsWith('/cuenta/amigos/')) && request.method === 'POST')
+    return handleFriends(db, uid, path, body, now, json);
   if (path === '/cuenta/hechos' && request.method === 'POST') return facts(db, uid, body, now, json, gifts);
   if (path === '/cuenta/compra' && request.method === 'POST') return purchase(db, uid, body, now, json);
   return json(404, { error: 'no existe' });
