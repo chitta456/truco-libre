@@ -122,7 +122,7 @@ export function App() {
       <DorsoContext.Provider value={look.dorso}>
       <div className={`app ${inGame ? 'in-game' : ''}`}>
         {!inGame && <TopBar muted={sound.muted} onMute={toggleMute} onSettings={() => setShowSettings(true)} />}
-        {!inGame && !lobby && update.latest && <UpdateBanner version={update.latest} onLater={update.later} />}
+        {!inGame && !lobby && update.banner && <UpdateBanner banner={update.banner} onLater={update.later} />}
 
         {error && (
           <div className="error" role="alert" onClick={() => setError(null)}>

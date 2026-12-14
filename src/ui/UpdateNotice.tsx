@@ -13,13 +13,26 @@ function UpdateButton({ className }: { className: string }) {
   );
 }
 
-/** El cartelito que solo sugiere: hay una versión nueva, pero esta sigue andando entera. */
-export function UpdateBanner({ version, onLater }: { version: string; onLater: () => void }) {
+/** Para qué hace falta actualizar. */
+const whatFor = (why: Outdated) =>
+  why.red && why.api ? 'jugar en red y usar tu cuenta' : why.red ? 'jugar en red con tus amigos' : 'usar tu cuenta (monedas, compras y pase)';
+
+export type Banner = { kind: 'nueva'; version: string } | { kind: 'vieja'; why: Outdated };
+
+/**
+ * El cartelito de arriba del inicio. 'nueva': hay una versión más nueva y esta sigue andando entera (solo sugiere).
+ * 'vieja': esta ya no sirve para lo online; lo sin conexión (contra la compu, anotador, aprender) sigue abierto.
+ */
+export function UpdateBanner({ banner, onLater }: { banner: Banner; onLater: () => void }) {
   return (
-    <div className="update-banner" role="status">
-      <span>
-        Hay una versión nueva de Trucardo <small>({version})</small>
-      </span>
+    <div className={`update-banner${banner.kind === 'vieja' ? ' old' : ''}`} role="status">
+      {banner.kind === 'nueva' ? (
+        <span>
+          Hay una versión nueva de Trucardo <small>({banner.version})</small>
+        </span>
+      ) : (
+        <span>Actualizá Trucardo para {whatFor(banner.why)}.</span>
+      )}
       <UpdateButton className="update-banner-go" />
       <button type="button" className="update-banner-later" onClick={onLater} aria-label="Más tarde" title="Más tarde">
         ✕
@@ -30,8 +43,7 @@ export function UpdateBanner({ version, onLater }: { version: string; onLater: (
 
 /** El cartel "Hay una versión nueva" (como el de Clash Royale): actualizar o seguir sin lo online. */
 export function UpdateNotice({ why, onClose }: { why: Outdated; onClose: () => void }) {
-  const what =
-    why.red && why.api ? 'jugar en red y usar tu cuenta' : why.red ? 'jugar en red con tus amigos' : 'usar tu cuenta (monedas, compras y pase)';
+  const what = whatFor(why);
   return (
     <div className="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">
       <div className="modal-body update-notice">

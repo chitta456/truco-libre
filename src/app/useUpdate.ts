@@ -19,6 +19,8 @@ export function useUpdate() {
   const [notice, setNotice] = useState<Outdated | null>(null);
   /** Versión nueva para sugerir (null = ninguna o ya la dejó para después). */
   const [latest, setLatest] = useState<string | null>(null);
+  /** Cartelito de versión vieja cerrado (vuelve al abrir la app otra vez). */
+  const [oldHidden, setOldHidden] = useState(false);
   const ref = useRef(outdated);
   const shown = useRef(false);
   const last = useRef(0);
@@ -60,10 +62,22 @@ export function useUpdate() {
     ref,
     notice,
     close: () => setNotice(null),
-    /** Versión nueva para sugerir con el cartelito (si no hay que bloquear nada). */
-    latest: outdated.red || outdated.api ? null : latest,
-    /** "Más tarde": no vuelve a sugerir esa versión. */
+    /**
+     * El cartelito de arriba del inicio (lo sin conexión sigue abierto; pedido dic 2026: "las funciones offline, como
+     * el anotador, siempre te deje abrirlas, y las competitivas deban estar actualizadas"): 'vieja' = esta versión
+     * ya no sirve para lo online (why dice para qué); 'nueva' = hay una más nueva, solo se sugiere.
+     */
+    banner:
+      outdated.red || outdated.api
+        ? oldHidden || notice
+          ? null
+          : ({ kind: 'vieja', why: outdated } as const)
+        : latest
+          ? ({ kind: 'nueva', version: latest } as const)
+          : null,
+    /** ✕: la versión nueva no se vuelve a sugerir; el aviso de versión vieja, hasta la próxima vez que se abra. */
     later() {
+      if (ref.current.red || ref.current.api) return setOldHidden(true);
       if (latest) write('update', { later: latest });
       setLatest(null);
     },
