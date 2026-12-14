@@ -81,6 +81,7 @@ solo.
 | `.github/workflows/` | Las instrucciones del robot de GitHub |
 | `REGLAS.md` | El reglamento completo, como lo entiende el juego |
 | `PUBLICACION.md` | El plan para publicar, con casillas de lo hecho y lo que falta |
+| `LANZAMIENTO.md` | La regla de lanzamiento (web y app el mismo día, del mismo código) y la lista de pruebas antes de cada versión |
 | `PASES.md` | Cómo se arma una temporada del pase |
 | `CLAUDE.md` | Mis notas del proyecto (decisiones, cómo funciona cada parte) |
 

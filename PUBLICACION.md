@@ -131,6 +131,10 @@ relativas (`base: './'`), así que anda tal cual.
 
 ## Etapa 3. Lanzamiento en Android
 
+REGLA (14/12/2026): web y app del mismo código, la app aprobada en Play antes, y las dos salen el mismo día, después
+de la lista de pruebas de LANZAMIENTO.md. Vale para este lanzamiento y para cada versión siguiente.
+
+- [ ] Prender "Publicación administrada" en Play Console (lo aprobado queda esperando hasta tocar Publicar).
 - [ ] Pedir acceso a producción (después de los 14 días), revisión de Google (días).
 - [ ] Países: Argentina, Uruguay y Paraguay seguro; el resto se puede abrir igual (está en español).
 - [ ] Lanzamiento escalonado (porcentaje de usuarios) para cortar si aparece un error grave.

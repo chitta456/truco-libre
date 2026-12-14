@@ -25,6 +25,15 @@ MAPA.md (12/12/2026, pedido del usuario: "no sé casi nada de programación… m
 en lenguaje simple de piezas, servicios, carpetas y glosario. Actualizarlo si cambia una pieza grande. Al terminar
 algo, explicarle en 1–2 líneas qué se tocó y por qué.
 
+## REGLA DE LANZAMIENTO (14/12/2026, permanente; detalle y lista de pruebas en LANZAMIENTO.md)
+Usuario: "probar todo antes de cualquier lanzamiento… compatible web y app… ya tener la app aprobada en Play Store
+para lanzar todo el mismo día… iguales, compatibles al 100% y que no den problemas". O sea: web y app salen del MISMO
+commit; nada nuevo del juego sale en trucardo.com.ar hasta que la versión de Android de ese commit esté aprobada en
+Play, y ese día salen las dos; antes se corre la lista de LANZAMIENTO.md completa. Como hoy cada push a main publica
+la web sola: NO subir a main cambios del juego (código en src/, public/, server/) hasta que el usuario apruebe la
+forma de trabajar (propuesta: rama dev + web de prueba; ver LANZAMIENTO.md). Documentos sí. Anotar cada versión
+lanzada en la tabla de LANZAMIENTO.md.
+
 ## Decisiones clave (cerradas)
 - Bazas como truco normal (sale el ganador). Sin flor.
 - Envido: se declaran tantos y se verifican al final con las cartas efectivamente tiradas. El rival puede "robar" cartas.
