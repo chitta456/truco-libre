@@ -1,17 +1,18 @@
-name: Publicar en GitHub Pages
+name: Web y pruebas
 
+# En las dos ramas: pruebas + build. Solo en main (lo lanzado) publica trucardo.com.ar.
+# La web de prueba (github.io) sale de dev con pages-prueba.yml, después de esta.
+# Regla de lanzamiento (LANZAMIENTO.md): a main se pasa solo el día que la versión de Android está aprobada en Play.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: web-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -33,21 +34,9 @@ jobs:
         env:
           # Dirección del servidor de reportes (secret del repo; vacío = sin botón de reportes).
           VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist
       - name: Publicar en Cloudflare Pages (trucardo.com.ar)
-        if: env.CLOUDFLARE_API_TOKEN != ''
+        if: env.CLOUDFLARE_API_TOKEN != '' && github.ref == 'refs/heads/main'
         run: |
           npx --yes wrangler@4 pages project create trucardo --production-branch=main || true
           npx --yes wrangler@4 pages deploy dist --project-name=trucardo --branch=main --commit-dirty=true
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

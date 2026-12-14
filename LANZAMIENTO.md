@@ -29,8 +29,11 @@ Todo con el commit que se va a lanzar.
       "actualizá la app" y hay que decirlo en el anuncio.
 - [ ] Partida en red web (PC) contra el APK de ese commit, de ida y de vuelta (cada uno crea la sala), 1 contra 1 y
       en equipos.
-- [ ] Servidor: si cambió `server/worker.js`, se pega ANTES de lanzar y se prueba con la app anterior (la de Play) y
-      con la nueva: entrar con Google, sumar monedas, comprar en la tienda, pase.
+- [ ] Servidor: si cambió `server/worker.js`, tiene que aceptar lo que mandan la app anterior y la nueva (pruebas
+      automáticas del servidor con lo que manda cada una). Se pega el día del lanzamiento, después de publicar en
+      Play, y enseguida se prueba con las dos: entrar con Google, sumar monedas, comprar en la tienda, pase.
+      Pendiente: un servidor de prueba aparte (otro Worker con su base) para probar estos cambios antes con la web
+      y el APK de prueba; hoy la versión de desarrollador usa el servidor de verdad.
 - [ ] Guardado: abrir la versión nueva con lo guardado por la anterior (web y app): no se pierde nada.
 
 **A mano, en celulares de verdad**:
@@ -42,24 +45,42 @@ Todo con el commit que se va a lanzar.
 
 ## El día del lanzamiento (orden)
 
-1. Si cambió el servidor: pegar el worker.js nuevo (acepta las dos versiones).
-2. Play: publicar la versión aprobada (con "Publicación administrada" prendida, Play la deja aprobada y esperando
+1. Play: publicar la versión aprobada (con "Publicación administrada" prendida, Play la deja aprobada y esperando
    hasta que tocás Publicar).
-3. Web: pasar ese mismo commit a `main` (se publica sola en trucardo.com.ar en ~2 minutos).
+2. Web: pasar ese mismo commit a `main` (se publica sola en trucardo.com.ar en ~2 minutos).
+3. Si cambió el servidor: pegar el worker.js nuevo (tiene que aceptar las dos versiones; si la nueva no es
+   compatible, desde ahí las apps viejas muestran el cartel "actualizá la app").
 4. Revisar que trucardo.com.ar muestre el commit nuevo (sale en los reportes) y que la app de Play se actualice.
 5. Mirar los reportes las 48 h siguientes.
 
 Si algo sale mal: la web se puede volver atrás en minutos (volver `main` al lanzamiento anterior). Play NO se puede
 volver atrás: solo subiendo otra versión con número más alto (y otra revisión). Por eso se prueba antes.
 
-## Cómo se trabaja entre lanzamientos (PROPUESTO, falta el OK de Adriano)
+## Cómo se trabaja entre lanzamientos (aprobado por Adriano el 14/12/2026)
 
-- `dev`: rama de trabajo de todos los días. Cada cambio va ahí y sale solo en la **versión de prueba**: el APK de
-  prueba (link fijo de siempre) y una web de prueba (propuesta: https://chitta456.github.io/truco-libre/, que ya
-  tiene el login y el servidor configurados).
-- `main`: lo lanzado. trucardo.com.ar se publica solo desde `main`, y a `main` solo se pasa el día del lanzamiento.
-- Lanzamiento: se marca el commit de `dev` con una etiqueta (`v0.2.0`), GitHub arma el AAB de ese commit, se sube a
-  Play, se espera la aprobación y ese día `main` pasa a ese mismo commit.
+Adriano: "me parece bien, sería como una web / app de desarrollador, para hacer pruebas".
+
+- **`dev`** = rama de trabajo de todos los días. Cada cambio sale solo en la **versión de desarrollador**:
+  - web de prueba: https://chitta456.github.io/truco-libre/ (`pages-prueba.yml`, después de que pasan las pruebas);
+  - app de prueba: el APK del link fijo de siempre
+    (https://github.com/chitta456/truco-libre/releases/download/prueba/truco-libre-prueba.apk) y, en la misma
+    corrida de "App de Android", el AAB firmado para Play (artifact `trucardo-aab-play`).
+- **`main`** = lo lanzado. trucardo.com.ar se publica solo desde `main` ("Web y pruebas"). A `main` solo se pasa el
+  día del lanzamiento, y siempre un commit que ya está en `dev` (avance directo, sin cambios propios).
+- Lanzar una versión:
+  1. Elegir el commit de `dev` y correr la lista de pruebas de arriba con la web de prueba y el APK de ese commit.
+  2. Bajar el AAB de la corrida de "App de Android" de ese commit y subirlo a Play. Esperar la aprobación.
+  3. El día del lanzamiento (orden de arriba): `git push origin <commit>:main` publica la web; en Play, Publicar.
+  4. Anotar la versión en la tabla de abajo.
+- Lo que solo cambia documentos o la configuración de GitHub puede ir directo a `main` (no cambia el juego).
+
+## Cartel "actualizá la app"
+
+Cuando una versión nueva no es compatible con la anterior (cambió `NET_VERSION`, el juego en red, o `API_VERSION`,
+lo que la app habla con el servidor), la app vieja muestra un cartel pidiendo actualizar para jugar en red y usar la
+cuenta; lo que es sin conexión sigue andando. La app pregunta las versiones vigentes al servidor (GET /version de
+api.trucardo.com.ar, sale del worker.js), así que el cartel aparece en las apps viejas cuando se pega el worker.js de
+la versión nueva: el día del lanzamiento, DESPUÉS de publicar en Play (si no, el botón Actualizar no encuentra nada).
 
 ## Versiones lanzadas
 

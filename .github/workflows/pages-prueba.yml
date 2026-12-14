@@ -1,0 +1,54 @@
+name: Web de prueba (github.io)
+
+# La web de desarrollador: https://chitta456.github.io/truco-libre/ con lo último de la rama dev.
+# Corre cuando "Web y pruebas" termina bien en dev. Va con workflow_run porque así corre desde main, la rama que
+# GitHub deja publicar en Pages; arma la web con el commit de dev que pasó las pruebas.
+on:
+  workflow_run:
+    workflows: ['Web y pruebas']
+    types: [completed]
+    branches: [dev]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-prueba
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
+          # El commit va en los reportes (en workflow_run GITHUB_SHA es el de main).
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

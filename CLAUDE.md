@@ -29,10 +29,12 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
 Usuario: "probar todo antes de cualquier lanzamiento… compatible web y app… ya tener la app aprobada en Play Store
 para lanzar todo el mismo día… iguales, compatibles al 100% y que no den problemas". O sea: web y app salen del MISMO
 commit; nada nuevo del juego sale en trucardo.com.ar hasta que la versión de Android de ese commit esté aprobada en
-Play, y ese día salen las dos; antes se corre la lista de LANZAMIENTO.md completa. Como hoy cada push a main publica
-la web sola: NO subir a main cambios del juego (código en src/, public/, server/) hasta que el usuario apruebe la
-forma de trabajar (propuesta: rama dev + web de prueba; ver LANZAMIENTO.md). Documentos sí. Anotar cada versión
-lanzada en la tabla de LANZAMIENTO.md.
+Play, y ese día salen las dos; antes se corre la lista de LANZAMIENTO.md completa. Forma de trabajar (aprobada 14/12/2026, "una web / app de
+desarrollador, para hacer pruebas"): TODO cambio del juego va a la rama `dev` (web de prueba github.io + APK de
+prueba + AAB); `main` = lo lanzado (trucardo.com.ar) y solo avanza el día del lanzamiento a un commit de dev. A main
+directo solo documentos o configuración de GitHub. Anotar cada versión lanzada en la tabla de LANZAMIENTO.md. Pedido
+en el mismo mensaje: cartel tipo Clash Royale "actualizá la app" para lo online cuando la versión nueva no sea
+compatible.
 
 ## Decisiones clave (cerradas)
 - Bazas como truco normal (sale el ganador). Sin flor.
@@ -328,7 +330,9 @@ Diseño de cartas básico al principio.
   Firebase + https://trucardo.com.ar/ en las URIs de redirección del cliente web de Google + worker.js nuevo pegado
   (pasos dados al usuario el 12/12/2026; CONFIRMADO: entró con Google en trucardo.com.ar desde el iPhone y le llegó
   el regalo Fundador). Ojo: cada dirección tiene su propio guardado local (en trucardo.com.ar el nombre arrancó vacío;
-  lo de la cuenta sí se trae). Pendiente: que github.io avise "nos mudamos" o redirija.
+  lo de la cuenta sí se trae). Desde el 14/12/2026 github.io es la WEB DE PRUEBA (rama dev, pages-prueba.yml por
+  workflow_run, porque Pages solo deja publicar desde main); trucardo.com.ar sale solo de main (deploy.yml "Web y
+  pruebas", que en dev solo prueba y arma).
 - Revisión diaria de reportes (pedido 12/12/2026): tarea programada "Revisar reportes de Trucardo"
   (trig_018zKGo11CwiKe81udsPHMfJ, 19:34 hora argentina, en esta sesión): leer en Gmail los mails de los reportes,
   avisar SOLO si hay que cambiar algo o decidir; "nunca cambies nada sin consultar"; no marcar/mover/borrar mails.

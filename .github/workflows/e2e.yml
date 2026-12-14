@@ -4,14 +4,14 @@ name: Prueba completa en el navegador
 # No frena la publicación: si falla, avisa con la cruz roja en el commit.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: e2e
+  group: e2e-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

@@ -5,9 +5,10 @@ import react from '@vitejs/plugin-react';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
-/** Commit del build (en GitHub Actions viene en GITHUB_SHA), para saber de qué versión es un reporte. */
+/** Commit del build (en GitHub Actions viene en GITHUB_SHA; en la web de prueba, BUILD_SHA), para saber de qué versión es un reporte. */
 function buildId(): string {
-  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7);
+  const sha = process.env.BUILD_SHA || process.env.GITHUB_SHA;
+  if (sha) return sha.slice(0, 7);
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
   } catch {

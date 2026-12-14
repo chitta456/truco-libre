@@ -1,8 +1,10 @@
 name: App de Android
 
+# Sale de dev: el APK de prueba (link fijo) es la app de desarrollador. El AAB para Play se baja de la corrida
+# del commit de dev que se va a lanzar (ver LANZAMIENTO.md).
 on:
   push:
-    branches: [main]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
