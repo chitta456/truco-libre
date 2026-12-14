@@ -116,7 +116,13 @@ Diseño de cartas básico al principio.
   .github/workflows/android.yml: APK de prueba (artifact) en cada push; AAB firmado (artifact "trucardo-aab-play")
   si están los secrets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD (alias por defecto "upload" y la misma
   contraseña para la clave; ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD solo si se cambia de clave); VERSION_CODE =
-  run_number. Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
+  run_number. Primera subida a Play: versionCode 50 = commit 5d509db (14/12/2026, prueba cerrada en revisión). La app
+  trae el juego ADENTRO (webDir dist, sin server.url): queda fija hasta subir otra; la web y el APK de prueba sí se
+  actualizan en cada push. Compatibilidad con versiones viejas de Play: no subir NET_VERSION ni cambiar la forma del
+  estado de partida sin subir otra versión a Play; el Worker (se actualiza solo cuando el usuario pega worker.js)
+  tiene que seguir aceptando lo que mandan las apps viejas; temporadas nuevas del pase van en la app (la vieja no
+  las conoce). No hay versión mínima ni aviso de "actualizá la app" (el rechazo por NET_VERSION dice "recarguen la
+  página"). Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
   Clave de subida de Play (upload key) creada el 14/12/2026 en el contenedor y entregada al usuario (PKCS12, alias
   upload, vence 2054, CN=Trucardo; SHA-1 40:FB:F8:B8:E0:0F:A5:76:3A:7C:C5:F9:4D:0E:E8:02:0F:ED:21:92). NUNCA va al
   repo (.gitignore: *.jks); la guarda el usuario. Play firma con su propia clave (Play App Signing): para el login con
