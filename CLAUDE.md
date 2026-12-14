@@ -113,8 +113,15 @@ Diseño de cartas básico al principio.
   "atrás" cierra la última .modal/.sheet-backdrop (les hace click), en la partida abre el menú, en la sala pregunta,
   si no vuelve en el historial y en el inicio minimiza. Íconos/splash renderizados desde public/icon.svg (primer plano
   = las dos cartas al 70%, fondo = paño; splash sobre madera #3A2416). SystemBars style DARK (íconos claros).
-  .github/workflows/android.yml: APK de prueba (artifact) en cada push; AAB firmado si están los secrets
-  ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD/ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD; VERSION_CODE = run_number.
+  .github/workflows/android.yml: APK de prueba (artifact) en cada push; AAB firmado (artifact "trucardo-aab-play")
+  si están los secrets ANDROID_KEYSTORE_BASE64 + ANDROID_KEYSTORE_PASSWORD (alias por defecto "upload" y la misma
+  contraseña para la clave; ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD solo si se cambia de clave); VERSION_CODE =
+  run_number. Release sin minificar (minifyEnabled false, igual que el APK de prueba; R8 sin probar en un celular).
+  Clave de subida de Play (upload key) creada el 14/12/2026 en el contenedor y entregada al usuario (PKCS12, alias
+  upload, vence 2054, CN=Trucardo; SHA-1 40:FB:F8:B8:E0:0F:A5:76:3A:7C:C5:F9:4D:0E:E8:02:0F:ED:21:92). NUNCA va al
+  repo (.gitignore: *.jks); la guarda el usuario. Play firma con su propia clave (Play App Signing): para el login con
+  Google en la app de Play hay que agregar en Firebase el SHA-1 de "Certificado de la clave de firma de apps" (Play
+  Console > Integridad de la app); si se pierde la de subida, se pide cambiarla ahí.
   APK de prueba con link fijo (pedido dic 2026, el usuario no podía bajar el artifact desde el iPhone):
   https://github.com/chitta456/truco-libre/releases/download/prueba/truco-libre-prueba.apk (release "prueba",
   prerelease, se pisa en cada push; deja de ser público si el repo pasa a privado: entonces servirlo desde la web).

@@ -2,3 +2,8 @@ node_modules
 dist
 *.log
 .DS_Store
+
+# Claves de firma de Play: NUNCA al repo (el debug-prueba.keystore sí va, no es secreto).
+*.jks
+*.jks.base64.txt
+upload*.keystore

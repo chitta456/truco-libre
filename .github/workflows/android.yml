@@ -68,13 +68,16 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Alcanzan dos secrets: la clave de subida de Trucardo usa el alias "upload" y la misma contraseña para el
+          # archivo y la clave (los otros dos secrets solo hacen falta si algún día se usa otra clave).
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'upload' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks" ./gradlew bundleRelease --no-daemon
       - uses: actions/upload-artifact@v7
         if: env.HAS_KEY == 'true'
         with:
-          name: truco-libre-aab
+          # Para Play Console (prueba cerrada): Actions > "App de Android" > la última corrida > Artifacts.
+          name: trucardo-aab-play
           path: android/app/build/outputs/bundle/release/app-release.aab

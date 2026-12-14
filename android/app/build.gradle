@@ -49,7 +49,9 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            minifyEnabled true
+            // Sin minificar, igual que el APK de prueba (R8 puede romper plugins que usan reflexión y acá no hay cómo
+            // probar la versión de Play antes de subirla). La app es una WebView: casi no cambia el tamaño.
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (keystore) signingConfig signingConfigs.release
         }

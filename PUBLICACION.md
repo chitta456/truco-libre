@@ -46,7 +46,12 @@ relativas (`base: './'`), así que anda tal cual.
 - [x] Guardado en Preferences (el sistema puede borrar el localStorage de la WebView).
 - [ ] Links de invitación que abran la app (App Links, necesita el dominio) o, mientras tanto, compartir el código.
 - [ ] Compilar en GitHub Actions (.github/workflows/android.yml): el APK de prueba ya sale en cada push; el AAB firmado
-      sale cuando estén los secrets ANDROID_KEYSTORE_BASE64/_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. AAB firmado, apuntando a **Android 16 (API 36)**, que es lo que pide Google Play
+      sale cuando estén los secrets ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD (clave de subida creada el
+      14/12/2026; la guarda el usuario, nunca en el repo). Se baja de Actions > "App de Android" > Artifacts >
+      trucardo-aab-play.
+  - [ ] El usuario: guardar la clave de subida en dos lugares y cargar los 2 secrets en GitHub.
+  - [ ] Después de subir el primer AAB: copiar el SHA-1 de "Certificado de la clave de firma de apps" (Play Console >
+        Integridad de la app) a Firebase (app Android com.trucardo.app), si no el login con Google falla en la app de Play. AAB firmado, apuntando a **Android 16 (API 36)**, que es lo que pide Google Play
       desde el 31/08/2026 para apps nuevas. La clave de firma (upload key) va en los secrets de GitHub y con una
       copia guardada aparte: si se pierde, hay que pedirle a Google que la cambie.
 
