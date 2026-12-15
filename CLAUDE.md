@@ -335,9 +335,14 @@ Diseño de cartas básico al principio.
   nuevo aunque se repita una carta. prefers-reduced-motion: sin reparto ni vuelta. El aro de consejos usa translate
   (no transform) para no pisar el reparto. Equipos: siguen las cartas boca abajo en cada lugar (.slot-back).
   Quedaron para más adelante: C (en red el rival ve tu dorso) y D (mazo en la mesa). Se sacaron el contador de manos y el panel Bets (historial chico).
-  Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero). Pedido 12/12/2026 (pulgar
-  derecho): la fila va AL REVÉS (lo primero a la derecha, Falta a la izquierda: buttons.reverse() en ActionButtons) y
-  "Al mazo" es MazoButton, chico en la cabecera al lado del ☰, con segundo toque en 3 s ("¿Al mazo?"); 1v1 y equipos. Animaciones CSS:
+  Botones cortos (Truco/Retruco/Vale 4, Envido, Real, Falta N, Quiero, No quiero). Orden (Adriano 14/12/2026, "La 2";
+  en dev): de izquierda a derecha Flor · Quiero · No quiero · Tengo N · Mentir · Son buenas · Envido · Real · Falta ·
+  Truco (Truco siempre a la derecha; antes la fila iba al revés y el envido se leía Falta · Real · Envido). "Al mazo"
+  (Adriano 14/12/2026, "Sí, así", por un reporte: estaba pegado a Truco): MazoButton a la izquierda del pie de la mano
+  (CardsPanel prop mazo; en elección libre, .pool-foot abajo del pozo) y pregunta "¿Te vas al mazo?" Sí / No (portal a
+  body, .modal.update-modal; en equipos agrega "Se van si tus compañeros también quieren"). Con Señas y Tantos en
+  celulares de ≤420px el botón del mazo queda solo con el dorso y el número (.deck-word oculto); el pie puede pasar a dos
+  renglones antes que cortar un botón. Acostado, el pie queda al lado de la fila de botones (la pregunta lo cubre). Animaciones CSS:
   cartas que llegan a la mesa desde cada lado, reparto, globos de cantos (useBubbles con eventsBetween), fósforos,
   puntos. CardView: cartas grandes (mesa/mano) en SVG con 2 estilos por CardStyleContext: 'dibujado' (naipe español:
   pintas por número, marco cortado según el palo, figuras propias sota/caballo/rey) y 'moderno'; las chicas (mazo y

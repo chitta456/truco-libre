@@ -47,8 +47,9 @@ jobs:
           npx vite build -c e2e/amigos-server.config.ts
           PORT=8788 ORIGINS=http://localhost:4174 node /tmp/amigos-server/amigos-server.mjs > /tmp/amigos-srv.log 2>&1 &
           VITE_TEST_AUTH=1 VITE_FEEDBACK_URL=http://localhost:8788 VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 npx vite build --outDir /tmp/e2e-amigos
-          npx vite preview --outDir /tmp/e2e-amigos --port 4174 --strictPort > /tmp/preview-amigos.log 2>&1 &
+          npx vite preview --bypass-lock --outDir /tmp/e2e-amigos --port 4174 --strictPort > /tmp/preview-amigos.log 2>&1 &
           for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:4174/ && curl -s -o /dev/null http://localhost:8788/version && break; sleep 1; done
+          curl -sf -o /dev/null http://localhost:4174/ && curl -sf -o /dev/null http://localhost:8788/version || { cat /tmp/preview-amigos.log /tmp/amigos-srv.log; exit 1; }
       - run: node e2e/amigos.cjs
         env:
           BASE: http://localhost:4174/

@@ -212,6 +212,7 @@ export function TeamView(props: Props) {
         onCard={(id) => (!prefs.confirmPlay || selected === id ? play(id) : setSelected(id))}
         onConfirm={() => selected && play(selected)}
         onCancel={() => setSelected(null)}
+        mazo={canMazo(s, me) && !mazoAsked(s, me) ? <MazoButton key={h.number} team onMazo={() => dispatch(me, { type: 'mazo' })} /> : null}
         extra={
           canSign || canAsk(s, me) ? (
             <>
@@ -518,7 +519,6 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, ready 
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        {canMazo(s, me) && !mazoAsked(s, me) && <MazoButton key={key} onMazo={() => dispatch(me, { type: 'mazo' })} />}
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>

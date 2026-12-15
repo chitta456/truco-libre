@@ -73,6 +73,32 @@ async function leaveGame(p) {
     const p = await fresh(browser, 'solo');
     await openCompu(p);
     check('1v1: arranca la partida', (await p.locator('.game').count()) > 0);
+    // Botones en orden de lectura (Adriano, "La 2"): Quiero/No quiero a la izquierda, Envido · Real · Falta, Truco a la derecha.
+    await p.locator('.hand-foot .mazo-btn').waitFor({ timeout: 15000 }).catch(() => {});
+    const labels = (await p.locator('.actions .buttons .btn').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const at = (re) => labels.findIndex((t) => re.test(t));
+    const env = [/^Envido$/, /^Real$/, /^Falta/].map(at).filter((i) => i >= 0);
+    const tr = at(/^(Truco|Retruco|Vale 4)$/);
+    check(
+      '1v1: botones en orden de lectura',
+      env.every((v, i) => i === 0 || v > env[i - 1]) && (tr < 0 || tr === labels.length - 1) && (at(/^Quiero$/) <= 0),
+      labels.join(' · '),
+    );
+    // "Al mazo" abajo a la izquierda y con pregunta (Adriano, "Sí, así").
+    const mazo = p.locator('.hand-foot .mazo-btn');
+    check('1v1: "Al mazo" al pie de la mano, no en la cabecera', (await mazo.count()) === 1 && (await p.locator('.turn-head .mazo-btn, .actions .mazo-btn').count()) === 0);
+    const hand0 = (await get(p, 'game'))?.hand.number;
+    await mazo.click();
+    const ask = p.getByRole('alertdialog', { name: '¿Te vas al mazo?' });
+    check('1v1: "Al mazo" pregunta antes', (await ask.count()) === 1);
+    await ask.getByRole('button', { name: 'No', exact: true }).click();
+    await sleep(300);
+    check('1v1: "No" sigue la mano', (await ask.count()) === 0 && (await get(p, 'game'))?.hand.phase !== 'over' && (await mazo.count()) === 1);
+    await mazo.click();
+    await ask.getByRole('button', { name: 'Sí', exact: true }).click();
+    let afterMazo = null;
+    for (let i = 0; i < 20 && afterMazo?.hand.phase !== 'over'; i++) { await sleep(200); afterMazo = await get(p, 'game'); }
+    check('1v1: "Sí" se va al mazo', afterMazo?.hand.number === hand0 && afterMazo?.hand.phase === 'over');
     await play(p, 10);
     const before = await get(p, 'game');
     check('1v1: se guarda la partida', !!before && !!before.hand);

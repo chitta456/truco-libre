@@ -26,6 +26,7 @@ import {
   type TrucoLevel,
 } from '../engine';
 import { useEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { eventsBetween, type GameEvent } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
@@ -205,6 +206,10 @@ export function GameView(props: Props) {
     onConfirm: () => selected && act(selected),
     onCancel: () => setSelected(null),
     hint: hint?.type === 'play' ? hint.card : null,
+    mazo:
+      a !== null && av?.mazo && s.hand.phase !== 'over' ? (
+        <MazoButton key={s.hand.number} onMazo={() => dispatch(a, { type: 'mazo' })} hinted={hint?.type === 'mazo'} />
+      ) : null,
   };
 
   return (
@@ -439,7 +444,6 @@ function TurnPanel(props: PanelProps) {
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
-        {a !== null && av?.mazo && <MazoButton key={key} onMazo={() => dispatch(a, { type: 'mazo' })} hinted={hint?.type === 'mazo'} />}
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>
@@ -491,30 +495,50 @@ function sameAction(a: Action | null | undefined, b: Action): boolean {
 }
 
 /**
- * "Al mazo" (dic 2026, pedido del usuario: con el pulgar derecho se tocaba sin querer): chico, arriba a la izquierda
- * al lado del menú, y pide un segundo toque en 3 s para confirmar.
+ * "Al mazo". Pedido 14/12/2026 (reporte: estaba pegado a Truco y se tocaba sin querer; Adriano: "Sí, así"): va abajo a
+ * la izquierda, en el pie de la mano, lejos de los demás botones, y antes de irte pregunta "¿Te vas al mazo?" Sí / No.
+ * En equipos es proponerlo: se van si los compañeros también quieren.
  */
-export function MazoButton({ onMazo, hinted }: { onMazo: () => void; hinted?: boolean }) {
-  const [armed, setArmed] = useState(false);
-  useEffect(() => {
-    if (!armed) return;
-    const t = setTimeout(() => setArmed(false), 3000);
-    return () => clearTimeout(t);
-  }, [armed]);
+export function MazoButton({ onMazo, hinted, team }: { onMazo: () => void; hinted?: boolean; team?: boolean }) {
+  const [asking, setAsking] = useState(false);
   return (
-    <button
-      type="button"
-      className={`btn btn-mazo mazo-mini${armed ? ' armed' : ''}${hinted ? ' hinted' : ''}`}
-      onClick={() => (armed ? onMazo() : setArmed(true))}
-    >
-      {armed ? '¿Al mazo?' : 'Al mazo'}
-    </button>
+    <>
+      <button type="button" className={`deck-btn mazo-btn${hinted ? ' hinted' : ''}`} onClick={() => setAsking(true)}>
+        Al mazo
+      </button>
+      {asking &&
+        createPortal(
+          <div className="modal update-modal" onClick={(e) => e.target === e.currentTarget && setAsking(false)}>
+            <div className="update-notice mazo-ask" role="alertdialog" aria-modal="true" aria-labelledby="mazo-ask-title">
+              <h2 id="mazo-ask-title">¿Te vas al mazo?</h2>
+              {team && <p>Se van si tus compañeros también quieren.</p>}
+              <div className="mazo-ask-buttons">
+                <button
+                  type="button"
+                  className="btn btn-no"
+                  onClick={() => {
+                    setAsking(false);
+                    onMazo();
+                  }}
+                >
+                  Sí
+                </button>
+                <button type="button" className="btn btn-mazo" onClick={() => setAsking(false)}>
+                  No
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
 /**
- * Botones de lo que se puede hacer (sin "Al mazo", que va en la cabecera: MazoButton). Van de derecha a izquierda
- * (pedido dic 2026): lo primero queda al lado del pulgar derecho y lo más fuerte (falta envido) lejos. Truco normal (mine = tus tantos): "Tengo N" dice la verdad; "Mentir" deja elegir
+ * Botones de lo que se puede hacer (sin "Al mazo", que va al pie de la mano: MazoButton). Orden de lectura (Adriano,
+ * 14/12/2026, "La 2"): Quiero y No quiero primero a la izquierda, el envido como se lee (Envido · Real · Falta) y Truco
+ * siempre a la derecha, bajo el pulgar. Truco normal (mine = tus tantos): "Tengo N" dice la verdad; "Mentir" deja elegir
  * otro número (si ganás con una mentira, al mostrar perdés el envido, pero le da información falsa al rival para el truco).
  */
 export function ActionButtons({
@@ -563,18 +587,6 @@ export function ActionButtons({
         Flor
       </button>,
     );
-  for (const n of normal ? declare : [])
-    buttons.push(
-      <button key="d" className={`btn btn-yes${hl({ type: 'declare', points: n })}`} onClick={go({ type: 'declare', points: n })}>
-        Tengo {n}
-      </button>,
-    );
-  if (lies.length > 0)
-    buttons.push(
-      <button key="lie" className="btn btn-lie" onClick={() => setLying(true)}>
-        Mentir
-      </button>,
-    );
   if (av.quiero)
     buttons.push(
       <button key="q" className={`btn btn-yes${hl({ type: 'quiero' })}`} onClick={go({ type: 'quiero' })}>
@@ -585,6 +597,18 @@ export function ActionButtons({
     buttons.push(
       <button key="nq" className={`btn btn-no${hl({ type: 'noQuiero' })}`} onClick={go({ type: 'noQuiero' })}>
         No quiero
+      </button>,
+    );
+  for (const n of normal ? declare : [])
+    buttons.push(
+      <button key="d" className={`btn btn-yes${hl({ type: 'declare', points: n })}`} onClick={go({ type: 'declare', points: n })}>
+        Tengo {n}
+      </button>,
+    );
+  if (lies.length > 0)
+    buttons.push(
+      <button key="lie" className="btn btn-lie" onClick={() => setLying(true)}>
+        Mentir
       </button>,
     );
   if (av.sonBuenas)
@@ -599,12 +623,6 @@ export function ActionButtons({
         No llego
       </button>,
     );
-  if (av.truco)
-    buttons.push(
-      <button key="t" className={`btn btn-truco${hl({ type: 'truco' })}`} onClick={go({ type: 'truco' })}>
-        {TRUCO_SHORT[av.truco]}
-      </button>,
-    );
   for (const c of av.envido) {
     buttons.push(
       <button key={c} className={`btn btn-envido${hl({ type: 'envido', call: c })}`} onClick={go({ type: 'envido', call: c })}>
@@ -613,7 +631,12 @@ export function ActionButtons({
       </button>,
     );
   }
-  buttons.reverse();
+  if (av.truco)
+    buttons.push(
+      <button key="t" className={`btn btn-truco${hl({ type: 'truco' })}`} onClick={go({ type: 'truco' })}>
+        {TRUCO_SHORT[av.truco]}
+      </button>,
+    );
 
   return (
     <div className="actions">
@@ -713,6 +736,8 @@ interface PoolProps {
   onConfirm: () => void;
   onCancel: () => void;
   hint?: CardId | null;
+  /** "Al mazo" (abajo a la izquierda), si ahora se puede. */
+  mazo: ReactElement | null;
 }
 
 function OrderSeg({ prefs, onPrefs, label }: { prefs: UiPrefs; onPrefs: (p: UiPrefs) => void; label: string }) {
@@ -743,7 +768,7 @@ function ConfirmBar({ verb = 'Tirar', selected, onConfirm, onCancel }: { verb?: 
 }
 
 /** Elección libre: las 40 cartas a la vista. */
-function Pool({ s, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel }: PoolProps) {
+function Pool({ s, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel, mazo }: PoolProps) {
   const h = s.hand;
   const byPower = prefs.poolOrder === 'fuerza';
   const selectable = new Set<CardId>([...(av?.playableCards ?? []), ...(av?.completableCards ?? [])]);
@@ -786,6 +811,7 @@ function Pool({ s, prefs, onPrefs, av, selected, onCard, onConfirm, onCancel }: 
           })}
         </div>
       </div>
+      {mazo && <div className="pool-foot">{mazo}</div>}
     </section>
   );
 }
@@ -847,6 +873,7 @@ function HandPanel(props: PoolProps) {
       onCancel={onCancel}
       hint={props.hint}
       round={s.hand.number}
+      mazo={props.mazo}
     />
   );
 }
@@ -866,6 +893,8 @@ export interface CardsPanelProps {
   onCancel: () => void;
   /** Botones extra al pie (señas). */
   extra?: ReactElement | null;
+  /** "Al mazo", a la izquierda del pie (lejos de los botones de cantar). */
+  mazo?: ReactElement | null;
   /** Carta sugerida (consejos y lecciones). */
   hint?: CardId | null;
   /** Número de mano: con otra mano las cartas se vuelven a repartir aunque repita alguna. */
@@ -904,6 +933,7 @@ export function CardsPanel(props: CardsPanelProps) {
         <ConfirmBar selected={selected} onConfirm={onConfirm} onCancel={onCancel} />
       ) : (
         <div className="hand-foot">
+          {props.mazo}
           {dealt.length > 0 && (
             <span className="hand-info">
               Envido <b>{envidoOf(dealt)}</b>
@@ -917,9 +947,9 @@ export function CardsPanel(props: CardsPanelProps) {
           )}
           {extra}
           {!visible && (
-            <button type="button" className="deck-btn" onClick={() => setDeckOpen(true)}>
+            <button type="button" className="deck-btn" onClick={() => setDeckOpen(true)} aria-label={`Ver el mazo (${pool.length})`}>
               <CardBack />
-              Mazo <b>{pool.length}</b>
+              <span className="deck-word">Mazo</span> <b>{pool.length}</b>
             </button>
           )}
         </div>
