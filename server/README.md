@@ -39,6 +39,29 @@ Un solo Worker atiende dos cosas:
    del lanzamiento): Settings → Variables and Secrets → agregar como **Text** `REGALO_FUNDADOR` = `no` → Deploy.
    Sin esa variable (o con cualquier otro valor) sigue regalándolo. Los que ya lo tienen no lo pierden.
 
+## Servidor de prueba (desde el 15/12/2026)
+
+Adriano eligió un servidor aparte para probar: el de siempre (`api.trucardo.com.ar`, el que usan la 50 y
+trucardo.com.ar) no se toca hasta el día del lanzamiento. La web de prueba (github.io) y el APK de prueba usan
+`https://api-prueba.trucardo.com.ar` para cuentas, amigos y el aviso de versión; los reportes siguen yendo al de
+siempre. Tiene su propia base: las cuentas de prueba arrancan de cero y no se mezclan con las de verdad.
+
+Armarlo (una sola vez, en el panel de Cloudflare; NO tocar `truco-libre`, `truco-libre-reportes` ni nada de tera):
+
+1. Storage & Databases → D1 → Create database → nombre `trucardo-prueba`.
+2. Workers & Pages → Create → Worker → nombre `trucardo-prueba` → Deploy (con el "Hello world" que trae).
+3. En ese Worker: Edit code → borrar todo → pegar el `worker.js` de la rama dev
+   (https://raw.githubusercontent.com/chitta456/truco-libre/dev/server/worker.js: Ctrl+A, Ctrl+C) → Deploy.
+4. Settings → Bindings → Add → D1 database → nombre de variable `DB` → base `trucardo-prueba` → guardar.
+5. Settings → Domains & Routes → Add → Route → `api-prueba.trucardo.com.ar/*`, zona `trucardo.com.ar` → guardar.
+6. Dominio trucardo.com.ar → DNS → Records → Add record: tipo `AAAA`, nombre `api-prueba`, contenido `100::`,
+   proxy prendido (nube naranja) → Save.
+7. Probar: abrir https://api-prueba.trucardo.com.ar/version → tiene que mostrar algo como
+   `{"ultima":"0.1.0","red":6,"api":1}`.
+
+Mantenerlo: cada vez que cambia `server/worker.js` en dev, pegarlo en `trucardo-prueba` (paso 3). El de siempre
+recibe el `worker.js` recién el día del lanzamiento (LANZAMIENTO.md).
+
 Cada temporada nueva del pase (ver PASES.md) cambia `worker.js`: hay que volver a pegarlo **antes** de que empiece,
 si no el servidor no paga sus niveles.
 
