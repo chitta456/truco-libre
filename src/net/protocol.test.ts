@@ -46,6 +46,17 @@ describe('red: protocolo', () => {
     expect(parseHostMsg(JSON.stringify({ t: 'reject', reason: 'version', v: 'x' }))).toEqual({ t: 'reject', reason: 'version' });
   });
 
+  it('reacciones: solo las de la lista fija', () => {
+    expect(parseGuestMsg(JSON.stringify({ t: 'react', r: 'e:risa' }))).toEqual({ t: 'react', r: 'e:risa' });
+    expect(parseGuestMsg(JSON.stringify({ t: 'react', r: 'cualquier texto' }))).toBeNull();
+    expect(parseGuestMsg(JSON.stringify({ t: 'react', r: 'toString' }))).toBeNull();
+    expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 3, r: 's:mate' }))).toEqual({ t: 'react', seat: 3, r: 's:mate' });
+    expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 9, r: 's:mate' }))).toBeNull();
+    expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 1, r: 'hola' }))).toBeNull();
+    // Un mensaje que esta versión no conoce se ignora (así la 50 ignora las reacciones).
+    expect(parseHostMsg(JSON.stringify({ t: 'mirar', algo: 1 }))).toBeNull();
+  });
+
   it('versiones distintas: dice quién tiene que actualizar', () => {
     const newer = versionClash(NET_VERSION + 1, 'guest');
     expect(newer.newer).toBe(true);

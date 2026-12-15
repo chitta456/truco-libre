@@ -325,6 +325,15 @@ Diseño de cartas básico al principio.
   ARMADO el 15/12/2026 por el canal de Trucardo con su conector de Cloudflare (a pedido de Adriano): D1 y Worker
   trucardo-prueba (binding DB, sin Resend ni LIMITER), ruta y DNS; Adriano confirmó /version. Subido el worker.js de
   dev con sha256 57af9b9e…c590 (comparar con `sha256sum server/worker.js`). Para subir uno nuevo: avisarle al canal.
+- Reacciones (15/12/2026, Adriano; en dev): src/reactions.ts = lista FIJA (8 emojis, 8 frases con "¡Tomá!" en vez de
+  "¡Te la di!", 6 stickers dibujados en ui/Stickers.tsx con animación CSS); nada de chat libre (condiciones de Play).
+  Ids estables ('e:risa', 'f:toma', 's:mate'…): más adelante, paquetes por monedas. Red: GuestMsg/HostMsg {t:'react'}
+  (parse valida contra la lista; la 50 ignora mensajes desconocidos, sin subir NET_VERSION); el anfitrión reenvía a
+  todos en equipos y deja pasar una cada 2,5 s por invitado. app/useReactions.ts: una cada 3 s (botón 😀 apagado),
+  "Silenciar al rival / a los rivales" por partida, la compu reacciona a veces (aiReaction al terminar la mano,
+  "¡Suerte!" al empezar, aiReply 1 de cada 4 a lo tuyo); no en el mismo celular ni en las lecciones. UI: botón 😀 a la
+  derecha de la cabecera del turno, ReactSheet (hoja), ReactionPop en la mesa (1v1: a la derecha, arriba el rival y
+  abajo vos; equipos: sobre el asiento). Probado en regress.cjs (contra la compu, red 1v1 con silenciar, red 2v2).
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.

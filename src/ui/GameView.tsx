@@ -29,6 +29,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactElement, typ
 import { createPortal } from 'react-dom';
 import { eventsBetween, type GameEvent } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
+import type { ReactProps, ShownReaction } from '../app/useReactions';
+import { ReactButton, ReactionPop } from './Reactions';
 import { Fosforos } from './Fosforos';
 import type { UiPrefs } from './prefs';
 import { SENA_ICON, SENA_SHORT } from './senas';
@@ -60,6 +62,8 @@ interface Props {
   hint?: Action | null;
   /** Lecciones: reemplaza los botones del resumen de la mano. */
   summaryButtons?: ReactNode;
+  /** Reacciones (en red y contra la compu). */
+  react?: ReactProps;
 }
 
 const BY_SUIT: CardId[] = SUITS.flatMap((suit) => FULL_DECK.filter((id) => suitOf(id) === suit));
@@ -171,7 +175,7 @@ function useBubbles(s: GameState): Bubble[] {
 
 export function GameView(props: Props) {
   const { s, dispatch, isHuman, prefs, onPrefs, onRematch, onSetup, onMenu, onUndo, canUndo, me: local, ready } = props;
-  const { restrict, coach, hint, summaryButtons } = props;
+  const { restrict, coach, hint, summaryButtons, react } = props;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
   const all = canAct ? available(s, a) : null;
@@ -214,7 +218,7 @@ export function GameView(props: Props) {
 
   return (
     <div className={`game ${isNormal(s) ? 'mode-normal' : 'mode-libre'} ${prefs.deckView === 'visible' ? 'deck-on' : ''}`}>
-      <Mesa s={s} me={me} isHuman={isHuman} bubbles={bubbles} />
+      <Mesa s={s} me={me} isHuman={isHuman} bubbles={bubbles} reactions={react?.shown ?? []} />
       <TurnPanel
         s={s}
         isHuman={isHuman}
@@ -231,6 +235,7 @@ export function GameView(props: Props) {
         coach={coach}
         hint={hint ?? null}
         summaryButtons={summaryButtons}
+        react={react}
       />
       {isNormal(s) ? <HandPanel {...cards} /> : <Pool {...cards} />}
     </div>
@@ -238,7 +243,19 @@ export function GameView(props: Props) {
 }
 
 /** La mesa: abajo vos (o el jugador 1 si juegan los dos en el mismo dispositivo), arriba el rival; a la derecha, el tanteador. */
-function Mesa({ s, me, isHuman, bubbles }: { s: GameState; me: PlayerId; isHuman: (p: PlayerId) => boolean; bubbles: Bubble[] }) {
+function Mesa({
+  s,
+  me,
+  isHuman,
+  bubbles,
+  reactions,
+}: {
+  s: GameState;
+  me: PlayerId;
+  isHuman: (p: PlayerId) => boolean;
+  bubbles: Bubble[];
+  reactions: ShownReaction[];
+}) {
   const rival = (1 - me) as PlayerId;
   const h = s.hand;
   const comp = h.envido.completion;
@@ -314,6 +331,9 @@ function Mesa({ s, me, isHuman, bubbles }: { s: GameState; me: PlayerId; isHuman
         </div>
         {bubble(rival, 'top')}
         {bubble(me, 'bottom')}
+        {reactions.map((x) => (
+          <ReactionPop key={x.id} x={x} where={x.seat === me ? 'bottom' : 'top'} />
+        ))}
       </div>
       <ScorePanel s={s} me={me} isHuman={isHuman} />
     </section>
@@ -422,12 +442,13 @@ interface PanelProps {
   coach?: ReactNode;
   hint: Action | null;
   summaryButtons?: ReactNode;
+  react?: ReactProps;
 }
 
 /** Qué pasa y qué podés hacer, todo junto. */
 function TurnPanel(props: PanelProps) {
   const { s, isHuman, single, me, ready, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo } = props;
-  const { restrict, coach, hint, summaryButtons } = props;
+  const { restrict, coach, hint, summaryButtons, react } = props;
   const h = s.hand;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
@@ -454,6 +475,7 @@ function TurnPanel(props: PanelProps) {
             </svg>
           </button>
         )}
+        {react && <ReactButton onOpen={react.onOpen} cooling={react.cooling} />}
       </div>
       {coach && <div className="coach">{coach}</div>}
       {h.phase === 'over' ? (

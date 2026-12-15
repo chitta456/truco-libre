@@ -29,6 +29,13 @@ async function fresh(browser, name, opts = { viewport: { width: 393, height: 780
   return page;
 }
 const get = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), K(k));
+/** Manda una reacción (emoji, frase o sticker) desde la hoja. */
+async function react(p, name) {
+  await p.getByRole('button', { name: 'Reacciones' }).click();
+  await p.locator('.react-sheet').getByRole('button', { name, exact: true }).click();
+}
+/** ¿Aparece esa reacción en la mesa? */
+const sees = (p, label, ms = 4000) => p.locator(`.react-pop[aria-label="${label}"]`).first().waitFor({ timeout: ms }).then(() => true, () => false);
 
 /** Una jugada si le toca a esta pantalla (cartas o botones al azar). */
 async function step(p) {
@@ -113,6 +120,9 @@ async function leaveGame(p) {
     check('1v1: al volver a abrir arranca en el inicio con "Seguir la partida"', (await p.locator('.game').count()) === 0 && (await resume.count()) === 1 && (await get(p, 'game'))?.hand.number === saved.hand.number);
     await resume.click(); await sleep(600);
     check('1v1: "Seguir la partida" vuelve a la misma mano', (await p.locator('.game').count()) > 0 && (await p.locator('.resume-card').count()) === 0 && (await get(p, 'game'))?.hand.number === saved.hand.number);
+    await react(p, 'Risa');
+    check('reacciones: la tuya aparece en la mesa', await sees(p, 'Risa'));
+    check('reacciones: una cada 3 s', await p.getByRole('button', { name: 'Reacciones' }).isDisabled());
     check('1v1: se guardan las opciones', (await get(p, 'config'))?.mode === 'normal');
     await leaveGame(p);
     check('1v1: salir vuelve al inicio y borra la partida', (await p.locator('.tabbar').count()) > 0 && (await get(p, 'game')) === null);
@@ -260,6 +270,16 @@ async function leaveGame(p) {
     check('red 1v1: se conectan', (await host.locator('.game').count()) > 0);
     const leak = await guest.evaluate(() => { const g = JSON.parse(localStorage.getItem('truco-libre/v1/net')).game; return g.seed === undefined || g.seed === null || g.seed === 0 ? 'ok' : 'seed'; });
     check('red 1v1: el invitado no ve la semilla', leak === 'ok', leak);
+    await react(host, 'Risa');
+    check('red 1v1: el invitado ve la reacción del anfitrión', await sees(guest, 'Risa'));
+    await react(guest, '¡Tomá!');
+    check('red 1v1: el anfitrión ve la reacción del invitado', await sees(host, '¡Tomá!'));
+    await host.getByRole('button', { name: 'Reacciones' }).click({ timeout: 5000 });
+    await host.getByRole('switch', { name: /Silenciar al rival/ }).click();
+    await host.locator('.react-sheet').getByRole('button', { name: 'Cerrar' }).click();
+    await sleep(3200);
+    await react(guest, 'Bien jugado');
+    check('red 1v1: silenciar al rival esconde sus reacciones', !(await sees(host, 'Bien jugado', 2500)));
     await play(host, 12, [guest]);
     await guest.reload();
     await guest.locator('.game').waitFor({ timeout: 20000 });
@@ -296,6 +316,8 @@ async function leaveGame(p) {
     check('red 2v2: el invitado ve el lobby', (await beto.locator('.lobby-teams').count()) > 0);
     await host.getByRole('button', { name: 'Empezar' }).click();
     await beto.locator('.team-mesa').waitFor({ timeout: 10000 });
+    await react(beto, 'Aplauso');
+    check('red 2v2: el anfitrión ve la reacción en el asiento del invitado', await sees(host, 'Aplauso') && (await host.locator('.seat .react-pop').count()) > 0);
     await play(host, 10, [beto]);
     await beto.reload();
     await beto.locator('.team-mesa').waitFor({ timeout: 20000 });

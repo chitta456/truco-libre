@@ -1,6 +1,7 @@
 import type { DataConnection, Peer } from 'peerjs';
 import type { TeamAction, TeamState } from '../engine/team';
 import type { GameState } from '../engine/types';
+import type { ReactionId } from '../reactions';
 import {
   NET_VERSION,
   parseGuestMsg,
@@ -112,6 +113,8 @@ export interface HostCallbacks {
   onGuestAway(token: string): void;
   onAction(a: TeamAction, token: string): void;
   onReady(token: string): void;
+  /** Reacción de un invitado (sin validar el ritmo: eso lo hace useNet). */
+  onReact?(r: ReactionId, token: string): void;
   onBye(token: string): void;
   onFail(message: string): void;
   /** Aviso mientras la conexión tarda (null = ya está). */
@@ -203,6 +206,7 @@ export class HostSession extends Session {
       if (token === null || this.conns.get(token) !== c) return;
       if (m.t === 'action') this.cb.onAction(m.action, token);
       else if (m.t === 'ready') this.cb.onReady(token);
+      else if (m.t === 'react') this.cb.onReact?.(m.r, token);
       else if (m.t === 'bye') {
         this.conns.delete(token);
         this.tokens.delete(token);
@@ -258,6 +262,10 @@ export class HostSession extends Session {
   sendError(token: string, message: string): void {
     this.sendTo(token, { t: 'error', message });
   }
+
+  sendReact(token: string, seat: number, r: ReactionId): void {
+    this.sendTo(token, { t: 'react', seat, r });
+  }
 }
 
 export type GuestStatus = 'connecting' | 'connected' | 'reconnecting';
@@ -276,6 +284,8 @@ export interface GuestCallbacks {
   onHint?(hint: string | null): void;
   /** El que creó la sala tiene una versión más nueva del juego en red: hay que actualizar (antes de onFail). */
   onOutdated?(): void;
+  /** Reacción de alguien de la sala. */
+  onReact?(seat: number, r: ReactionId): void;
 }
 
 /** El que entra con el código: manda sus jugadas y muestra lo que le manda el anfitrión. */
@@ -384,6 +394,9 @@ export class GuestSession extends Session {
         case 'error':
           this.cb.onError(m.message);
           break;
+        case 'react':
+          this.cb.onReact?.(m.seat, m.r);
+          break;
         case 'reject':
           this.closed = true;
           if (m.reason === 'version') {
@@ -430,6 +443,12 @@ export class GuestSession extends Session {
   sendReady(): boolean {
     if (!this.connected) return false;
     this.sendRaw({ t: 'ready' });
+    return true;
+  }
+
+  sendReact(r: ReactionId): boolean {
+    if (!this.connected) return false;
+    this.sendRaw({ t: 'react', r });
     return true;
   }
 }

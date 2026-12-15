@@ -1,0 +1,338 @@
+/* Reacciones en la partida: botón, lo que aparece en la mesa, la hoja para elegir y los stickers animados. */
+
+.react-btn span {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+/* --- En la mesa --- */
+
+.react-pop {
+  position: absolute;
+  right: 6px;
+  z-index: 6;
+  pointer-events: none;
+  animation: react-pop 2.6s ease both;
+}
+
+.react-top {
+  top: 6%;
+}
+
+.react-bottom {
+  bottom: 6%;
+}
+
+.react-emoji {
+  font-size: clamp(2.2rem, 10vw, 3rem);
+  line-height: 1;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+.react-frase {
+  padding: 5px 12px;
+  border-radius: 14px;
+  border: 3px solid #0f766e;
+  background: #ccfbf1;
+  color: #1c1917;
+  font-weight: 800;
+  font-size: clamp(0.95rem, 4vw, 1.15rem);
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.react-sticker {
+  animation-duration: 3.2s;
+}
+
+.react-sticker svg {
+  display: block;
+  width: clamp(64px, 18vw, 88px);
+  height: auto;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.45));
+}
+
+/* En equipos van sobre el asiento de quien reaccionó. */
+.seat .react-pop {
+  top: -18%;
+  bottom: auto;
+  right: -6px;
+}
+
+.seat .react-emoji {
+  font-size: 2rem;
+}
+
+.seat .react-frase {
+  padding: 3px 9px;
+  font-size: 0.85rem;
+}
+
+.seat .react-sticker svg {
+  width: 56px;
+}
+
+@keyframes react-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.3);
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(0) scale(1.15);
+  }
+  16% {
+    transform: scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+}
+
+/* --- Hoja para elegir --- */
+
+.react-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.react-grid button {
+  border: 0;
+  cursor: pointer;
+}
+
+.react-emojis {
+  grid-template-columns: repeat(8, 1fr);
+}
+
+.react-emojis button {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  font-size: clamp(1.3rem, 5.5vw, 1.8rem);
+  line-height: 1;
+}
+
+.react-frases {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.react-frases button {
+  padding: 9px 6px;
+  border-radius: 999px;
+  background: #fffdf6;
+  color: #1c1917;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.react-stickers {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.react-stickers button {
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.react-stickers svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.react-grid button:active {
+  transform: scale(0.92);
+}
+
+.react-mute {
+  margin-top: 10px;
+}
+
+/* --- Stickers --- */
+
+.stk g,
+.stk path {
+  transform-box: fill-box;
+}
+
+.stk-steam path {
+  animation: stk-steam 1.6s ease-in-out infinite;
+}
+
+.stk-steam path + path {
+  animation-delay: 0.5s;
+}
+
+.stk-flame {
+  transform-origin: 50% 100%;
+  animation: stk-flame 0.22s ease-in-out infinite alternate;
+}
+
+.stk-risa .stk-body {
+  transform-origin: 50% 100%;
+  animation: stk-shake 0.4s ease-in-out infinite;
+}
+
+.stk-tear {
+  animation: stk-tear 0.8s ease-out infinite;
+}
+
+.stk-tear2 {
+  animation-name: stk-tear2;
+}
+
+.stk-drop {
+  animation: stk-drop 1.1s ease-in infinite;
+}
+
+.stk-drop2 {
+  animation-delay: 0.55s;
+}
+
+.stk-macho .stk-body {
+  transform-origin: 50% 100%;
+  animation: stk-bounce 0.9s ease-in-out infinite;
+}
+
+.stk-shine path {
+  transform-origin: 50% 50%;
+  animation: stk-twinkle 0.9s ease-in-out infinite;
+}
+
+.stk-shine path + path {
+  animation-delay: 0.45s;
+}
+
+.stk-hat {
+  transform-origin: 20% 100%;
+  animation: stk-tip 1.3s ease-in-out infinite;
+}
+
+@keyframes stk-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  40% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes stk-flame {
+  from {
+    transform: scale(0.92, 0.88) rotate(-4deg);
+  }
+  to {
+    transform: scale(1.05, 1.1) rotate(4deg);
+  }
+}
+
+@keyframes stk-shake {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg) translateY(-2px);
+  }
+}
+
+@keyframes stk-tear {
+  from {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-6px, 6px);
+  }
+}
+
+@keyframes stk-tear2 {
+  from {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate(6px, 6px);
+  }
+}
+
+@keyframes stk-drop {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes stk-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px) scale(1.03);
+  }
+}
+
+@keyframes stk-twinkle {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scale(0.5);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes stk-tip {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+  25% {
+    transform: rotate(-16deg) translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-pop,
+  .stk g,
+  .stk path {
+    animation: none !important;
+  }
+}
+
+/* PC: la mesa es grande, la reacción también. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .mesa-cards .react-emoji {
+    font-size: 3.6rem;
+  }
+  .mesa-cards .react-sticker svg {
+    width: 112px;
+  }
+  .mesa-cards .react-frase {
+    font-size: 1.3rem;
+  }
+}

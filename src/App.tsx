@@ -11,6 +11,7 @@ import { useAccount } from './app/useAccount';
 import { useFriends } from './app/useFriends';
 import { useUpdate } from './app/useUpdate';
 import { useRewards, type FactsSink } from './app/useRewards';
+import { useReactions } from './app/useReactions';
 import { useError, useSettings } from './app/useSettings';
 import { FEEDBACK_URL, flushReports } from './feedback';
 import { MANTEL_VARS, mantelVars, type MantelLook } from './looks';
@@ -33,6 +34,7 @@ import { TeamView, teamConfigLabel } from './ui/TeamView';
 import { TopBar } from './ui/TopBar';
 import { UpdateBanner, UpdateNotice } from './ui/UpdateNotice';
 import { ChallengeModal } from './ui/Friends';
+import { ReactSheet } from './ui/Reactions';
 
 /**
  * La app: arma las piezas (app/) y elige qué pantalla mostrar. La partida y la sala viven en useMatch; la red en
@@ -65,6 +67,7 @@ export function App() {
   const { coachTurn, advice } = useCoach(m.game, m.net, prefs.tips);
   const { lesson, openLesson, closeLesson } = useLesson(startGuided);
   useAutosave(m, netApi.lobbyInfo);
+  const reactions = useReactions(m, netApi, lesson !== null);
   const factsSink: FactsSink = useRef(null);
   const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null, setInventory, factsSink);
   const account = useAccount(
@@ -169,6 +172,7 @@ export function App() {
             onPrefs={setPrefs}
             onMenu={() => setShowMenu(true)}
             ready={net ? ready : null}
+            react={reactions.props}
             onRematch={() => (net ? play.dispatchTeam(mySeat, { type: 'nextHand' }) : play.startTeam(team.config))}
             onSetup={() => (net ? leave() : m.commitTeam(null))}
           />
@@ -189,6 +193,7 @@ export function App() {
             onSetup={() => (net ? leave() : m.commit(null))}
             coach={coachTurn ? <CoachTip advice={advice} onOff={() => setPrefs({ ...prefs, tips: false })} /> : undefined}
             hint={coachTurn ? (advice?.action ?? null) : null}
+            react={reactions.props}
           />
         ) : lesson ? (
           <LessonView key={lesson} id={lesson} prefs={prefs} onPrefs={setPrefs} onNext={openLesson} onExit={closeLesson} />
@@ -223,6 +228,15 @@ export function App() {
           />
         )}
 
+        {reactions.open && (
+          <ReactSheet
+            onPick={reactions.send}
+            onClose={reactions.close}
+            muted={reactions.muted}
+            onMute={reactions.setMuted}
+            rivals={reactions.rivals}
+          />
+        )}
         {showMenu && current && (
           <GameMenu
             title={team ? teamConfigLabel(team.config) : configLabel(game!.config)}

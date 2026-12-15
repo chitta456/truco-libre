@@ -20,6 +20,7 @@ import {
 } from '../engine';
 import { GUEST, HOST, redact, versionClash, type LobbyInfo, type Ready } from '../net/protocol';
 import { GuestSession, HostSession } from '../net/session';
+import { REACT_GAP_NET_MS, type ReactionId } from '../reactions';
 import { configLabel } from '../ui/GameView';
 import { AI_PARTNER_NAMES, AI_RIVAL_NAMES } from '../ui/Home';
 import type { LobbyView } from '../ui/Lobby';
@@ -52,6 +53,10 @@ export function useNet(
   const guestRef = useRef<GuestSession | null>(null);
   /** El invitado mandó una jugada y espera la respuesta (evita mandar dos por un doble toque). */
   const pendingRef = useRef(false);
+  /** Adónde van las reacciones que llegan por la red (lo pone useReactions). */
+  const reactSink = useRef<((seat: number, r: ReactionId) => void) | null>(null);
+  /** Anfitrión: última reacción de cada invitado (como mucho una cada 2,5 s). */
+  const lastReact = useRef(new Map<string, number>());
 
   // El anfitrión le manda a cada invitado todo lo que cambia (solo lo que puede ver).
   useEffect(() => {
@@ -151,6 +156,22 @@ export function useNet(
             const p = x.players.find((q) => q.token === token);
             if (p) markTeamReady(p.seat);
           } else markReady(GUEST);
+        },
+        onReact: (r, token) => {
+          const x = netRef.current;
+          const now = Date.now();
+          if (now - (lastReact.current.get(token) ?? 0) < REACT_GAP_NET_MS) return;
+          lastReact.current.set(token, now);
+          let seat: number;
+          if (x?.role === 'teamHost') {
+            const p = x.players.find((q) => q.token === token);
+            if (!p) return;
+            seat = p.seat;
+            // En equipos la ven todos (las señas, en cambio, quedan en cada equipo).
+            for (const q of x.players) if (q.token !== token && !q.away) hostRef.current?.sendReact(q.token, seat, r);
+          } else if (x?.role === 'host') seat = GUEST;
+          else return;
+          reactSink.current?.(seat, r);
         },
         onBye: (token) => {
           const x = netRef.current;
@@ -337,6 +358,7 @@ export function useNet(
         },
         onFail: (msg) => leave(msg),
         onOutdated,
+        onReact: (seat, r) => reactSink.current?.(seat, r),
         onBye: () => {
           const host = gameRef.current?.config.playerNames[HOST] ?? teamRef.current?.config.names[0];
           leave(`${host ?? 'El que creó la sala'} cerró la sala`);
@@ -374,6 +396,19 @@ export function useNet(
       r[seat] = true;
       setReady(r);
     } else if (!talk) pendingRef.current = true;
+  }
+
+  /** Manda tu reacción a los demás de la sala. */
+  function sendReact(r: ReactionId): boolean {
+    const x = netRef.current;
+    if (!x) return false;
+    if (x.role === 'guest') return !!guestRef.current?.sendReact(r);
+    const host = hostRef.current;
+    if (!host) return false;
+    if (x.role === 'host') {
+      if (x.guestToken) host.sendReact(x.guestToken, HOST, r);
+    } else for (const p of x.players) if (!p.away) host.sendReact(p.token, ME, r);
+    return true;
   }
 
   /** Sale de la sala (avisándoles a los demás). */
@@ -448,6 +483,8 @@ export function useNet(
     markReady,
     markTeamReady,
     guestSend,
+    sendReact,
+    reactSink,
   };
 }
 

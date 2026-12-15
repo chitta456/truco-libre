@@ -1,6 +1,7 @@
 import type { TeamAction, TeamState } from '../engine/team';
 import type { GameState, PlayerId } from '../engine/types';
 import { NET_VERSION } from '../compat';
+import { isReaction, type ReactionId } from '../reactions';
 
 /**
  * Juego en red: el que crea la sala (anfitrión) es el árbitro y corre el motor; los invitados mandan sus jugadas y
@@ -72,6 +73,8 @@ export type GuestMsg =
   | { t: 'action'; action: TeamAction }
   /** Listo para la siguiente mano (o la revancha). */
   | { t: 'ready' }
+  /** Reacción fija (reactions.ts). Las versiones que no la conocen la ignoran. */
+  | { t: 'react'; r: ReactionId }
   | { t: 'bye' };
 
 export type HostMsg =
@@ -81,6 +84,8 @@ export type HostMsg =
   | { t: 'error'; message: string }
   /** v: la versión del que creó la sala (al rechazar por versión), para saber quién tiene que actualizar. */
   | { t: 'reject'; reason: 'full' | 'version'; v?: number }
+  /** La reacción de alguien de la sala (seat: su lugar; en 1 contra 1, el jugador). */
+  | { t: 'react'; seat: number; r: ReactionId }
   | { t: 'bye' };
 
 /**
@@ -112,6 +117,8 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
       case 'ready':
       case 'bye':
         return { t: m.t };
+      case 'react':
+        return isReaction(m.r) ? { t: 'react', r: m.r } : null;
       default:
         return null;
     }
@@ -155,6 +162,10 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
           reason: m.reason === 'version' ? 'version' : 'full',
           ...(typeof m.v === 'number' && Number.isFinite(m.v) ? { v: m.v } : {}),
         };
+      case 'react':
+        return isReaction(m.r) && typeof m.seat === 'number' && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 6
+          ? { t: 'react', seat: m.seat, r: m.r }
+          : null;
       case 'bye':
         return { t: 'bye' };
       default:

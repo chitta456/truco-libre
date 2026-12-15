@@ -32,6 +32,8 @@ import {
 import { teamEventsBetween } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
 import { Fosforos } from './Fosforos';
+import type { ReactProps, ShownReaction } from '../app/useReactions';
+import { ReactButton, ReactionPop } from './Reactions';
 import { ActionButtons, CardsPanel, ENVIDO_SHORT, MazoButton, TRUCO_SHORT, bubbleOf, chipsOf, type Bubble } from './GameView';
 import type { UiPrefs } from './prefs';
 import { createPortal } from 'react-dom';
@@ -50,6 +52,8 @@ interface Props {
   onMenu: () => void;
   /** En red: quién ya tocó "Siguiente mano". */
   ready?: boolean[] | null;
+  /** Reacciones (en red y contra la compu). */
+  react?: ReactProps;
 }
 
 export function teamConfigLabel(c: TeamState['config']): string {
@@ -196,7 +200,7 @@ export function TeamView(props: Props) {
 
   return (
     <div className={`game mode-normal mode-team ${prefs.deckView === 'visible' ? 'deck-on' : ''}`}>
-      <TeamMesa s={s} me={me} isHuman={props.isHuman} bubbles={bubbles} />
+      <TeamMesa s={s} me={me} isHuman={props.isHuman} bubbles={bubbles} reactions={props.react?.shown ?? []} />
       <TeamTurn {...props} />
       <CardsPanel
         hand={hand}
@@ -275,7 +279,19 @@ function SenasSheet({ sent, onSign, onClose }: { sent: SenaId[]; onSign: (s: Sen
   );
 }
 
-function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman: (q: Seat) => boolean; bubbles: Bubble[] }) {
+function TeamMesa({
+  s,
+  me,
+  isHuman,
+  bubbles,
+  reactions,
+}: {
+  s: TeamState;
+  me: Seat;
+  isHuman: (q: Seat) => boolean;
+  bubbles: Bubble[];
+  reactions: ShownReaction[];
+}) {
   const n = seats(s);
   const places = PLACES[n];
   const t = tableOf(s);
@@ -375,6 +391,11 @@ function TeamMesa({ s, me, isHuman, bubbles }: { s: TeamState; me: Seat; isHuman
             <div key={b.id} className={`bubble ${place === 'bottom' ? 'bubble-bottom' : 'bubble-top'} bubble-${b.kind}`} role="status">
               {b.text}
             </div>
+          ))}
+        {reactions
+          .filter((x) => x.seat === q)
+          .map((x) => (
+            <ReactionPop key={x.id} x={x} where={place === 'bottom' ? 'bottom' : 'top'} />
           ))}
       </div>
     );
@@ -503,7 +524,7 @@ function statusText(s: TeamState, me: Seat, isHuman: (q: Seat) => boolean): stri
   }
 }
 
-function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, ready }: Props) {
+function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, ready, react }: Props) {
   const h = s.hand;
   const text = statusText(s, me, isHuman);
   const mine = teamActors(s).includes(me);
@@ -522,6 +543,7 @@ function TeamTurn({ s, me, isHuman, dispatch, onRematch, onSetup, onMenu, ready 
         <div key={text} className={`prompt ${s.winner !== null ? (won ? 'prompt-win' : 'prompt-lose') : ''}`}>
           {text}
         </div>
+        {react && <ReactButton onOpen={react.onOpen} cooling={react.cooling} />}
       </div>
       <AskBar s={s} me={me} dispatch={dispatch} />
       {!over && <MazoBar s={s} me={me} dispatch={dispatch} />}
