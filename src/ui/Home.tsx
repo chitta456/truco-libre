@@ -21,6 +21,9 @@ import { PassScreen, PassStrip } from './Pass';
 import { Challenges, DailyStrip } from './Rewards';
 import { lookOf } from './Shop';
 import { AccountCard, type AccountApi } from './Account';
+import { FriendsPanel } from './Friends';
+import type { FriendsApiHook } from '../app/useFriends';
+import { getBoot } from '../app/boot';
 import type { BuyResult } from '../app/useAccount';
 import type { ShopItem } from '../shop';
 
@@ -110,6 +113,15 @@ function loadChoices(last: GameConfig | null, team: TeamConfig | null): Choices 
 
 /** Dónde estabas (al volver de una partida se vuelve ahí). */
 const nav: { tab: Tab; screen: Screen } = { tab: 'jugar', screen: 'menu' };
+/** Con un link de amigo (?amigo=) se abre directo en "Con amigos" (una vez; getBoot recién después de initStorage). */
+let friendLinkSeen = false;
+function startNav() {
+  if (!friendLinkSeen) {
+    friendLinkSeen = true;
+    if (getBoot().friend) Object.assign(nav, { tab: 'jugar', screen: 'amigos' });
+  }
+  return nav;
+}
 
 interface Props {
   lastConfig: GameConfig | null;
@@ -127,11 +139,12 @@ interface Props {
   onJoin: (code: string, name: string) => void;
   onRules: () => void;
   onLesson: (id: LessonId) => void;
+  friends: FriendsApiHook;
 }
 
 export function Home(props: Props) {
   const { lastConfig, lastTeam, prefs, onPrefs } = props;
-  const [tab, setTabState] = useState<Tab>(nav.tab);
+  const [tab, setTabState] = useState<Tab>(() => startNav().tab);
   const [screen, setScreenState] = useState<Screen>(nav.screen);
   const [c, setChoices] = useState<Choices>(() => loadChoices(lastConfig, lastTeam));
 
@@ -468,7 +481,9 @@ function WithFriends({
   onHostTeam,
   onJoin,
   onChangeName,
-}: ScreenProps & Pick<Props, 'onHost' | 'onHostTeam' | 'onJoin'> & { onChangeName: () => void }) {
+  friends,
+  account,
+}: ScreenProps & Pick<Props, 'onHost' | 'onHostTeam' | 'onJoin' | 'friends' | 'account'> & { onChangeName: () => void }) {
   const [code, setCode] = useState('');
   const parsed = parseCode(code);
   const teams = c.size > 1;
@@ -490,7 +505,15 @@ function WithFriends({
 
   return (
     <>
+      <FriendsPanel
+        f={friends}
+        account={account}
+        defaults={{ points: c.points === '30' ? 30 : 15, flor: c.flor }}
+        onChangeName={onChangeName}
+      />
+
       <section className="setup-felt">
+        <h2 className="field-label">Sala con código</h2>
         <p className="screen-intro">Truco normal, cada uno en su celular. Creás la sala y les pasás el código o el link.</p>
         <Field label="Jugadores" hint={teams ? 'La compu juega en los lugares que nadie ocupe.' : ''}>
           <Chips options={SIZES} value={c.size} onChange={(size) => set({ size })} />

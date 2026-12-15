@@ -10,7 +10,7 @@ export interface AccountState {
 export type Result<T> =
   | { ok: true; data: T }
   /** offline: sin internet o el servidor no anda (se reintenta). */
-  | { ok: false; offline: boolean; status: number; error?: string; state?: AccountState };
+  | { ok: false; offline: boolean; status: number; error?: string; message?: string; state?: AccountState };
 
 export interface Api {
   enter(local: AccountState): Promise<Result<{ state: AccountState; created: boolean }>>;
@@ -19,9 +19,12 @@ export interface Api {
   remove(): Promise<Result<{ ok: true }>>;
 }
 
-/** Las llamadas al Worker (/cuenta…), con el token de Firebase. */
-export function createApi(baseUrl: string, token: () => Promise<string | null>, send: typeof fetch = (...a) => fetch(...a)): Api {
-  async function call<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<Result<T>> {
+type Send = typeof fetch;
+export type Call = <T>(method: 'POST' | 'DELETE', path: string, body?: unknown) => Promise<Result<T>>;
+
+/** Una llamada al Worker (/cuenta…) con el token de Firebase. */
+export function caller(baseUrl: string, token: () => Promise<string | null>, send: Send = (...a) => fetch(...a)): Call {
+  return async function call<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<Result<T>> {
     if (!baseUrl) return { ok: false, offline: true, status: 0 };
     let t: string | null;
     try {
@@ -43,12 +46,18 @@ export function createApi(baseUrl: string, token: () => Promise<string | null>, 
         offline: res.status >= 500 || res.status === 429,
         status: res.status,
         error: typeof data.error === 'string' ? data.error : undefined,
+        message: typeof data.message === 'string' ? data.message : undefined,
         state: data.state as AccountState | undefined,
       };
     } catch {
       return { ok: false, offline: true, status: 0 };
     }
-  }
+  };
+}
+
+/** Las llamadas al Worker (/cuenta…), con el token de Firebase. */
+export function createApi(baseUrl: string, token: () => Promise<string | null>, send: Send = (...a) => fetch(...a)): Api {
+  const call = caller(baseUrl, token, send);
   return {
     enter: (local) => call('POST', '', { local }),
     facts: (facts, date, lessons) => call('POST', '/hechos', { facts, date, lessons }),

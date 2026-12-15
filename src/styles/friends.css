@@ -1,0 +1,189 @@
+/* Amigos (ui/Friends.tsx): lista, pedidos, agregar, tu código y la hoja de cada amigo. */
+
+.friends {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.friend-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fdf6e3;
+}
+
+.friend-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.friend-row small {
+  opacity: 0.7;
+}
+
+.friend-ask {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(250, 204, 21, 0.12);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.friend-row .btn {
+  min-height: 36px;
+}
+
+.icon-x {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.1rem;
+  padding: 4px 6px;
+  opacity: 0.8;
+}
+
+.friend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.friend-list li {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.friend-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fdf6e3;
+  text-align: left;
+  font: inherit;
+}
+
+.friend-name {
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.friend-main small {
+  opacity: 0.75;
+}
+
+.friend-score {
+  margin-left: auto;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold);
+}
+
+.friend-go {
+  flex: none;
+}
+
+.dot {
+  flex: none;
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #6b7280;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.3);
+}
+
+.dot.on {
+  background: #22c55e;
+}
+
+.dot.busy {
+  background: #f59e0b;
+}
+
+.friend-add .join-row input {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+
+.friend-results {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.friend-code .room-code {
+  margin-bottom: 8px;
+}
+
+.friend-share {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.wa-btn {
+  --b: #16a34a;
+  --b-dark: #166534;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.friend-blocked summary {
+  cursor: pointer;
+  color: #fdf6e3;
+  opacity: 0.8;
+  font-size: 0.9rem;
+}
+
+.friend-blocked .friend-row {
+  margin-top: 6px;
+}
+
+.friend-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.friend-sheet h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+
+.friend-sheet-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.challenge-icon {
+  margin: 0;
+  font-size: 2.6rem;
+  line-height: 1;
+}
+
+/* En el inicio la hoja va arriba de la barra de pestañas (20), que si no le tapa los botones de abajo. */
+.sheet-backdrop.over-tabbar {
+  z-index: 22;
+}

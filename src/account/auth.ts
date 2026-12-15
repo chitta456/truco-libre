@@ -73,6 +73,10 @@ export async function signOutOfGoogle(): Promise<void> {
 
 /** El token para el servidor (Firebase lo renueva solo), o null si no hay sesión. */
 export async function idToken(): Promise<string | null> {
+  // Solo para la prueba de amigos de punta a punta (e2e/amigos.cjs): una build con VITE_TEST_AUTH=1 usa el token
+  // que deja la prueba (firmado por un "Google" de mentira que solo conoce el servidor de prueba). En las builds de
+  // verdad esta línea no existe: Vite la saca al compilar.
+  if (import.meta.env.VITE_TEST_AUTH === '1') return localStorage.getItem('prueba/token');
   const auth = await firebaseAuth();
   await auth.authStateReady();
   return auth.currentUser ? auth.currentUser.getIdToken() : null;

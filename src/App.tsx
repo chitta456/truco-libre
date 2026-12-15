@@ -8,6 +8,7 @@ import { useAutosave, useMatch } from './app/useMatch';
 import { useNet } from './app/useNet';
 import { usePlay } from './app/usePlay';
 import { useAccount } from './app/useAccount';
+import { useFriends } from './app/useFriends';
 import { useUpdate } from './app/useUpdate';
 import { useRewards, type FactsSink } from './app/useRewards';
 import { useError, useSettings } from './app/useSettings';
@@ -31,6 +32,7 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import { TeamView, teamConfigLabel } from './ui/TeamView';
 import { TopBar } from './ui/TopBar';
 import { UpdateBanner, UpdateNotice } from './ui/UpdateNotice';
+import { ChallengeModal } from './ui/Friends';
 
 /**
  * La app: arma las piezas (app/) y elige qué pantalla mostrar. La partida y la sala viven en useMatch; la red en
@@ -74,6 +76,15 @@ export function App() {
     () => update.ref.current.api,
     () => update.block('api'),
   );
+  const friends = useFriends({
+    signedIn: !!account.account,
+    name: prefs.name,
+    m,
+    netApi,
+    canGoOnline: () => !update.block('red'),
+    setError,
+    link: boot.friend,
+  });
   // Reportes que quedaron sin mandar (sin internet): al abrir y cuando vuelve la conexión.
   useEffect(() => {
     const flush = () => void flushReports();
@@ -198,6 +209,15 @@ export function App() {
             onJoin={(code, name) => update.block('red') || netApi.joinRoom(code, name)}
             onRules={() => setShowRules(true)}
             onLesson={openLesson}
+            friends={friends}
+          />
+        )}
+        {!inGame && !lobby && friends.incoming && !update.notice && (
+          <ChallengeModal
+            c={friends.incoming}
+            onAccept={() => void friends.accept(friends.incoming!)}
+            onReject={() => friends.reject(friends.incoming!)}
+            onLater={() => friends.later(friends.incoming!)}
           />
         )}
 

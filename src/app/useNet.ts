@@ -25,7 +25,7 @@ import { AI_PARTNER_NAMES, AI_RIVAL_NAMES } from '../ui/Home';
 import type { LobbyView } from '../ui/Lobby';
 import { teamConfigLabel } from '../ui/TeamView';
 import type { Boot } from './boot';
-import { ME, newToken, seatNames, type GuestNet, type HostNet, type TeamHostNet } from './net';
+import { ME, newToken, seatNames, type GuestNet, type HostNet, type RetoLink, type TeamHostNet } from './net';
 import { playEvents, playTeamEvents } from './sounds';
 import type { Match } from './useMatch';
 
@@ -286,13 +286,13 @@ export function useNet(
     }
   }
 
-  function hostRoom(config: GameConfig) {
+  function hostRoom(config: GameConfig, reto?: RetoLink) {
     m.rememberConfig(config);
     m.setHistory([]);
     commit(null);
     commitTeam(null);
     setReady([false, false]);
-    openHost({ role: 'host', code: null, config, guestName: null, guestToken: null, away: false });
+    openHost({ role: 'host', code: null, config, guestName: null, guestToken: null, away: false, ...(reto ? { reto } : {}) });
   }
 
   function hostTeamRoom(config: TeamConfig) {
@@ -349,7 +349,7 @@ export function useNet(
     );
   }
 
-  function joinRoom(code: string, name: string) {
+  function joinRoom(code: string, name: string, reto?: RetoLink) {
     setInvite(null);
     m.setHistory([]);
     commit(null);
@@ -357,7 +357,7 @@ export function useNet(
     setLobbyInfo(null);
     setReady([false, false]);
     pendingRef.current = false;
-    openGuest({ role: 'guest', code, name, token: newToken(), status: 'connecting', seat: null }, false);
+    openGuest({ role: 'guest', code, name, token: newToken(), status: 'connecting', seat: null, ...(reto ? { reto } : {}) }, false);
   }
 
   /**
@@ -400,7 +400,7 @@ export function useNet(
     ? { kind: 'invited', code: invite }
     : net && !game && !team
       ? net.role === 'host'
-        ? { kind: 'hosting', code: net.code, summary: configLabel(net.config) }
+        ? { kind: 'hosting', code: net.code, summary: configLabel(net.config), reto: net.reto?.name }
         : net.role === 'teamHost'
           ? {
               kind: 'teamHosting',

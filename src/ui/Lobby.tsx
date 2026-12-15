@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { teamOf } from '../engine';
 import { inviteLink } from '../net/protocol';
+import { publicBase } from '../links';
 
 /** Pantallas de la sala antes de que arranque la partida. */
 export type LobbyView =
-  | { kind: 'hosting'; code: string | null; summary: string }
+  /** reto: el amigo al que retaste (la sala se abrió para él). */
+  | { kind: 'hosting'; code: string | null; summary: string; reto?: string }
   | { kind: 'joining'; code: string }
   /** Entraste con un link de invitación: falta tu nombre. */
   | { kind: 'invited'; code: string }
@@ -31,7 +33,7 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
   const [copied, setCopied] = useState(false);
 
   async function share(code: string) {
-    const url = inviteLink(code);
+    const url = inviteLink(code, publicBase());
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Truco', text: `Vení a jugar al truco. Sala ${code}:`, url });
@@ -66,9 +68,11 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
       )}
       {view.kind === 'hosting' && (
         <section className="setup-felt">
-          <h2 className="field-label">Sala</h2>
+          <h2 className="field-label">{view.reto ? `Reto a ${view.reto}` : 'Sala'}</h2>
           <p className="room-summary">{view.summary}</p>
-          {view.code ? (
+          {view.reto ? (
+            <p className="waiting">{view.code ? `Esperando que ${view.reto} acepte…` : 'Mandando el reto…'}</p>
+          ) : view.code ? (
             <>
               {codeBox(view.code)}
               <p className="field-hint">

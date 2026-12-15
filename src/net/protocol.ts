@@ -51,8 +51,9 @@ export function peerId(code: string): string {
   return `truco-libre-${code}`;
 }
 
-export function inviteLink(code: string): string {
-  return `${location.origin}${location.pathname}?sala=${code}`;
+/** base: la dirección de la web (en la app no sirve la propia, https://localhost: ver links.ts publicBase). */
+export function inviteLink(code: string, base = `${location.origin}${location.pathname}`): string {
+  return `${base}?sala=${code}`;
 }
 
 /** Quién ya tocó "Siguiente mano" / "Revancha" (por jugador o por asiento). */
