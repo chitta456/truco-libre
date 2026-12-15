@@ -30,7 +30,17 @@ createServer(async (req, res) => {
   let response: Response;
   if (url.pathname === '/cuenta' || url.pathname.startsWith('/cuenta/'))
     response = await handleAccount(request, { DB: db, REGALO_FUNDADOR: 'no' }, ORIGINS, { keys: g.keys, now: () => Date.now() });
-  else if (url.pathname === '/version') response = versionReply(request) ?? new Response('{}', { status: 403 });
+  else if (url.pathname === '/version') {
+    // versionReply solo acepta los orígenes de verdad; la página de esta prueba corre en ORIGINS (p. ej. :4174).
+    const origin = req.headers.origin;
+    const r = origin && !ORIGINS.includes(origin) ? null : versionReply(new Request(url, { method: req.method }));
+    response = r ?? new Response('{}', { status: 403 });
+    if (r && origin) {
+      response = new Response(r.body, r);
+      response.headers.set('Access-Control-Allow-Origin', origin);
+      response.headers.set('Vary', 'Origin');
+    }
+  }
   else response = new Response('{"ok":true}', { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
