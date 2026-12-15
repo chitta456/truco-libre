@@ -107,8 +107,10 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       ya no es compatible (hecho en dev). La 50 no lo tiene: la primera que lo trae es la próxima.
 - [x] Flecha de deshacer: sacarla; queda solo en el tutorial (Aprender), y ahí no da monedas (Adriano, 14/12/2026;
       hecho en dev: solo la partida guiada la tiene y no paga nada).
-- [ ] Arreglos de los reportes del 14/12: botón del mazo (falta que Adriano lo confirme) y orden del envido (elige
-      entre las 3 opciones de propuestas/envido-orden.png).
+- [x] Arreglos de los reportes del 14/12 (hecho en dev el 15/12/2026): "Al mazo" abajo a la izquierda, lejos de los
+      demás botones, y pregunta "¿Te vas al mazo?" Sí / No (Adriano: "Sí, así"); envido en orden de lectura,
+      Envido · Real · Falta · Truco, con Quiero / No quiero a la izquierda (Adriano: "La 2", opción 2 de
+      propuestas/envido-orden.png).
 - [x] Amigos: agregarse y retarse a partidas, SIN chat (hecho en dev el 15/12/2026, con prueba de punta a punta
       e2e/amigos.cjs). Antes de lanzarla: pegar el worker.js nuevo (crea las tablas solo), actualizar Seguridad de los
       datos en Play (ver PUBLICACION.md) y probar en dos celulares reales. Respuestas de Adriano (14/12/2026):
