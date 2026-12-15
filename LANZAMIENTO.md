@@ -101,12 +101,17 @@ la versión nueva: el día del lanzamiento, DESPUÉS de publicar en Play (si no,
 Adriano (14/12/2026): "Que prueben la 50, y vamos corrigiendo todo en una actualización posterior, agreguemos también
 lo de los amigos, que puedan añadirse y retarse a partidas (sin chat de momento porque modifica las condiciones de
 Play)". La 50 queda para la prueba cerrada; en la próxima van:
+- [x] Links de sala desde la app de Android: salían con https://localhost (no le servían a nadie); ahora apuntan a
+      trucardo.com.ar. La 50 tiene ese problema: en la prueba cerrada, pasar el CÓDIGO de la sala, no el link.
 - [x] Aviso de versión nueva en dos niveles: cartelito que sugiere y cartel que bloquea lo online solo si la versión
       ya no es compatible (hecho en dev). La 50 no lo tiene: la primera que lo trae es la próxima.
-- [ ] Flecha de deshacer: sacarla; queda solo en el tutorial (Aprender), y ahí no da monedas (Adriano, 14/12/2026).
+- [x] Flecha de deshacer: sacarla; queda solo en el tutorial (Aprender), y ahí no da monedas (Adriano, 14/12/2026;
+      hecho en dev: solo la partida guiada la tiene y no paga nada).
 - [ ] Arreglos de los reportes del 14/12: botón del mazo (falta que Adriano lo confirme) y orden del envido (elige
       entre las 3 opciones de propuestas/envido-orden.png).
-- [ ] Amigos: agregarse y retarse a partidas, SIN chat. Respuestas de Adriano (14/12/2026):
+- [x] Amigos: agregarse y retarse a partidas, SIN chat (hecho en dev el 15/12/2026, con prueba de punta a punta
+      e2e/amigos.cjs). Antes de lanzarla: pegar el worker.js nuevo (crea las tablas solo), actualizar Seguridad de los
+      datos en Play (ver PUBLICACION.md) y probar en dos celulares reales. Respuestas de Adriano (14/12/2026):
       solo con cuenta de Google; se agregan con código de amigo + link para WhatsApp y TAMBIÉN buscando por nombre;
       el servidor guarda el nombre de Personalizar (actualizar privacidad.html; la Seguridad de los datos de Play la
       carga Adriano); retos solo con la app abierta (sin notificaciones por ahora); equipos con amigos después;
