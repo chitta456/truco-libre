@@ -118,6 +118,15 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       el servidor guarda el nombre de Personalizar (actualizar privacidad.html; la Seguridad de los datos de Play la
       carga Adriano); retos solo con la app abierta (sin notificaciones por ahora); equipos con amigos después;
       extras: ver si está conectado, ganadas/perdidas contra cada amigo, borrar y bloquear.
+- [ ] Pedido de Adriano del 15/12/2026 (preguntas mandadas, esperando respuestas):
+      - Compu: después de querer un truco, pudiendo matar en primera se guardó el 3 y perdió la baza (reporte del
+        commit 61f80a8; falta el texto completo del reporte para reproducir la mano).
+      - Web en PC: si dejás una partida contra la compu y cerrás el navegador, al volver aparece adentro de la
+        partida; que arranque en el inicio.
+      - Reacciones en la partida: emojis, stickers y frases rápidas. Mensajes FIJOS, nunca chat libre (no cambiar
+        las condiciones de Play).
+      - Modo espectador.
+      NO hacer: chat de voz ni sección de curiosidades/historia del truco.
 
 ## Versiones lanzadas
 
