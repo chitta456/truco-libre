@@ -39,6 +39,8 @@ jobs:
         env:
           # Dirección del servidor de reportes (secret del repo; vacío = sin botón de reportes).
           VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
+          # Cuentas y amigos del APK de prueba: el servidor de prueba (server/README.md). El AAB usa el de siempre.
+          VITE_SERVER_URL: https://api-prueba.trucardo.com.ar
       - run: npx cap sync android
 
       - name: APK de prueba (se instala a mano en el celular)
@@ -64,6 +66,12 @@ jobs:
           fi
           gh release upload prueba truco-libre-prueba.apk --clobber
 
+      # Para Play se vuelve a armar la web sin el servidor de prueba: todo va al servidor de siempre.
+      - name: Web para Play (servidor de siempre)
+        if: env.HAS_KEY == 'true'
+        run: npm run build && npx cap sync android
+        env:
+          VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
       - name: AAB firmado para Play Store
         if: env.HAS_KEY == 'true'
         working-directory: android

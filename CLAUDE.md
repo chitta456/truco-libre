@@ -306,6 +306,13 @@ Diseño de cartas básico al principio.
   'prueba/token'; las builds normales no lo traen, verificado). Corre en e2e.yml. Escala: polling = ~240 pedidos
   por hora por jugador con la app abierta (plan gratis de Workers: 100 000 por día); con mucha gente, pasar a
   Durable Objects + WebSocket.
+- Servidor de prueba (15/12/2026, Adriano: "Servidor de prueba"; lo publicado no se toca hasta lanzar): Worker aparte
+  `trucardo-prueba` con su propia base D1 `trucardo-prueba`, en https://api-prueba.trucardo.com.ar (route + DNS AAAA
+  `api-prueba` → 100:: con proxy, como api). Pasos en server/README.md. La web de prueba (pages-prueba.yml, en main)
+  y el APK de prueba (android.yml) compilan con VITE_SERVER_URL = esa dirección: cuentas, amigos y GET /version van
+  ahí (account/config.ts SERVER_URL); los reportes siguen yendo a FEEDBACK_URL (el de siempre, que tiene Resend). El
+  AAB de Play se arma con una segunda build SIN VITE_SERVER_URL (servidor de siempre). Cada vez que cambia
+  server/worker.js en dev, hay que pegarlo en trucardo-prueba (el de siempre, recién el día del lanzamiento).
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.

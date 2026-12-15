@@ -19,5 +19,12 @@ export const FIREBASE_CONFIG = {
 /** Cliente "web" de Google: en Android el login nativo lo pide para dar un token que Firebase acepte. */
 export const GOOGLE_WEB_CLIENT_ID = '493645088751-318m7agopvv923rhctn0avov0gjfmhru.apps.googleusercontent.com';
 
-/** Las cuentas viven en el mismo Worker que los reportes (/cuenta). Sin servidor configurado no hay cuentas. */
-export const ACCOUNTS_URL: string = FEEDBACK_URL ? new URL('/cuenta', FEEDBACK_URL).href : '';
+/**
+ * Servidor de cuentas, amigos y GET /version. Es el mismo Worker que los reportes, salvo en la web y el APK de prueba
+ * (rama dev), que compilan con VITE_SERVER_URL = el servidor de prueba (Adriano, 15/12/2026: "Servidor de prueba"; lo
+ * publicado no se toca hasta lanzar). Los reportes siguen yendo a FEEDBACK_URL, el que manda los mails.
+ */
+export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL || FEEDBACK_URL;
+
+/** Sin servidor configurado no hay cuentas. */
+export const ACCOUNTS_URL: string = SERVER_URL ? new URL('/cuenta', SERVER_URL).href : '';

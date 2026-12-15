@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { API_VERSION, APP_VERSION, isNewer, NET_VERSION } from './compat';
-import { FEEDBACK_URL } from './feedback';
+import { SERVER_URL } from './account/config';
 
 /** La ficha de Trucardo en Play (en la app de celular el botón "Actualizar" va ahí). */
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.trucardo.app';
@@ -22,7 +22,7 @@ export function outdatedFrom(data: unknown, mine = APP_VERSION): Check {
 }
 
 /** Pregunta al servidor. null = no se pudo saber (sin internet, servidor viejo sin /version, etc.). */
-export async function fetchOutdated(base = FEEDBACK_URL): Promise<Check | null> {
+export async function fetchOutdated(base = SERVER_URL): Promise<Check | null> {
   if (!base) return null;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
