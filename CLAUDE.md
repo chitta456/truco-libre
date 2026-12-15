@@ -289,6 +289,23 @@ Diseño de cartas básico al principio.
   del Worker REGALO_FUNDADOR = "no" (cortarlo al lanzar; decisión del usuario: "hasta que lo corte yo"). Premium:
   propuesto en PASES.md, sin implementar (necesita Play Billing). Config remota de temporadas (bajarlas del
   servidor sin actualizar la app): pensada, postergada; hoy van en la app y en worker.js.
+- Amigos (15/12/2026, en dev; decisiones de Adriano en LANZAMIENTO.md "Próxima versión"): solo con cuenta. Compartido
+  app/servidor: src/friends.ts (cleanName 2–20, searchKey sin tildes, código de amigo de 6 letras, ChallengeRules
+  {points 15|30, flor}, FriendsState, CHALLENGE_TTL_MS 2 min, ONLINE_MS 90 s). Servidor server/src/amigos.ts
+  (rutas POST /cuenta/amigos…, tablas perfiles/amistades/bloqueos/retos/partidas_amigos creadas solas; "conectado" se
+  escribe como mucho cada 45 s; 5 retos por minuto; bloquear no avisa; borrar la cuenta borra todo eso). Cliente:
+  account/friendsApi.ts, app/useFriends.ts (pregunta cada 15 s, 60 s jugando, 3 s esperando un reto; pausa con la
+  app oculta; 'online' pregunta ya), ui/Friends.tsx (FriendsPanel arriba de "Sala con código" en Con amigos;
+  FriendSheet con .over-tabbar z 22; ChallengeModal). Retar = hostRoom(config, RetoLink) -> con el código de la sala
+  POST retar; el amigo acepta -> joinRoom(sala, nombre, RetoLink). Net host/guest llevan reto {id, code, name,
+  played}; al terminar cada partida las dos puntas mandan resultado (reto, n) y el servidor cuenta la primera.
+  Link ?amigo=CODE (takeFriendLink en boot; Home abre "Con amigos"). Links que se mandan desde la app: links.ts
+  publicBase() (en Android la página propia es https://localhost: antes los links de sala salían rotos; la 50 los
+  tiene rotos). Prueba de punta a punta: e2e/amigos.cjs + e2e/amigos-server.ts (Worker real en Node con D1 en
+  memoria y fakeGoogle; GET /token?uid=) + build con VITE_TEST_AUTH=1 (auth.ts idToken lee localStorage
+  'prueba/token'; las builds normales no lo traen, verificado). Corre en e2e.yml. Escala: polling = ~240 pedidos
+  por hora por jugador con la app abierta (plan gratis de Workers: 100 000 por día); con mucha gente, pasar a
+  Durable Objects + WebSocket.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
