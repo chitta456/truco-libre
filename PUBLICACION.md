@@ -128,6 +128,13 @@ relativas (`base: './'`), así que anda tal cual.
 - ¿Cifrados en tránsito? Sí (HTTPS). ¿Se pueden borrar a pedido? Sí (por "¿Algo que debamos mejorar?" o el correo).
 - Juego en red: la IP que ven el servidor de conexión y STUN/TURN es para conectar y no se guarda (procesamiento
   efímero); según la guía de Google eso no se declara, pero confirmarlo.
+- AMIGOS (desde la versión que siga a la 50; actualizar el formulario el día que se mande esa versión a revisión):
+  con cuenta, el servidor guarda el NOMBRE que el jugador elige en Personalizar (lo ven sus amigos y quien lo busque
+  por nombre), su lista de amigos, pedidos, bloqueos, retos, quién ganó cada partida de un reto y la última vez que
+  estuvo conectado. Agregar: Información personal > Nombre ("Funcionalidad de la app"; opcional; se puede borrar con
+  la cuenta) y sumar a Actividad en la app > Otras acciones lo de amigos y retos. Que lo vean otros jugadores dentro
+  del juego, según la guía de Google, no cuenta como "compartir con terceros", pero confirmarlo al llenarlo. Sin chat
+  (si algún día hay chat: Mensajes en la app).
 
 ## Etapa 3. Lanzamiento en Android
 
