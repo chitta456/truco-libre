@@ -118,14 +118,19 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       el servidor guarda el nombre de Personalizar (actualizar privacidad.html; la Seguridad de los datos de Play la
       carga Adriano); retos solo con la app abierta (sin notificaciones por ahora); equipos con amigos después;
       extras: ver si está conectado, ganadas/perdidas contra cada amigo, borrar y bloquear.
-- [ ] Pedido de Adriano del 15/12/2026 (preguntas mandadas, esperando respuestas):
-      - Compu: después de querer un truco, pudiendo matar en primera se guardó el 3 y perdió la baza (reporte del
-        commit 61f80a8; falta el texto completo del reporte para reproducir la mano).
-      - Web en PC: si dejás una partida contra la compu y cerrás el navegador, al volver aparece adentro de la
-        partida; que arranque en el inicio.
-      - Reacciones en la partida: emojis, stickers y frases rápidas. Mensajes FIJOS, nunca chat libre (no cambiar
-        las condiciones de Play).
-      - Modo espectador.
+- [x] Pedido de Adriano del 15/12/2026 (hecho en dev el 15/12/2026, con sus respuestas):
+      - Compu (reporte del commit 61f80a8): arreglado que, después de querer un truco, no tenía en cuenta la fuerza
+        del que lo cantó. La jugada del reporte (guardarse el 3 contra un 2 teniendo un 4 o 5) es la que más gana
+        (45% contra 29%); falta que Adriano diga si la quiere igual "más humana" (matar con el 3).
+      - Web en PC: al volver a abrir el navegador o la app, una partida contra la compu sin terminar no se retoma
+        sola: el inicio ofrece "Seguir la partida". Al recargar la página se sigue adentro, como siempre.
+      - Reacciones fijas en la partida (8 emojis, 8 frases con "¡Tomá!", 6 stickers dibujados), en red y contra la
+        compu (que reacciona a veces); una cada 3 s; "Silenciar al rival". Nada de chat libre.
+      - Modo espectador: mirar partidas en red con el código ("👀 Mirar") o desde la lista de amigos; hasta 4; el
+        que crea la sala decide; no se ven las manos de nadie; los que miran mandan solo emojis; todos ven "👀 N".
+        Las salas de la 50 no se pueden mirar (el que mira ve un aviso).
+      Antes de lanzarla: subir el worker.js nuevo (perfiles.sala) también a trucardo-prueba para probar "Mirar"
+      desde amigos; privacidad.html de dev ya lo explica.
       NO hacer: chat de voz ni sección de curiosidades/historia del truco.
 
 ## Versiones lanzadas
