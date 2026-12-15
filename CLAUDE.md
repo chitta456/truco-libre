@@ -106,6 +106,12 @@ Diseño de cartas básico al principio.
   (equity.ts: cuánto vale un punto ahora contra al empezar, 0,02–1; la IA de equipos no lo usa). Y al contestar un
   envido: si faltaPoints <= envidoNoQuieroPoints, el falta nunca es peor que no querer; si además ganarlo da la
   partida, se canta falta siempre. Medido contra la versión anterior: 101/200 a 15 y 56/100 a 30 (igual o mejor).
+  Truco querido (reporte 61f80a8, 15/12/2026: "pudiendo matar mi dos en primera se guardó el 3"): weight() pesaba
+  como fuerte solo al rival que había QUERIDO el truco; ahora también al que lo cantó y se lo quisieron
+  (h.trucoLevel > 0). 101/200 contra la anterior (igual). La jugada del reporte NO cambia y está bien: con 3 + un 4
+  o 5 de tercera, contra un 2, guardarse el 3 gana la mano 45% y matar 29% (cuenta exacta sobre las 630 manos
+  posibles); matar conviene solo si el rival tiene ancho o siete bravo con más de 73%. Con un 6 o más alto, mata.
+  Se le preguntó a Adriano si prefiere que mate igual (más "humano", pierde más).
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
   team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress, account; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;

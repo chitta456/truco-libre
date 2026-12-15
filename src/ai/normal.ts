@@ -98,7 +98,10 @@ function weight(s: GameState, me: PlayerId, oppDealt: CardId[], rest: CardId[]):
   if (rest.length > 0) {
     const strength = rest.reduce((t, c) => t + POWER[c], 0) / (rest.length * 14);
     if (h.pendingTruco?.caller === opp) w *= 0.5 + strength;
-    if (h.trucoHolder === opp) w *= 0.5 + strength;
+    // Truco querido: o quiso el mío (trucoHolder = el que dijo quiero) o lo cantó él y lo quise yo. Antes solo se miraba
+    // el primer caso, y después de querer el truco del rival la compu lo creía con cartas al azar: con el 3 se guardaba
+    // el 3 y tiraba el 4 contra un 2 (reporte 15/12/2026, "pudiendo matar mi dos… se guardó el 3").
+    if (h.trucoLevel > 0) w *= 0.5 + strength;
   }
   return w;
 }
