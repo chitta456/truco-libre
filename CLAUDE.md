@@ -111,7 +111,10 @@ Diseño de cartas básico al principio.
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;
   Capacitor: Preferences, porque el sistema puede borrar el localStorage de la WebView). main.tsx hace initStorage()
   antes de mostrar. STORAGE_VERSION + MIGRATIONS para cambios de forma. No usar localStorage directo.
-- `src/app/` (dic 2026, App.tsx partido): boot.ts (lo guardado + invitación ?sala, una vez), net.ts (tipos Net/
+- `src/app/` (dic 2026, App.tsx partido): boot.ts (lo guardado + invitación ?sala, una vez; al VOLVER A ABRIR la app o
+  el navegador —navegación que no es 'reload' según PerformanceNavigationTiming— una partida sin red sin terminar no se
+  retoma sola: queda en m.parked y el inicio muestra "Seguir la partida" (Home ResumeCard); sigue guardada hasta
+  empezar otra. Al recargar se sigue adentro como siempre; las de red se retoman siempre. Adriano 15/12/2026, en dev), net.ts (tipos Net/
   SavedNet, seatNames), useMatch (game/team/net/ready con refs sincrónicas, historial para deshacer, últimas opciones,
   useAutosave), useNet (anfitrión/invitado, retomar, lobby y avisos de conexión, guestSend), usePlay (empezar, jugar,
   deshacer —contra la IA vuelve a la última decisión humana—, abandonar), useComputer (worker de IA, turnos, señas y

@@ -210,6 +210,8 @@ export function App() {
             onRules={() => setShowRules(true)}
             onLesson={openLesson}
             friends={friends}
+            parked={m.parked}
+            onResume={m.resume}
           />
         )}
         {!inGame && !lobby && friends.incoming && !update.notice && (

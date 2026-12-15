@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameConfig, GameState, PlayerId, Seat, TeamConfig, TeamState } from '../engine';
 import { GUEST, HOST, type LobbyInfo, type Ready } from '../net/protocol';
 import { remove, write } from '../storage';
-import type { Boot } from './boot';
+import type { Boot, Parked } from './boot';
 import { ME, type Net, type SavedNet } from './net';
 
 /**
@@ -20,6 +20,8 @@ export function useMatch(boot: Boot) {
   /** Opciones de la última partida (el inicio arranca con ellas). */
   const [lastConfig, setLastConfig] = useState<GameConfig | null>(boot.lastConfig);
   const [lastTeam, setLastTeam] = useState<TeamConfig | null>(boot.lastTeam);
+  /** Partida sin terminar de antes de cerrar la app: el inicio ofrece seguirla; queda guardada hasta empezar otra. */
+  const [parked, setParked] = useState<Parked | null>(boot.parked);
 
   const gameRef = useRef(game);
   const teamRef = useRef(team);
@@ -41,6 +43,15 @@ export function useMatch(boot: Boot) {
   function updateNet(f: (n: Net) => Net) {
     if (netRef.current) setNet(f(netRef.current));
   }
+  function resume() {
+    if (!parked) return;
+    commit(parked.game);
+    commitTeam(parked.team);
+  }
+  // Empezar (o seguir) cualquier partida reemplaza a la que quedó guardada.
+  useEffect(() => {
+    if ((game || team) && parked) setParked(null);
+  }, [game, team, parked]);
   function setReady(next: Ready) {
     readyRef.current = next;
     setReadyState(next);
@@ -79,6 +90,8 @@ export function useMatch(boot: Boot) {
     history,
     lastConfig,
     lastTeam,
+    parked,
+    resume,
     gameRef,
     teamRef,
     netRef,
@@ -101,7 +114,7 @@ export function useMatch(boot: Boot) {
 export type Match = ReturnType<typeof useMatch>;
 
 /** Guarda la partida cada vez que cambia: la local y la de red van separadas. */
-export function useAutosave({ game, team, net, ready }: Match, lobbyInfo: LobbyInfo | null) {
+export function useAutosave({ game, team, net, ready, parked }: Match, lobbyInfo: LobbyInfo | null) {
   useEffect(() => {
     if (net) {
       // El invitado se guarda recién cuando entró (si el código estaba mal, no hay nada que retomar).
@@ -109,7 +122,9 @@ export function useAutosave({ game, team, net, ready }: Match, lobbyInfo: LobbyI
       return;
     }
     remove('net');
-    write('game', game);
-    write('team', team);
-  }, [game, team, net, ready, lobbyInfo]);
+    // En el inicio con una partida para seguir, queda guardada (la app se puede volver a cerrar).
+    const keep = game || team ? null : parked;
+    write('game', game ?? keep?.game ?? null);
+    write('team', team ?? keep?.team ?? null);
+  }, [game, team, net, ready, lobbyInfo, parked]);
 }

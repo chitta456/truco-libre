@@ -107,6 +107,12 @@ async function leaveGame(p) {
     const saved = await get(p, 'game');
     await p.reload(); await sleep(800);
     check('1v1: se retoma al recargar', (await p.locator('.game').count()) > 0 && (await get(p, 'game'))?.hand.number === saved.hand.number);
+    // Volver a abrir (no recargar): arranca en el inicio y ofrece seguir (Adriano 15/12/2026).
+    await p.goto(BASE); await sleep(800);
+    const resume = p.locator('.resume-card');
+    check('1v1: al volver a abrir arranca en el inicio con "Seguir la partida"', (await p.locator('.game').count()) === 0 && (await resume.count()) === 1 && (await get(p, 'game'))?.hand.number === saved.hand.number);
+    await resume.click(); await sleep(600);
+    check('1v1: "Seguir la partida" vuelve a la misma mano', (await p.locator('.game').count()) > 0 && (await p.locator('.resume-card').count()) === 0 && (await get(p, 'game'))?.hand.number === saved.hand.number);
     check('1v1: se guardan las opciones', (await get(p, 'config'))?.mode === 'normal');
     await leaveGame(p);
     check('1v1: salir vuelve al inicio y borra la partida', (await p.locator('.tabbar').count()) > 0 && (await get(p, 'game')) === null);
@@ -131,6 +137,10 @@ async function leaveGame(p) {
     check('2v2: se guardan las opciones', (await get(p, 'teamconfig'))?.size === 2);
     await p.reload(); await sleep(800);
     check('2v2: se retoma al recargar', (await p.locator('.team-mesa').count()) > 0);
+    await p.goto(BASE); await sleep(800);
+    check('2v2: al volver a abrir ofrece seguir', (await p.locator('.team-mesa').count()) === 0 && /Nosotros/.test((await p.locator('.resume-card').textContent().catch(() => '')) ?? ''));
+    await p.locator('.resume-card').click(); await sleep(600);
+    check('2v2: "Seguir la partida" vuelve a la mesa', (await p.locator('.team-mesa').count()) > 0);
     await play(p, 4);
     await leaveGame(p);
     check('2v2: salir borra la partida', (await get(p, 'team')) === null);

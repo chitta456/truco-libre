@@ -23,7 +23,9 @@ import { lookOf } from './Shop';
 import { AccountCard, type AccountApi } from './Account';
 import { FriendsPanel } from './Friends';
 import type { FriendsApiHook } from '../app/useFriends';
-import { getBoot } from '../app/boot';
+import { getBoot, type Parked } from '../app/boot';
+import { configLabel } from './GameView';
+import { teamConfigLabel } from './TeamView';
 import type { BuyResult } from '../app/useAccount';
 import type { ShopItem } from '../shop';
 
@@ -140,6 +142,9 @@ interface Props {
   onRules: () => void;
   onLesson: (id: LessonId) => void;
   friends: FriendsApiHook;
+  /** Partida sin terminar de antes de cerrar la app. */
+  parked: Parked | null;
+  onResume: () => void;
 }
 
 export function Home(props: Props) {
@@ -209,6 +214,7 @@ export function Home(props: Props) {
               onLearn={() => setTab('aprender')}
               strip={
                 <>
+                  {props.parked && <ResumeCard parked={props.parked} onResume={props.onResume} />}
                   <PassStrip progress={props.progress} onOpen={() => open('pase')} />
                   <DailyStrip coins={props.inventory.coins} progress={props.progress} onOpen={() => open('desafios')} />
                 </>
@@ -290,6 +296,40 @@ function PlayMenu({ onOpen, onLearn, strip }: { onOpen: (s: Screen) => void; onL
         ¿No sabés jugar? <b>Aprendé acá</b>
       </button>
     </div>
+  );
+}
+
+/** "Seguir la partida": la que quedó sin terminar al cerrar la app (contra la compu o en este celular). */
+function ResumeCard({ parked, onResume }: { parked: Parked; onResume: () => void }) {
+  let score: string;
+  let label: string;
+  if (parked.team) {
+    const t = parked.team;
+    score = `Nosotros ${t.scores[0]} – ${t.scores[1]} Ellos`;
+    label = teamConfigLabel(t.config);
+  } else {
+    const g = parked.game!;
+    const ai = g.config.ai?.player;
+    const me = ai === undefined ? 0 : 1 - ai;
+    const you = ai === undefined ? g.config.playerNames[0] : 'Vos';
+    score = `${you} ${g.scores[me]} – ${g.scores[1 - me]} ${g.config.playerNames[1 - me]}`;
+    label = configLabel(g.config);
+  }
+  return (
+    <button type="button" className="mode-card resume-card" onClick={onResume}>
+      <span className="mode-icon" aria-hidden="true">
+        ▶
+      </span>
+      <span className="mode-text">
+        <strong>Seguir la partida</strong>
+        <span>
+          {score} · {label}
+        </span>
+      </span>
+      <i className="mode-go" aria-hidden="true">
+        ›
+      </i>
+    </button>
   );
 }
 
