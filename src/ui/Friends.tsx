@@ -96,9 +96,15 @@ export function FriendsPanel({
                       </span>
                     )}
                   </button>
-                  <button type="button" className="btn btn-truco friend-go" onClick={() => setOpen(x)}>
-                    Retar
-                  </button>
+                  {x.watch ? (
+                    <button type="button" className="btn friend-go friend-watch" onClick={() => f.watch(x)}>
+                      👀 Mirar
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-truco friend-go" onClick={() => setOpen(x)}>
+                      Retar
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -272,6 +278,18 @@ function FriendSheet({ friend, f, defaults, onClose }: { friend: Friend; f: Frie
           Retar {rulesText(rules)}
         </button>
         {!free && <p className="field-hint">Para retarlo tiene que tener Trucardo abierto y no estar jugando.</p>}
+        {friend.watch && (
+          <button
+            type="button"
+            className="btn friend-watch"
+            onClick={() => {
+              onClose();
+              f.watch(friend);
+            }}
+          >
+            👀 Mirar su partida
+          </button>
+        )}
         <div className="friend-sheet-actions">
           <button
             type="button"

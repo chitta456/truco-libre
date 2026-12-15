@@ -68,8 +68,15 @@ export interface LobbyInfo {
   summary: string;
 }
 
+/** Los que miran no tienen lugar: sus reacciones llegan con lugar 6 + su número en la lista de los que miran. */
+export const WATCH_SEAT0 = 6;
+/** Como mucho, 4 mirando (Adriano, 15/12/2026). */
+export const MAX_WATCHERS = 4;
+
 export type GuestMsg =
   | { t: 'hello'; v: number; name: string; token: string }
+  /** Entrar a MIRAR (no juega). Una sala de una versión que no lo conoce no contesta. */
+  | { t: 'watch'; v: number; name: string; token: string }
   | { t: 'action'; action: TeamAction }
   /** Listo para la siguiente mano (o la revancha). */
   | { t: 'ready' }
@@ -78,12 +85,15 @@ export type GuestMsg =
   | { t: 'bye' };
 
 export type HostMsg =
-  /** seat: tu lugar; away: lugares de personas que se desconectaron. */
-  | { t: 'state'; state: GameState | TeamState; ready: Ready; seat: number; away: number[] }
+  /**
+   * seat: tu lugar (-1 si mirás); away: lugares de personas que se desconectaron; watchers: quiénes miran (null o
+   * ausente = la sala no deja mirar; las salas de versiones anteriores no lo mandan).
+   */
+  | { t: 'state'; state: GameState | TeamState; ready: Ready; seat: number; away: number[]; watchers?: string[] | null }
   | { t: 'lobby'; lobby: LobbyInfo }
   | { t: 'error'; message: string }
   /** v: la versión del que creó la sala (al rechazar por versión), para saber quién tiene que actualizar. */
-  | { t: 'reject'; reason: 'full' | 'version'; v?: number }
+  | { t: 'reject'; reason: 'full' | 'version' | 'nowatch'; v?: number }
   /** La reacción de alguien de la sala (seat: su lugar; en 1 contra 1, el jugador). */
   | { t: 'react'; seat: number; r: ReactionId }
   | { t: 'bye' };
@@ -100,6 +110,15 @@ export function redact(s: GameState, viewer: PlayerId): GameState {
   return t;
 }
 
+/** Lo que ve el que mira: lo de la mesa, sin las cartas en la mano de nadie. */
+export function redactWatch(s: GameState): GameState {
+  const t = structuredClone(s);
+  t.seed = 0;
+  if (t.hand.hands) t.hand.hands = [[], []];
+  if (t.hand.dealt) t.hand.dealt = [[], []];
+  return t;
+}
+
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
 
 /** Los mensajes llegan de otro dispositivo: se revisa la forma antes de usarlos. */
@@ -109,8 +128,9 @@ export function parseGuestMsg(raw: unknown): GuestMsg | null {
     if (!isObj(m)) return null;
     switch (m.t) {
       case 'hello':
+      case 'watch':
         return typeof m.v === 'number' && typeof m.name === 'string' && typeof m.token === 'string'
-          ? { t: 'hello', v: m.v, name: m.name.slice(0, 16), token: m.token.slice(0, 64) }
+          ? { t: m.t, v: m.v, name: m.name.slice(0, 16), token: m.token.slice(0, 64) }
           : null;
       case 'action':
         return isObj(m.action) && typeof m.action.type === 'string' ? { t: 'action', action: m.action as TeamAction } : null;
@@ -140,6 +160,9 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
               ready: m.ready.map((x) => !!x),
               seat: typeof m.seat === 'number' ? m.seat : GUEST,
               away: Array.isArray(m.away) ? m.away.filter((x): x is number => typeof x === 'number') : [],
+              watchers: Array.isArray(m.watchers)
+                ? m.watchers.filter((x): x is string => typeof x === 'string').slice(0, MAX_WATCHERS).map((x) => x.slice(0, 24))
+                : null,
             }
           : null;
       case 'lobby': {
@@ -159,11 +182,11 @@ export function parseHostMsg(raw: unknown): HostMsg | null {
       case 'reject':
         return {
           t: 'reject',
-          reason: m.reason === 'version' ? 'version' : 'full',
+          reason: m.reason === 'version' ? 'version' : m.reason === 'nowatch' ? 'nowatch' : 'full',
           ...(typeof m.v === 'number' && Number.isFinite(m.v) ? { v: m.v } : {}),
         };
       case 'react':
-        return isReaction(m.r) && typeof m.seat === 'number' && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 6
+        return isReaction(m.r) && typeof m.seat === 'number' && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < WATCH_SEAT0 + MAX_WATCHERS
           ? { t: 'react', seat: m.seat, r: m.r }
           : null;
       case 'bye':

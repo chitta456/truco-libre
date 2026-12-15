@@ -32,7 +32,7 @@ export interface RetoLink {
  * lugares sin persona.
  */
 export type Net =
-  | {
+  | ({
       role: 'host';
       code: string | null;
       config: GameConfig;
@@ -41,14 +41,29 @@ export type Net =
       /** Se cortó la conexión con el invitado. */
       away: boolean;
       reto?: RetoLink;
-    }
-  | { role: 'teamHost'; code: string | null; config: TeamConfig; players: TeamPlayer[] }
+    } & Watching)
+  | ({ role: 'teamHost'; code: string | null; config: TeamConfig; players: TeamPlayer[] } & Watching)
   /** seat: tu lugar en una sala de equipos (null hasta saberlo o en 1 contra 1). */
-  | { role: 'guest'; code: string; name: string; token: string; status: GuestStatus; seat: number | null; reto?: RetoLink };
+  | { role: 'guest'; code: string; name: string; token: string; status: GuestStatus; seat: number | null; reto?: RetoLink }
+  /** Mirando una partida de otros (no juega; ve solo lo de la mesa). */
+  | { role: 'watch'; code: string; name: string; token: string; status: GuestStatus };
+
+/** Uno que mira la partida. */
+export interface Watcher {
+  token: string;
+  name: string;
+}
+
+/** Del anfitrión: quiénes miran y si deja mirar (por defecto sí; Adriano 15/12/2026: lo decide el que crea la sala). */
+export interface Watching {
+  watchers?: Watcher[];
+  noWatch?: boolean;
+}
 
 export type HostNet = Extract<Net, { role: 'host' | 'teamHost' }>;
 export type TeamHostNet = Extract<Net, { role: 'teamHost' }>;
 export type GuestNet = Extract<Net, { role: 'guest' }>;
+export type WatchNet = Extract<Net, { role: 'watch' }>;
 
 /** Lo que se guarda de una partida en red (para retomarla si se recarga la página). */
 export interface SavedNet {

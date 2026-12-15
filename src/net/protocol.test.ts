@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_CONFIG, applyAction, available, createGame } from '../engine/game';
 import { createTeamGame, redactTeam, teamApply, teamAvailable, type TeamConfig } from '../engine/team';
-import { GUEST, HOST, NET_VERSION, parseCode, parseGuestMsg, parseHostMsg, randomCode, redact, versionClash } from './protocol';
+import { GUEST, HOST, NET_VERSION, parseCode, parseGuestMsg, parseHostMsg, randomCode, redact, redactWatch, versionClash } from './protocol';
 
 describe('red: protocolo', () => {
   const s = createGame({ ...DEFAULT_CONFIG, mode: 'normal', persistentDeck: true, flor: true }, 7);
@@ -51,10 +51,46 @@ describe('red: protocolo', () => {
     expect(parseGuestMsg(JSON.stringify({ t: 'react', r: 'cualquier texto' }))).toBeNull();
     expect(parseGuestMsg(JSON.stringify({ t: 'react', r: 'toString' }))).toBeNull();
     expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 3, r: 's:mate' }))).toEqual({ t: 'react', seat: 3, r: 's:mate' });
-    expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 9, r: 's:mate' }))).toBeNull();
+    expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 10, r: 's:mate' }))).toBeNull();
     expect(parseHostMsg(JSON.stringify({ t: 'react', seat: 1, r: 'hola' }))).toBeNull();
     // Un mensaje que esta versión no conoce se ignora (así la 50 ignora las reacciones).
     expect(parseHostMsg(JSON.stringify({ t: 'mirar', algo: 1 }))).toBeNull();
+  });
+
+  it('mirar: pedido, quiénes miran y lo que ve el que mira', () => {
+    expect(parseGuestMsg(JSON.stringify({ t: 'watch', v: NET_VERSION, name: 'Caro', token: 'k' }))).toEqual({
+      t: 'watch',
+      v: NET_VERSION,
+      name: 'Caro',
+      token: 'k',
+    });
+    expect(parseHostMsg(JSON.stringify({ t: 'reject', reason: 'nowatch' }))).toEqual({ t: 'reject', reason: 'nowatch' });
+    const g = createGame({ ...DEFAULT_CONFIG, mode: 'normal' });
+    const state = (extra: object) => parseHostMsg(JSON.stringify({ t: 'state', state: g, ready: [false, false], seat: -1, ...extra }));
+    // Salas de antes no mandan "watchers": no se puede mirar.
+    expect(state({})).toMatchObject({ seat: -1, watchers: null });
+    expect(state({ watchers: ['Caro', 7, 'Dani'] })).toMatchObject({ watchers: ['Caro', 'Dani'] });
+    // El que mira no ve la mano de nadie ni la semilla, pero sí lo de la mesa.
+    const w = redactWatch(applyAction(g, g.hand.mano, { type: 'play', card: g.hand.hands![g.hand.mano][0] }));
+    expect(w.seed).toBe(0);
+    expect(w.hand.hands).toEqual([[], []]);
+    expect(w.hand.dealt).toEqual([[], []]);
+    expect(w.hand.played[g.hand.mano]).toHaveLength(1);
+    // Equipos: con "lugar" -1 no queda ninguna mano ni seña.
+    const config: TeamConfig = {
+      size: 2,
+      flor: false,
+      persistentDeck: false,
+      target: 30,
+      picaPica: false,
+      names: ['A', 'B', 'C', 'D'],
+      ai: [null, null, null, null],
+    };
+    const t0 = teamApply(createTeamGame(config, 5), 1, { type: 'sena', sign: 'cejas' });
+    const t = redactTeam(t0, -1);
+    expect(t.hand.hands.every((h) => h.length === 0)).toBe(true);
+    expect(t.hand.dealt.every((h) => h.length === 0)).toBe(true);
+    expect(t.hand.senas).toEqual([]);
   });
 
   it('versiones distintas: dice quién tiene que actualizar', () => {

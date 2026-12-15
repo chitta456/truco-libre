@@ -18,15 +18,34 @@ import {
   type TeamAction,
   type TeamConfig,
 } from '../engine';
-import { GUEST, HOST, redact, versionClash, type LobbyInfo, type Ready } from '../net/protocol';
+import {
+  GUEST,
+  HOST,
+  MAX_WATCHERS,
+  WATCH_SEAT0,
+  redact,
+  redactWatch,
+  versionClash,
+  type LobbyInfo,
+  type Ready,
+} from '../net/protocol';
 import { GuestSession, HostSession } from '../net/session';
-import { REACT_GAP_NET_MS, type ReactionId } from '../reactions';
+import { REACTIONS, REACT_GAP_NET_MS, type ReactionId } from '../reactions';
 import { configLabel } from '../ui/GameView';
 import { AI_PARTNER_NAMES, AI_RIVAL_NAMES } from '../ui/Home';
 import type { LobbyView } from '../ui/Lobby';
 import { teamConfigLabel } from '../ui/TeamView';
 import type { Boot } from './boot';
-import { ME, newToken, seatNames, type GuestNet, type HostNet, type RetoLink, type TeamHostNet } from './net';
+import {
+  ME,
+  newToken,
+  seatNames,
+  type GuestNet,
+  type HostNet,
+  type RetoLink,
+  type TeamHostNet,
+  type WatchNet,
+} from './net';
 import { playEvents, playTeamEvents } from './sounds';
 import type { Match } from './useMatch';
 
@@ -58,19 +77,36 @@ export function useNet(
   /** Anfitrión: última reacción de cada invitado (como mucho una cada 2,5 s). */
   const lastReact = useRef(new Map<string, number>());
 
-  // El anfitrión le manda a cada invitado todo lo que cambia (solo lo que puede ver).
+  /** Invitado o el que mira: quiénes miran (null = la sala no deja mirar). */
+  const [watchersSeen, setWatchersSeen] = useState<string[] | null>(null);
+
+  // El anfitrión le manda a cada invitado todo lo que cambia (solo lo que puede ver). A los que miran, solo la mesa.
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !net) return;
-    if (net.role === 'host' && game && net.guestToken) host.sendState(net.guestToken, redact(game, GUEST), ready, GUEST);
+    if (!host || !net || (net.role !== 'host' && net.role !== 'teamHost')) return;
+    const watchers = net.watchers ?? [];
+    const names = net.noWatch ? null : watchers.map((w) => w.name);
+    if (net.role === 'host') {
+      if (game && net.guestToken) host.sendState(net.guestToken, redact(game, GUEST), ready, GUEST, [], names);
+      if (game) {
+        const view = redactWatch(game);
+        for (const w of watchers) host.sendState(w.token, view, ready, -1, [], names);
+      } else {
+        const lobby = { seats: [net.config.playerNames[HOST], net.guestName], you: -1, summary: configLabel(net.config) };
+        for (const w of watchers) host.sendLobby(w.token, lobby);
+      }
+    }
     if (net.role === 'teamHost') {
       if (team) {
         const away = net.players.filter((p) => p.away).map((p) => p.seat);
-        for (const p of net.players) if (!p.away) host.sendState(p.token, redactTeam(team, p.seat), ready, p.seat, away);
+        for (const p of net.players) if (!p.away) host.sendState(p.token, redactTeam(team, p.seat), ready, p.seat, away, names);
+        const view = redactTeam(team, -1);
+        for (const w of watchers) host.sendState(w.token, view, ready, -1, away, names);
       } else {
         const seats = seatNames(net);
         const summary = teamConfigLabel(net.config);
         for (const p of net.players) if (!p.away) host.sendLobby(p.token, { seats, you: p.seat, summary });
+        for (const w of watchers) host.sendLobby(w.token, { seats, you: -1, summary });
       }
     }
   }, [game, team, ready, net]);
@@ -82,21 +118,33 @@ export function useNet(
     resumedRef.current = true;
     const n = netRef.current;
     if (!n) return;
-    if (n.role === 'guest') openGuest(n, true);
-    // Hasta que vuelvan a conectarse, los invitados cuentan como desconectados.
-    else if (n.role === 'teamHost') openHost({ ...n, players: n.players.map((p) => ({ ...p, away: true })) });
-    else openHost(n);
+    if (n.role === 'guest' || n.role === 'watch') openGuest(n, true);
+    // Hasta que vuelvan a conectarse, los invitados cuentan como desconectados; los que miraban vuelven a entrar.
+    else if (n.role === 'teamHost') openHost({ ...n, players: n.players.map((p) => ({ ...p, away: true })), watchers: [] });
+    else openHost({ ...n, watchers: [] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // --- Anfitrión ---
+
+  /** Todos los que están en la sala (invitados y los que miran), para reenviarles las reacciones. */
+  function roomTokens(x: HostNet): string[] {
+    const players = x.role === 'host' ? (x.guestToken && !x.away ? [x.guestToken] : []) : x.players.filter((p) => !p.away).map((p) => p.token);
+    return [...players, ...(x.watchers ?? []).map((w) => w.token)];
+  }
+
+  /** Los nombres de los que juegan (para que el que mira no se llame igual). */
+  function roomNames(x: HostNet): string[] {
+    if (x.role === 'host') return [x.config.playerNames[HOST], ...(x.guestName ? [x.guestName] : [])];
+    return [x.config.names[ME], ...x.players.map((p) => p.name)];
+  }
 
   function openHost(n: HostNet) {
     setNet(n);
     const tokens = n.role === 'host' ? (n.guestToken ? [n.guestToken] : []) : n.players.map((p) => p.token);
     hostRef.current = new HostSession(
       {
-        onOpen: (code) => updateNet((x) => (x.role !== 'guest' ? { ...x, code } : x)),
+        onOpen: (code) => updateNet((x) => (x.role === 'host' || x.role === 'teamHost' ? { ...x, code } : x)),
         onHint: setHint,
         onGuest: (name, token) => {
           const x = netRef.current;
@@ -159,20 +207,38 @@ export function useNet(
         },
         onReact: (r, token) => {
           const x = netRef.current;
+          if (x?.role !== 'host' && x?.role !== 'teamHost') return;
           const now = Date.now();
           if (now - (lastReact.current.get(token) ?? 0) < REACT_GAP_NET_MS) return;
-          lastReact.current.set(token, now);
+          const w = (x.watchers ?? []).findIndex((q) => q.token === token);
           let seat: number;
-          if (x?.role === 'teamHost') {
+          if (w >= 0) {
+            // Los que miran mandan solo emojis.
+            if (REACTIONS[r].kind !== 'emoji') return;
+            seat = WATCH_SEAT0 + w;
+          } else if (x.role === 'teamHost') {
             const p = x.players.find((q) => q.token === token);
             if (!p) return;
             seat = p.seat;
-            // En equipos la ven todos (las señas, en cambio, quedan en cada equipo).
-            for (const q of x.players) if (q.token !== token && !q.away) hostRef.current?.sendReact(q.token, seat, r);
-          } else if (x?.role === 'host') seat = GUEST;
-          else return;
+          } else seat = GUEST;
+          lastReact.current.set(token, now);
+          // La ven todos (las señas, en cambio, quedan en cada equipo).
+          for (const t of roomTokens(x)) if (t !== token) hostRef.current?.sendReact(t, seat, r);
           reactSink.current?.(seat, r);
         },
+        onWatcher: (name, token) => {
+          const x = netRef.current;
+          if ((x?.role !== 'host' && x?.role !== 'teamHost') || x.noWatch) return 'nowatch';
+          const list = x.watchers ?? [];
+          if (list.some((w) => w.token === token)) return 'ok';
+          if (list.length >= MAX_WATCHERS) return 'full';
+          const taken = new Set([...list.map((w) => w.name), ...roomNames(x)]);
+          let unique = name.trim() || 'Alguien';
+          for (let i = 2; taken.has(unique); i++) unique = `${name} (${i})`;
+          setNet({ ...x, watchers: [...list, { token, name: unique }] });
+          return 'ok';
+        },
+        onWatcherLeft: (token) => updateNet((x) => (x.role === 'host' || x.role === 'teamHost' ? { ...x, watchers: (x.watchers ?? []).filter((w) => w.token !== token) } : x)),
         onBye: (token) => {
           const x = netRef.current;
           if (x?.role === 'teamHost') return teamGuestLeft(x, token);
@@ -326,31 +392,36 @@ export function useNet(
 
   // --- Invitado ---
 
-  function openGuest(n: GuestNet, resuming: boolean) {
+  function openGuest(n: GuestNet | WatchNet, resuming: boolean) {
     setNet(n);
+    const watch = n.role === 'watch';
     guestRef.current = new GuestSession(
       {
-        onState: (state, r, seat, away) => {
+        onState: (state, r, seat, away, watchers) => {
           pendingRef.current = false;
           setLobbyInfo(null);
           setAwaySeats(away);
+          setWatchersSeen(watchers);
+          // El que mira ve la mesa desde el lugar del que creó la sala.
+          const view = watch ? 0 : seat;
           if (isTeamState(state)) {
             updateNet((x) => (x.role === 'guest' ? { ...x, seat } : x));
             const prev = teamRef.current;
-            if (prev) playTeamEvents(prev, state, teamActor(prev) ?? seat, seat);
+            if (prev) playTeamEvents(prev, state, teamActor(prev) ?? view, view);
             commitTeam(state);
           } else {
             const prev = gameRef.current;
-            if (prev) playEvents(prev, state, actor(prev) ?? HOST, GUEST);
+            if (prev) playEvents(prev, state, actor(prev) ?? HOST, watch ? HOST : GUEST);
             commit(state);
           }
           setReady(r);
         },
         onLobby: (info) => {
           setLobbyInfo(info);
+          setWatchersSeen(null);
           updateNet((x) => (x.role === 'guest' ? { ...x, seat: info.you } : x));
         },
-        onStatus: (status) => updateNet((x) => (x.role === 'guest' ? { ...x, status } : x)),
+        onStatus: (status) => updateNet((x) => (x.role === 'guest' || x.role === 'watch' ? { ...x, status } : x)),
         onHint: setHint,
         onError: (msg) => {
           pendingRef.current = false;
@@ -360,6 +431,7 @@ export function useNet(
         onOutdated,
         onReact: (seat, r) => reactSink.current?.(seat, r),
         onBye: () => {
+          if (watch) return leave('Terminó la partida que mirabas (o ya no deja mirar).');
           const host = gameRef.current?.config.playerNames[HOST] ?? teamRef.current?.config.names[0];
           leave(`${host ?? 'El que creó la sala'} cerró la sala`);
         },
@@ -368,7 +440,29 @@ export function useNet(
       n.name,
       n.token,
       resuming,
+      watch,
     );
+  }
+
+  /** Entrar a mirar una partida de otros (con el código de la sala o desde la lista de amigos). */
+  function watchRoom(code: string, name: string) {
+    setInvite(null);
+    m.setHistory([]);
+    commit(null);
+    commitTeam(null);
+    setLobbyInfo(null);
+    setWatchersSeen(null);
+    setReady([false, false]);
+    pendingRef.current = false;
+    openGuest({ role: 'watch', code, name, token: newToken(), status: 'connecting' }, false);
+  }
+
+  /** El que creó la sala: dejar mirar o no (si no, saca a los que estaban mirando). */
+  function setWatchAllowed(allowed: boolean) {
+    const x = netRef.current;
+    if (x?.role !== 'host' && x?.role !== 'teamHost') return;
+    if (!allowed) for (const w of x.watchers ?? []) hostRef.current?.forget(w.token);
+    setNet({ ...x, noWatch: !allowed, watchers: allowed ? (x.watchers ?? []) : [] });
   }
 
   function joinRoom(code: string, name: string, reto?: RetoLink) {
@@ -402,12 +496,10 @@ export function useNet(
   function sendReact(r: ReactionId): boolean {
     const x = netRef.current;
     if (!x) return false;
-    if (x.role === 'guest') return !!guestRef.current?.sendReact(r);
+    if (x.role === 'guest' || x.role === 'watch') return !!guestRef.current?.sendReact(r);
     const host = hostRef.current;
     if (!host) return false;
-    if (x.role === 'host') {
-      if (x.guestToken) host.sendReact(x.guestToken, HOST, r);
-    } else for (const p of x.players) if (!p.away) host.sendReact(p.token, ME, r);
+    for (const t of roomTokens(x)) host.sendReact(t, x.role === 'host' ? HOST : ME, r);
     return true;
   }
 
@@ -423,6 +515,7 @@ export function useNet(
     setReady([false, false]);
     setLobbyInfo(null);
     setAwaySeats([]);
+    setWatchersSeen(null);
     setHint(null);
     commit(null);
     if (wasNet) commitTeam(null);
@@ -435,7 +528,7 @@ export function useNet(
     ? { kind: 'invited', code: invite }
     : net && !game && !team
       ? net.role === 'host'
-        ? { kind: 'hosting', code: net.code, summary: configLabel(net.config), reto: net.reto?.name }
+        ? { kind: 'hosting', code: net.code, summary: configLabel(net.config), reto: net.reto?.name, watch: watchInfo(net) }
         : net.role === 'teamHost'
           ? {
               kind: 'teamHosting',
@@ -443,22 +536,34 @@ export function useNet(
               summary: teamConfigLabel(net.config),
               seats: seatNames(net),
               tokens: seatNames(net).map((_, q) => net.players.find((p) => p.seat === q)?.token ?? null),
+              watch: watchInfo(net),
             }
-          : lobbyInfo
-            ? { kind: 'teamJoined', code: net.code, ...lobbyInfo }
-            : { kind: 'joining', code: net.code }
+          : net.role === 'watch'
+            ? { kind: 'watching', code: net.code, ...(lobbyInfo ? { summary: lobbyInfo.summary, seats: lobbyInfo.seats } : {}) }
+            : lobbyInfo
+              ? { kind: 'teamJoined', code: net.code, ...lobbyInfo }
+              : { kind: 'joining', code: net.code }
       : null;
+
+  /** Quiénes miran: el anfitrión lo sabe; los demás, por lo que les manda (null = no deja mirar). */
+  const watchers: string[] | null = !net
+    ? null
+    : net.role === 'host' || net.role === 'teamHost'
+      ? net.noWatch
+        ? null
+        : (net.watchers ?? []).map((w) => w.name)
+      : watchersSeen;
 
   const awayNames = (() => {
     if (!net || !team) return [];
     if (net.role === 'teamHost') return net.players.filter((p) => p.away).map((p) => p.name);
-    if (net.role === 'guest') return awaySeats.filter((q) => q !== m.mySeat).map((q) => team.config.names[q]);
+    if (net.role === 'guest' || net.role === 'watch') return awaySeats.filter((q) => q !== m.mySeat || net.role === 'watch').map((q) => team.config.names[q]);
     return [];
   })();
 
   /** Aviso de conexión cortada. */
   const disconnected = net
-    ? net.role === 'guest' && (game || team || lobbyInfo) && net.status !== 'connected'
+    ? (net.role === 'guest' || net.role === 'watch') && (game || team || lobbyInfo) && net.status !== 'connected'
       ? 'Reconectando con la sala…'
       : net.role === 'host' && game && net.away
         ? `Se cortó la conexión con ${net.guestName ?? 'el otro jugador'}. Esperando que vuelva…`
@@ -485,7 +590,14 @@ export function useNet(
     guestSend,
     sendReact,
     reactSink,
+    watchRoom,
+    setWatchAllowed,
+    watchers,
   };
 }
 
 export type NetApi = ReturnType<typeof useNet>;
+
+function watchInfo(x: HostNet) {
+  return { allowed: !x.noWatch, names: (x.watchers ?? []).map((w) => w.name) };
+}

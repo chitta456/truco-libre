@@ -843,6 +843,123 @@ var cleanRules = (r) => (r.points === 15 || r.points === 30) && typeof r.flor ==
 	points: r.points,
 	flor: r.flor
 } : null;
+// src/reactions.ts
+var REACTIONS = {
+	"e:risa": {
+		kind: "emoji",
+		text: "😂",
+		label: "Risa"
+	},
+	"e:sorpresa": {
+		kind: "emoji",
+		text: "😮",
+		label: "Sorpresa"
+	},
+	"e:canchero": {
+		kind: "emoji",
+		text: "😎",
+		label: "Canchero"
+	},
+	"e:pensando": {
+		kind: "emoji",
+		text: "🤔",
+		label: "Pensando"
+	},
+	"e:enojo": {
+		kind: "emoji",
+		text: "😡",
+		label: "Enojo"
+	},
+	"e:aplauso": {
+		kind: "emoji",
+		text: "👏",
+		label: "Aplauso"
+	},
+	"e:porfa": {
+		kind: "emoji",
+		text: "🙏",
+		label: "Por favor"
+	},
+	"e:mate": {
+		kind: "emoji",
+		text: "🧉",
+		label: "Mate"
+	},
+	"f:buena": {
+		kind: "frase",
+		text: "¡Buena!",
+		label: "¡Buena!"
+	},
+	"f:mala": {
+		kind: "frase",
+		text: "¡Uh, qué mala!",
+		label: "¡Uh, qué mala!"
+	},
+	"f:toma": {
+		kind: "frase",
+		text: "¡Tomá!",
+		label: "¡Tomá!"
+	},
+	"f:yahora": {
+		kind: "frase",
+		text: "¿Y ahora?",
+		label: "¿Y ahora?"
+	},
+	"f:miravos": {
+		kind: "frase",
+		text: "Mirá vos…",
+		label: "Mirá vos…"
+	},
+	"f:vamos": {
+		kind: "frase",
+		text: "¡Vamos!",
+		label: "¡Vamos!"
+	},
+	"f:bien": {
+		kind: "frase",
+		text: "Bien jugado",
+		label: "Bien jugado"
+	},
+	"f:suerte": {
+		kind: "frase",
+		text: "¡Suerte!",
+		label: "¡Suerte!"
+	},
+	"s:mate": {
+		kind: "sticker",
+		text: "Mate",
+		label: "Sticker: mate humeante"
+	},
+	"s:fosforo": {
+		kind: "sticker",
+		text: "Fósforo",
+		label: "Sticker: fósforo prendido"
+	},
+	"s:risa": {
+		kind: "sticker",
+		text: "Carta muerta de risa",
+		label: "Sticker: carta muerta de risa"
+	},
+	"s:llanto": {
+		kind: "sticker",
+		text: "Carta llorando",
+		label: "Sticker: carta llorando"
+	},
+	"s:macho": {
+		kind: "sticker",
+		text: "El macho",
+		label: "Sticker: el ancho de espada"
+	},
+	"s:saludo": {
+		kind: "sticker",
+		text: "Saludo",
+		label: "Sticker: sombrero que saluda"
+	}
+};
+var REACTION_IDS = Object.keys(REACTIONS);
+REACTION_IDS.filter((r) => REACTIONS[r].kind === "emoji");
+REACTION_IDS.filter((r) => REACTIONS[r].kind === "frase");
+REACTION_IDS.filter((r) => REACTIONS[r].kind === "sticker");
 // src/net/protocol.ts
 /** Sin I, O, 0 ni 1 para que no se confundan al dictarlo. */
 var ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -910,13 +1027,18 @@ var FRIENDS_SCHEMA = [
 	"CREATE INDEX IF NOT EXISTS partidas_ganador ON partidas_amigos (ganador)",
 	"CREATE INDEX IF NOT EXISTS partidas_perdedor ON partidas_amigos (perdedor)"
 ];
+/**
+* Columnas agregadas después (la tabla ya existía): se intentan agregar al arrancar y, si ya están, falla y se sigue.
+* sala: la sala que se puede mirar (la partida en red que estás jugando, si deja mirar), solo para tus amigos.
+*/
+var FRIENDS_ALTER = ["ALTER TABLE perfiles ADD COLUMN sala TEXT"];
 /** La marca de "conectado" se escribe como mucho cada esto (cada escritura cuenta en el plan gratis de D1). */
 var SEEN_EVERY_MS = 45e3;
 /** Retos por minuto que puede mandar uno (para que no se use para molestar). */
 var MAX_CHALLENGES_PER_MIN = 5;
 var MAX_MATCHES_PER_CHALLENGE = 100;
-var profileByUid = (db, uid) => db.prepare("SELECT uid, codigo, nombre, visto, jugando FROM perfiles WHERE uid = ?").bind(uid).first();
-var profileByCode = (db, code) => db.prepare("SELECT uid, codigo, nombre, visto, jugando FROM perfiles WHERE codigo = ?").bind(code).first();
+var profileByUid = (db, uid) => db.prepare("SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE uid = ?").bind(uid).first();
+var profileByCode = (db, code) => db.prepare("SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE codigo = ?").bind(code).first();
 var person = (p) => ({
 	code: p.codigo,
 	name: p.nombre
@@ -930,18 +1052,20 @@ async function friendship(db, a, b) {
 var removeFriendship = (db, a, b) => db.prepare("DELETE FROM amistades WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)").bind(a, b, b, a).run();
 /** Un reto pendiente que ya pasó su tiempo cuenta como vencido. */
 var statusOf = (estado, creado, now) => estado === "pendiente" && creado < now - 12e4 ? "vencido" : estado;
-/** Crea el perfil (con un código nuevo) o actualiza el nombre y la marca de conectado. */
-async function touchProfile(db, uid, name, playing, now) {
+/** Crea el perfil (con un código nuevo) o actualiza el nombre, la marca de conectado y la sala para mirar. */
+async function touchProfile(db, uid, name, playing, room, now) {
 	const p = await profileByUid(db, uid);
+	const sala = playing ? room : null;
 	if (!p) {
 		for (let i = 0; i < 8; i++) {
 			const code = randomFriendCode();
-			if ((await db.prepare("INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(uid, code, name, searchKey(name), now, playing ? 1 : 0).run()).meta.changes === 1) return {
+			if ((await db.prepare("INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando, sala) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING").bind(uid, code, name, searchKey(name), now, playing ? 1 : 0, sala).run()).meta.changes === 1) return {
 				uid,
 				codigo: code,
 				nombre: name,
 				visto: now,
-				jugando: playing ? 1 : 0
+				jugando: playing ? 1 : 0,
+				sala
 			};
 			const again = await profileByUid(db, uid);
 			if (again) return again;
@@ -950,19 +1074,21 @@ async function touchProfile(db, uid, name, playing, now) {
 	}
 	const changedName = p.nombre !== name;
 	const changedPlaying = p.jugando !== (playing ? 1 : 0);
-	if (changedName || changedPlaying || p.visto < now - SEEN_EVERY_MS) {
-		await db.prepare("UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ? WHERE uid = ?").bind(name, searchKey(name), now, playing ? 1 : 0, uid).run();
+	const changedRoom = (p.sala ?? null) !== sala;
+	if (changedName || changedPlaying || changedRoom || p.visto < now - SEEN_EVERY_MS) {
+		await db.prepare("UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ?, sala = ? WHERE uid = ?").bind(name, searchKey(name), now, playing ? 1 : 0, sala, uid).run();
 		return {
 			...p,
 			nombre: name,
 			visto: now,
-			jugando: playing ? 1 : 0
+			jugando: playing ? 1 : 0,
+			sala
 		};
 	}
 	return p;
 }
 async function stateOf(db, me, now) {
-	const rows = (await db.prepare(`SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando FROM amistades f
+	const rows = (await db.prepare(`SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando, p.sala FROM amistades f
          JOIN perfiles p ON p.uid = CASE WHEN f.a = ? THEN f.b ELSE f.a END
          WHERE f.a = ? OR f.b = ? ORDER BY p.busca`).bind(me.uid, me.uid, me.uid).all()).results;
 	const record = /* @__PURE__ */ new Map();
@@ -982,14 +1108,16 @@ async function stateOf(db, me, now) {
 	const sent = [];
 	for (const r of rows) {
 		const other = r.a === me.uid ? r.b : r.a;
+		const playing = r.visto >= now - 9e4 && r.jugando === 1;
 		if (r.estado === "amigos") friends.push({
 			...person(r),
 			online: r.visto >= now - ONLINE_MS,
-			playing: r.visto >= now - 9e4 && r.jugando === 1,
+			playing,
 			...record.get(other) ?? {
 				won: 0,
 				lost: 0
-			}
+			},
+			...playing && r.sala ? { watch: r.sala } : {}
 		});
 		else if (r.a === me.uid) sent.push(person(r));
 		else received.push(person(r));
@@ -1026,7 +1154,8 @@ async function handleFriends(db, uid, path, body, now, json) {
 			error: "nombre",
 			message: "Poné un nombre de 2 a 20 letras en Personalizar."
 		});
-		return json(200, await stateOf(db, await touchProfile(db, uid, name, body.playing === true, now), now));
+		const room = typeof body.watch === "string" ? parseCode(body.watch) : null;
+		return json(200, await stateOf(db, await touchProfile(db, uid, name, body.playing === true, room, now), now));
 	}
 	if (!await profileByUid(db, uid)) return json(409, { error: "sin perfil" });
 	const target = async () => {
@@ -1300,6 +1429,7 @@ function ensureSchema(db) {
 	if (!p) {
 		p = db.prepare(SCHEMA).run().then(() => db.prepare(HANDOFF_SCHEMA).run()).then(async () => {
 			for (const sql of FRIENDS_SCHEMA) await db.prepare(sql).run();
+			for (const sql of FRIENDS_ALTER) await db.prepare(sql).run().catch(() => {});
 		});
 		ready.set(db, p);
 	}

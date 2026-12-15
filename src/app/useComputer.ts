@@ -105,7 +105,7 @@ export function useComputer(
   // Equipos: juegan los asientos de la compu (en red, solo en el anfitrión).
   useEffect(() => {
     const id = ++teamRequestRef.current;
-    if (!team || netRef.current?.role === 'guest') return;
+    if (!team || netRef.current?.role === 'guest' || netRef.current?.role === 'watch') return;
     // Cuando le cantan a un equipo contestan todos: la compu contesta por sus lugares sin esperar a las personas.
     const a = teamActors(team).find((q) => team.config.ai[q] !== null) ?? null;
     const w = workerRef.current;
@@ -142,7 +142,7 @@ export function useComputer(
 
   // Equipos: al empezar la mano, la compu les hace las señas a sus compañeros.
   useEffect(() => {
-    if (!team || netRef.current?.role === 'guest') return;
+    if (!team || netRef.current?.role === 'guest' || netRef.current?.role === 'watch') return;
     if (team.hand.kind === 'pica' || team.hand.phase === 'over' || team.winner !== null) return;
     const pending = team.config.ai.flatMap((style, q) =>
       style !== null && !team.hand.senas.some((x) => x.seat === q) && aiSenas(team, q).length > 0 ? [q] : [],
@@ -167,7 +167,7 @@ export function useComputer(
 
   // Equipos: si un compañero pregunta si tienen tantos, la compu le contesta (la verdad).
   useEffect(() => {
-    if (!team || netRef.current?.role === 'guest') return;
+    if (!team || netRef.current?.role === 'guest' || netRef.current?.role === 'watch') return;
     const waiting = team.config.ai.some((style, q) => style !== null && pendingAsk(team, q));
     if (!waiting) return;
     const timer = window.setTimeout(() => {
@@ -184,7 +184,7 @@ export function useComputer(
 
   // Equipos: si un compañero propone irse al mazo, la compu vota (sí, o "seguimos" si todavía hay partido).
   useEffect(() => {
-    if (!team || netRef.current?.role === 'guest') return;
+    if (!team || netRef.current?.role === 'guest' || netRef.current?.role === 'watch') return;
     const waiting = team.config.ai.some((style, q) => style !== null && mazoAsked(team, q));
     if (!waiting) return;
     const timer = window.setTimeout(() => {

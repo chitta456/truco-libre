@@ -34,7 +34,7 @@ import { TeamView, teamConfigLabel } from './ui/TeamView';
 import { TopBar } from './ui/TopBar';
 import { UpdateBanner, UpdateNotice } from './ui/UpdateNotice';
 import { ChallengeModal } from './ui/Friends';
-import { ReactSheet } from './ui/Reactions';
+import { ReactSheet, type WatchProps } from './ui/Reactions';
 
 /**
  * La app: arma las piezas (app/) y elige qué pantalla mostrar. La partida y la sala viven en useMatch; la red en
@@ -69,7 +69,7 @@ export function App() {
   useAutosave(m, netApi.lobbyInfo);
   const reactions = useReactions(m, netApi, lesson !== null);
   const factsSink: FactsSink = useRef(null);
-  const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null, setInventory, factsSink);
+  const rewards = useRewards(m.game, m.team, m.me, m.mySeat, !!m.net, lesson !== null || m.watching, setInventory, factsSink);
   const account = useAccount(
     inventory,
     setInventory,
@@ -131,6 +131,10 @@ export function App() {
   const toggleMute = () => setSound({ ...sound, muted: !sound.muted });
   const inGame = ((!!game || !!team) && !lobby) || lesson !== null;
   const current = team ?? game;
+  /** En red: quiénes miran (y si vos solo mirás). */
+  const watch: WatchProps | undefined = net
+    ? { names: netApi.watchers, self: m.watching, onLeave: () => leave() }
+    : undefined;
 
   return (
     <CardStyleContext.Provider value={look.mazo as CardStyle}>
@@ -161,18 +165,20 @@ export function App() {
             onCancel={() => (invite ? netApi.setInvite(null) : leave())}
             onStart={netApi.startNetTeam}
             onSwap={netApi.swapTeam}
+            onWatchAllowed={net?.role === 'host' || net?.role === 'teamHost' ? netApi.setWatchAllowed : undefined}
           />
         ) : team ? (
           <TeamView
             s={team}
             me={mySeat}
             dispatch={play.dispatchTeam}
-            isHuman={(q) => team.config.ai[q] === null}
+            isHuman={(q) => !m.watching && team.config.ai[q] === null}
             prefs={prefs}
             onPrefs={setPrefs}
             onMenu={() => setShowMenu(true)}
             ready={net ? ready : null}
             react={reactions.props}
+            watch={watch}
             onRematch={() => (net ? play.dispatchTeam(mySeat, { type: 'nextHand' }) : play.startTeam(team.config))}
             onSetup={() => (net ? leave() : m.commitTeam(null))}
           />
@@ -194,6 +200,7 @@ export function App() {
             coach={coachTurn ? <CoachTip advice={advice} onOff={() => setPrefs({ ...prefs, tips: false })} /> : undefined}
             hint={coachTurn ? (advice?.action ?? null) : null}
             react={reactions.props}
+            watch={watch}
           />
         ) : lesson ? (
           <LessonView key={lesson} id={lesson} prefs={prefs} onPrefs={setPrefs} onNext={openLesson} onExit={closeLesson} />
@@ -212,6 +219,7 @@ export function App() {
             onHost={(c) => update.block('red') || netApi.hostRoom(c)}
             onHostTeam={(c) => update.block('red') || netApi.hostTeamRoom(c)}
             onJoin={(code, name) => update.block('red') || netApi.joinRoom(code, name)}
+            onWatch={(code, name) => update.block('red') || netApi.watchRoom(code, name)}
             onRules={() => setShowRules(true)}
             onLesson={openLesson}
             friends={friends}
@@ -235,6 +243,7 @@ export function App() {
             muted={reactions.muted}
             onMute={reactions.setMuted}
             rivals={reactions.rivals}
+            emojiOnly={reactions.watching}
           />
         )}
         {showMenu && current && (
@@ -243,13 +252,14 @@ export function App() {
             subtitle={`Mano ${current.hand.number}${net?.code ? ` · Sala ${net.code}` : ''}`}
             muted={sound.muted}
             net={!!net}
+            watching={m.watching}
             onSound={toggleMute}
             onLog={() => setShowLog(true)}
             onSettings={() => setShowSettings(true)}
             onRules={() => setShowRules(true)}
             onLeave={play.newGame}
             onFeedback={FEEDBACK_URL ? () => setShowFeedback(true) : null}
-            progress={team || me !== null ? rewards.progress : null}
+            progress={!m.watching && (team || me !== null) ? rewards.progress : null}
             onClose={() => setShowMenu(false)}
           />
         )}

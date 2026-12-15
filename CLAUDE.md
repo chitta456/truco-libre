@@ -325,6 +325,9 @@ Diseño de cartas básico al principio.
   ARMADO el 15/12/2026 por el canal de Trucardo con su conector de Cloudflare (a pedido de Adriano): D1 y Worker
   trucardo-prueba (binding DB, sin Resend ni LIMITER), ruta y DNS; Adriano confirmó /version. Subido el worker.js de
   dev con sha256 57af9b9e…c590 (comparar con `sha256sum server/worker.js`). Para subir uno nuevo: avisarle al canal.
+  15/12/2026: worker.js nuevo en dev (perfiles.sala para "Mirar" desde amigos), sha256 df11c640…72bc7: FALTA subirlo a
+  trucardo-prueba (los canales de Cloudflare terminaron: lo pega Adriano o un canal nuevo). Con el viejo no se rompe
+  nada: solo no aparece "Mirar" en la lista de amigos.
 - Reacciones (15/12/2026, Adriano; en dev): src/reactions.ts = lista FIJA (8 emojis, 8 frases con "¡Tomá!" en vez de
   "¡Te la di!", 6 stickers dibujados en ui/Stickers.tsx con animación CSS); nada de chat libre (condiciones de Play).
   Ids estables ('e:risa', 'f:toma', 's:mate'…): más adelante, paquetes por monedas. Red: GuestMsg/HostMsg {t:'react'}
@@ -334,6 +337,22 @@ Diseño de cartas básico al principio.
   "¡Suerte!" al empezar, aiReply 1 de cada 4 a lo tuyo); no en el mismo celular ni en las lecciones. UI: botón 😀 a la
   derecha de la cabecera del turno, ReactSheet (hoja), ReactionPop en la mesa (1v1: a la derecha, arriba el rival y
   abajo vos; equipos: sobre el asiento). Probado en regress.cjs (contra la compu, red 1v1 con silenciar, red 2v2).
+- Mirar / modo espectador (15/12/2026, Adriano; en dev): solo partidas en red. Se entra con el código ("👀 Mirar" al
+  lado de "Unirme" en Con amigos) o desde la lista de amigos ("👀 Mirar" si el amigo juega en una sala que deja).
+  Hasta 4 (MAX_WATCHERS); el que crea la sala decide (switch "Dejar mirar" en la sala, prendido por defecto; apagarlo
+  saca a los que miran). Red: GuestMsg {t:'watch'} (la 50 no lo conoce: no contesta y el que mira ve a los 10 s "No se
+  puede mirar esa partida…"); el anfitrión guarda a los que miran aparte (HostSession watchConns; no ocupan lugar) y
+  les manda redactWatch (1v1) / redactTeam(s, -1) (equipos): sin manos, sin semilla, sin señas ni votos; 'state'
+  lleva watchers (nombres; null = no deja mirar; opcional, la 50 lo ignora); reject 'nowatch'/'full'. Sin subir
+  NET_VERSION. Net role 'watch' (useMatch: me null, watching; no juega la compu ni suma monedas; se retoma al recargar
+  como un invitado). Pantalla del que mira: la mesa desde el lugar del que creó la sala, WatchBox en lugar de las
+  cartas ("Dejar de mirar"), equipos como "Equipo de X". Todos ven "👀 N" en la cabecera del turno (tocándolo, los
+  nombres). Los que miran mandan SOLO emojis (el anfitrión lo controla; lugar WATCH_SEAT0 + n), que se ven a la
+  izquierda de la mesa con el nombre (WatcherPops). Amigos: la app manda watch = código de la sala con el estado
+  (useFriends watchCode: en partida en red que deja mirar); el servidor lo guarda en perfiles.sala (columna nueva:
+  FRIENDS_ALTER hace ALTER TABLE al arrancar e ignora el error si ya está; va en la misma escritura que "conectado") y
+  se lo muestra solo a los amigos mientras juega. Probado en regress.cjs (1v1: mirar, emojis, dejar de mirar; 2v2:
+  sala que no deja y "Equipo de").
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.

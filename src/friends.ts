@@ -81,6 +81,8 @@ export interface Friend extends Person {
   playing: boolean;
   won: number;
   lost: number;
+  /** La sala de la partida que está jugando, si deja mirar (servidores anteriores no lo mandan). */
+  watch?: string;
 }
 
 /** Un reto que te hicieron. */

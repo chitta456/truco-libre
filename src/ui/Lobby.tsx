@@ -1,17 +1,26 @@
 import { useState } from 'react';
+import { Switch } from './controls';
 import { teamOf } from '../engine';
 import { inviteLink } from '../net/protocol';
 import { publicBase } from '../links';
 
+/** Del que creó la sala: si deja mirar y quiénes miran. */
+export interface WatchInfo {
+  allowed: boolean;
+  names: string[];
+}
+
 /** Pantallas de la sala antes de que arranque la partida. */
 export type LobbyView =
   /** reto: el amigo al que retaste (la sala se abrió para él). */
-  | { kind: 'hosting'; code: string | null; summary: string; reto?: string }
+  | { kind: 'hosting'; code: string | null; summary: string; reto?: string; watch: WatchInfo }
   | { kind: 'joining'; code: string }
+  /** Entrando a mirar (o esperando que empiece la partida que vas a mirar). */
+  | { kind: 'watching'; code: string; summary?: string; seats?: (string | null)[] }
   /** Entraste con un link de invitación: falta tu nombre. */
   | { kind: 'invited'; code: string }
   /** Sala de equipos que creaste. seats: quién está en cada lugar (null = la compu); tokens: de los invitados. */
-  | { kind: 'teamHosting'; code: string | null; summary: string; seats: (string | null)[]; tokens: (string | null)[] }
+  | { kind: 'teamHosting'; code: string | null; summary: string; seats: (string | null)[]; tokens: (string | null)[]; watch: WatchInfo }
   /** Entraste a una sala de equipos; you: tu lugar. */
   | { kind: 'teamJoined'; code: string; summary: string; seats: (string | null)[]; you: number };
 
@@ -26,9 +35,11 @@ interface Props {
   onSwap: (token: string) => void;
   /** Aviso si la conexión tarda (sin internet, o no se puede conectar directo). */
   hint?: string | null;
+  /** El que creó la sala: dejar mirar o no. */
+  onWatchAllowed?: (allowed: boolean) => void;
 }
 
-export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hint }: Props) {
+export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hint, onWatchAllowed }: Props) {
   const [name, setName] = useState(defaultName);
   const [copied, setCopied] = useState(false);
 
@@ -86,6 +97,7 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
           ) : (
             <p className="waiting">Abriendo la sala…</p>
           )}
+          {onWatchAllowed && <WatchSwitch watch={view.watch} onChange={onWatchAllowed} />}
         </section>
       )}
 
@@ -105,6 +117,7 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
             <p className="waiting">Abriendo la sala…</p>
           )}
           <TeamSeats seats={view.seats} you={0} tokens={view.tokens} onSwap={onSwap} />
+          {onWatchAllowed && <WatchSwitch watch={view.watch} onChange={onWatchAllowed} />}
           <button type="button" className="primary big gold-btn" onClick={onStart} disabled={!view.code}>
             Empezar
           </button>
@@ -124,6 +137,17 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
         <section className="setup-felt">
           <h2 className="field-label">Sala {view.code}</h2>
           <p className="waiting">Entrando…</p>
+        </section>
+      )}
+
+      {view.kind === 'watching' && (
+        <section className="setup-felt">
+          <h2 className="field-label">👀 Mirar · Sala {view.code}</h2>
+          {view.summary && <p className="room-summary">{view.summary}</p>}
+          {view.seats && (
+            <p className="field-hint">En la sala: {view.seats.filter((x) => x !== null).join(', ')}</p>
+          )}
+          <p className="waiting">{view.summary ? 'Esperando que empiece la partida…' : 'Entrando a mirar…'}</p>
         </section>
       )}
 
@@ -151,6 +175,26 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
       <button type="button" className="ghost-btn lobby-cancel" onClick={onCancel}>
         {view.kind === 'invited' ? 'Volver' : 'Cancelar'}
       </button>
+    </div>
+  );
+}
+
+/** Dejar mirar la partida (hasta 4, sin ver las cartas de nadie) y quiénes miran. */
+function WatchSwitch({ watch, onChange }: { watch: WatchInfo; onChange: (allowed: boolean) => void }) {
+  return (
+    <div className="lobby-watch">
+      <Switch
+        title="Dejar mirar"
+        text={
+          watch.allowed
+            ? watch.names.length > 0
+              ? `👀 Mirando: ${watch.names.join(', ')}`
+              : 'Hasta 4 personas pueden mirar con el código, sin ver las cartas de nadie.'
+            : 'Nadie puede mirar esta partida.'
+        }
+        on={watch.allowed}
+        onChange={onChange}
+      />
     </div>
   );
 }

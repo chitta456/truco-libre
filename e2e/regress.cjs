@@ -1,5 +1,6 @@
 // Prueba de regresión de toda la app en un navegador (Playwright): contra la compu 1v1 y 2v2, elección libre,
-// deshacer (solo en la partida guiada), retomar al recargar, consejos, lecciones, anotador, ajustes y juego en red 1v1 y 2v2.
+// deshacer (solo en la partida guiada), retomar al recargar, consejos, lecciones, anotador, ajustes, juego en red 1v1 y 2v2
+// y mirar partidas de otros.
 // Uso (necesita playwright instalado):
 //   node e2e/mini-peer.cjs &
 //   VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 npx vite build --outDir /tmp/e2e && npx vite preview --outDir /tmp/e2e --port 4173 &
@@ -280,6 +281,29 @@ async function leaveGame(p) {
     await sleep(3200);
     await react(guest, 'Bien jugado');
     check('red 1v1: silenciar al rival esconde sus reacciones', !(await sees(host, 'Bien jugado', 2500)));
+    // Mirar: Caro entra con el código (no juega, no ve cartas, manda solo emojis).
+    const caro = await fresh(browser, 'caro');
+    await caro.evaluate(() => localStorage.setItem('truco-libre/v1/prefs', JSON.stringify({ confirmPlay: false, name: 'Caro' })));
+    await caro.reload();
+    await caro.getByRole('button', { name: /Con amigos/ }).click();
+    await caro.getByLabel('Código de sala').fill(code);
+    await caro.getByRole('button', { name: /Mirar/ }).click();
+    await caro.locator('.watch-box').waitFor({ timeout: 20000 });
+    const seenHands = (await get(caro, 'net'))?.game?.hand.hands;
+    check('mirar 1v1: el que mira no ve ninguna mano', (await caro.locator('.hand-cards .card').count()) === 0 && JSON.stringify(seenHands) === '[[],[]]', JSON.stringify(seenHands));
+    check('mirar 1v1: los dos jugadores ven "👀 1"', (await host.locator('.watchers-chip[aria-label="1 mirando: Caro"]').count()) === 1 && (await guest.locator('.watchers-chip').waitFor({ timeout: 4000 }).then(() => true, () => false)));
+    await caro.getByRole('button', { name: 'Reacciones' }).click();
+    check('mirar 1v1: el que mira tiene solo emojis', (await caro.locator('.react-frases, .react-stickers, .react-mute').count()) === 0);
+    await caro.locator('.react-sheet').getByRole('button', { name: 'Risa', exact: true }).click();
+    check('mirar 1v1: los jugadores ven el emoji con su nombre', await host.locator('.watch-pop[aria-label="Caro: Risa"]').waitFor({ timeout: 4000 }).then(() => true, () => false));
+    await play(host, 4, [guest]);
+    await sleep(800);
+    check('mirar 1v1: sigue la partida', (await get(caro, 'net'))?.game?.hand.number === (await get(host, 'net'))?.game?.hand.number);
+    await caro.getByRole('button', { name: 'Dejar de mirar' }).first().click();
+    await sleep(1500);
+    check('mirar 1v1: al dejar de mirar, desaparece de la lista', (await caro.locator('.tabbar').count()) > 0 && (await host.locator('.watchers-chip').count()) === 0);
+    errors.push(...caro.errors);
+    await caro.context().close();
     await play(host, 12, [guest]);
     await guest.reload();
     await guest.locator('.game').waitFor({ timeout: 20000 });
@@ -314,8 +338,27 @@ async function leaveGame(p) {
     await beto.locator('.lobby-teams').waitFor({ timeout: 20000 });
     await sleep(500);
     check('red 2v2: el invitado ve el lobby', (await beto.locator('.lobby-teams').count()) > 0);
+    // El que creó la sala no deja mirar: Dani no puede entrar.
+    const dani = await fresh(browser, 'dani');
+    await host.getByRole('switch', { name: /Dejar mirar/ }).click();
+    await dani.getByRole('button', { name: /Con amigos/ }).click();
+    await dani.getByLabel('Código de sala').fill(code);
+    await dani.getByRole('button', { name: /Mirar/ }).click();
+    check('mirar 2v2: si la sala no deja, avisa', await dani.getByText('Esa partida no deja mirar.').waitFor({ timeout: 10000 }).then(() => true, () => false));
+    await dani.locator('.error').click().catch(() => {});
+    await host.getByRole('switch', { name: /Dejar mirar/ }).click();
     await host.getByRole('button', { name: 'Empezar' }).click();
     await beto.locator('.team-mesa').waitFor({ timeout: 10000 });
+    await dani.getByRole('button', { name: /Con amigos/ }).click().catch(() => {});
+    await dani.getByLabel('Código de sala').fill(code);
+    await dani.getByRole('button', { name: /Mirar/ }).click();
+    await dani.locator('.team-mesa').waitFor({ timeout: 20000 });
+    await sleep(800);
+    const names = await dani.locator('.team-score-name').allTextContents();
+    check('mirar 2v2: ve la mesa sin cartas y los equipos por nombre', (await dani.locator('.watch-box').count()) === 1 && (await dani.locator('.hand-cards .card').count()) === 0 && names.every((n) => n.startsWith('Equipo de')), names.join(', '));
+    check('mirar 2v2: el invitado ve "👀 1"', await beto.locator('.watchers-chip').waitFor({ timeout: 4000 }).then(() => true, () => false));
+    errors.push(...dani.errors);
+    await dani.context().close();
     await react(beto, 'Aplauso');
     check('red 2v2: el anfitrión ve la reacción en el asiento del invitado', await sees(host, 'Aplauso') && (await host.locator('.seat .react-pop').count()) > 0);
     await play(host, 10, [beto]);

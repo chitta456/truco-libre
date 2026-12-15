@@ -1,6 +1,6 @@
 // Prueba de amigos de punta a punta (Playwright, dos y tres navegadores): agregarse por código y por link,
 // aceptar, buscar por nombre, retar, aceptar el reto y jugar la partida en red hasta el final (se anotan ganadas y
-// perdidas), rechazar un reto y bloquear. Contra el servidor de verdad corriendo en Node (e2e/amigos-server.ts).
+// perdidas), mirar la partida de un amigo, rechazar un reto y bloquear. Contra el servidor de verdad corriendo en Node (e2e/amigos-server.ts).
 // Uso (necesita playwright instalado):
 //   node e2e/mini-peer.cjs &
 //   npx vite build -c e2e/amigos-server.config.ts && node /tmp/amigos-server/amigos-server.mjs &
@@ -91,6 +91,14 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   check('link: a Ana le llega el pedido de Caro', await until(ana, async () => (await ana.locator('.friend-ask', { hasText: 'Caro' }).count()) > 0));
   await ana.locator('.friend-ask', { hasText: 'Caro' }).getByRole('button', { name: 'No' }).click();
   await sleep(500);
+  // Caro se hace amiga de Beto (para mirar su partida después).
+  await beto.locator('.friend-code .room-code').waitFor({ timeout: 15000 });
+  const betoCode = (await beto.locator('.friend-code .room-code').textContent()).trim();
+  await caro.getByLabel('Código de amigo o nombre').fill(betoCode);
+  await caro.getByRole('button', { name: 'Agregar' }).click();
+  check('amigos: a Beto le llega el pedido de Caro', await until(beto, async () => (await beto.locator('.friend-ask', { hasText: 'Caro' }).count()) > 0));
+  await beto.locator('.friend-ask', { hasText: 'Caro' }).getByRole('button', { name: 'Aceptar' }).click();
+  await sleep(500);
 
   // Retar, aceptar y jugar hasta el final.
   await ana.locator('.friend-list li', { hasText: 'Beto' }).getByRole('button', { name: 'Retar' }).click();
@@ -102,6 +110,14 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   await ana.locator('.game').waitFor({ timeout: 20000 });
   await beto.locator('.game').waitFor({ timeout: 20000 });
   check('reto: empieza la partida para los dos', true);
+  // Mirar desde la lista de amigos: Caro ve "Mirar" al lado de Beto (que juega) y entra a mirar.
+  const watchBtn = caro.locator('.friend-list li', { hasText: 'Beto' }).getByRole('button', { name: /Mirar/ });
+  check('mirar: Caro ve "Mirar" al lado de Beto, que está jugando', await until(caro, async () => (await watchBtn.count()) > 0, 20000));
+  await watchBtn.click();
+  check('mirar: Caro mira la partida sin ver cartas', await caro.locator('.watch-box').waitFor({ timeout: 20000 }).then(async () => (await caro.locator('.hand-cards .card').count()) === 0, () => false));
+  check('mirar: Ana ve que Caro mira', await ana.locator('.watchers-chip[aria-label="1 mirando: Caro"]').waitFor({ timeout: 5000 }).then(() => true, () => false));
+  await caro.getByRole('button', { name: 'Dejar de mirar' }).first().click();
+  await sleep(800);
   let winner = null;
   // Hasta que termine la primera partida (sin tocar Revancha).
   for (let i = 0; i < 1200; i++) {

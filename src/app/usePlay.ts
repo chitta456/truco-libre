@@ -37,6 +37,7 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
 
   function dispatch(p: PlayerId, a: Action) {
     const n = netRef.current;
+    if (n?.role === 'watch') return;
     if (n?.role === 'guest') return netApi.guestSend(a, GUEST);
     if (n?.role === 'host' && a.type === 'nextHand') return netApi.markReady(HOST);
 
@@ -58,6 +59,7 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
     const n = netRef.current;
     // Señas, tantos y votos del mazo se mandan fuera de turno: no frenan la jugada propia.
     const talk = a.type === 'sena' || a.type === 'ask' || a.type === 'tell' || a.type === 'mazoNo' || a.type === 'mazo';
+    if (n?.role === 'watch') return;
     if (n?.role === 'guest') return netApi.guestSend(a, seat, talk);
     if (n?.role === 'teamHost' && a.type === 'nextHand') return netApi.markTeamReady(seat);
 
@@ -88,6 +90,7 @@ export function usePlay(m: Match, netApi: NetApi, setError: (msg: string | null)
   /** Abandona la partida (o sale de la sala), preguntando antes. */
   function newGame() {
     if (net) {
+      if (net.role === 'watch') return netApi.leave();
       if (confirm('¿Salir de la sala? La partida se termina para todos.')) netApi.leave();
       return;
     }

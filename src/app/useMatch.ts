@@ -72,15 +72,19 @@ export function useMatch(boot: Boot) {
 
   /** El jugador de este dispositivo en 1 contra 1, si hay uno solo. */
   const me: PlayerId | null = net
-    ? net.role === 'guest'
-      ? GUEST
-      : HOST
+    ? net.role === 'watch'
+      ? null
+      : net.role === 'guest'
+        ? GUEST
+        : HOST
     : game?.config.ai
       ? ((1 - game.config.ai.player) as PlayerId)
       : null;
   const isHuman = (p: PlayerId) => (net ? p === me : !game?.config.ai || game.config.ai.player !== p);
   /** Tu lugar en equipos. */
   const mySeat: Seat = net?.role === 'guest' ? (net.seat ?? 0) : ME;
+  /** Solo mirás una partida de otros (ves la mesa desde el lugar del que creó la sala). */
+  const watching = net?.role === 'watch';
 
   return {
     game,
@@ -108,6 +112,7 @@ export function useMatch(boot: Boot) {
     me,
     isHuman,
     mySeat,
+    watching,
   };
 }
 
@@ -118,7 +123,7 @@ export function useAutosave({ game, team, net, ready, parked }: Match, lobbyInfo
   useEffect(() => {
     if (net) {
       // El invitado se guarda recién cuando entró (si el código estaba mal, no hay nada que retomar).
-      if (net.role !== 'guest' || game || team || lobbyInfo) write('net', { net, game, team, ready } satisfies SavedNet);
+      if ((net.role !== 'guest' && net.role !== 'watch') || game || team || lobbyInfo) write('net', { net, game, team, ready } satisfies SavedNet);
       return;
     }
     remove('net');

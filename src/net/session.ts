@@ -113,8 +113,12 @@ export interface HostCallbacks {
   onGuestAway(token: string): void;
   onAction(a: TeamAction, token: string): void;
   onReady(token: string): void;
-  /** Reacción de un invitado (sin validar el ritmo: eso lo hace useNet). */
+  /** Reacción de un invitado o de uno que mira (sin validar el ritmo: eso lo hace useNet). */
   onReact?(r: ReactionId, token: string): void;
+  /** Alguien quiere mirar: 'ok' lo deja entrar; si no, se lo rechaza. Sin este callback, no se puede mirar. */
+  onWatcher?(name: string, token: string): 'ok' | 'nowatch' | 'full';
+  /** Se fue (o se cortó) uno que miraba. */
+  onWatcherLeft?(token: string): void;
   onBye(token: string): void;
   onFail(message: string): void;
   /** Aviso mientras la conexión tarda (null = ya está). */
@@ -129,6 +133,8 @@ export class HostSession extends Session {
   /** Invitados que entraron alguna vez (pueden volver con el mismo token). */
   readonly tokens: Set<string>;
   private conns = new Map<string, DataConnection>();
+  /** Los que miran (no cuentan como invitados ni ocupan lugar). */
+  private watchConns = new Map<string, DataConnection>();
   private resuming: boolean;
   private retries = 0;
 
@@ -185,9 +191,30 @@ export class HostSession extends Session {
 
   private accept(c: DataConnection) {
     let token: string | null = null;
+    let watching = false;
     c.on('data', (raw) => {
       const m = parseGuestMsg(raw);
       if (!m) return;
+      if (m.t === 'watch') {
+        if (m.v !== NET_VERSION) return this.reject(c, 'version');
+        const ok = this.cb.onWatcher?.(m.name, m.token) ?? 'nowatch';
+        if (ok !== 'ok') return this.reject(c, ok === 'full' ? 'full' : 'nowatch');
+        token = m.token;
+        watching = true;
+        const old = this.watchConns.get(m.token);
+        this.watchConns.set(m.token, c);
+        if (old && old !== c) old.close();
+        return;
+      }
+      if (watching) {
+        if (token === null || this.watchConns.get(token) !== c) return;
+        if (m.t === 'react') this.cb.onReact?.(m.r, token);
+        else if (m.t === 'bye') {
+          this.watchConns.delete(token);
+          this.cb.onWatcherLeft?.(token);
+        }
+        return;
+      }
       if (m.t === 'hello') {
         if (m.v !== NET_VERSION) {
           this.cb.onVersionClash?.(m.name, m.v);
@@ -214,14 +241,21 @@ export class HostSession extends Session {
       }
     });
     c.on('close', () => {
-      if (token === null || this.conns.get(token) !== c) return;
+      if (token === null) return;
+      if (watching) {
+        if (this.watchConns.get(token) !== c) return;
+        this.watchConns.delete(token);
+        if (!this.closed) this.cb.onWatcherLeft?.(token);
+        return;
+      }
+      if (this.conns.get(token) !== c) return;
       this.conns.delete(token);
       if (!this.closed) this.cb.onGuestAway(token);
     });
     c.on('error', () => {});
   }
 
-  private reject(c: DataConnection, reason: 'full' | 'version') {
+  private reject(c: DataConnection, reason: 'full' | 'version' | 'nowatch') {
     const msg: HostMsg = reason === 'version' ? { t: 'reject', reason, v: NET_VERSION } : { t: 'reject', reason };
     const send = () => c.send(JSON.stringify(msg));
     if (c.open) send();
@@ -229,11 +263,12 @@ export class HostSession extends Session {
     window.setTimeout(() => c.close(), 1000);
   }
 
-  /** Saca a un invitado de la sala (y le avisa). */
+  /** Saca a un invitado (o a uno que mira) de la sala, y le avisa. */
   forget(token: string): void {
     this.tokens.delete(token);
-    const c = this.conns.get(token);
+    const c = this.conns.get(token) ?? this.watchConns.get(token);
     this.conns.delete(token);
+    this.watchConns.delete(token);
     if (c?.open) c.send(JSON.stringify({ t: 'bye' } satisfies HostMsg));
     window.setTimeout(() => c?.close(), 300);
   }
@@ -243,16 +278,16 @@ export class HostSession extends Session {
   }
 
   private sendTo(token: string, m: HostMsg): void {
-    const c = this.conns.get(token);
+    const c = this.conns.get(token) ?? this.watchConns.get(token);
     if (c?.open) c.send(JSON.stringify(m));
   }
 
   protected override sayBye(): void {
-    for (const c of this.conns.values()) if (c.open) c.send(JSON.stringify({ t: 'bye' } satisfies HostMsg));
+    for (const c of [...this.conns.values(), ...this.watchConns.values()]) if (c.open) c.send(JSON.stringify({ t: 'bye' } satisfies HostMsg));
   }
 
-  sendState(token: string, state: GameState | TeamState, ready: Ready, seat: number, away: number[] = []): void {
-    this.sendTo(token, { t: 'state', state, ready, seat, away });
+  sendState(token: string, state: GameState | TeamState, ready: Ready, seat: number, away: number[] = [], watchers: string[] | null = null): void {
+    this.sendTo(token, { t: 'state', state, ready, seat, away, watchers });
   }
 
   sendLobby(token: string, lobby: LobbyInfo): void {
@@ -271,8 +306,8 @@ export class HostSession extends Session {
 export type GuestStatus = 'connecting' | 'connected' | 'reconnecting';
 
 export interface GuestCallbacks {
-  /** seat: tu lugar (en 1 contra 1, el jugador 2); away: lugares de personas desconectadas. */
-  onState(state: GameState | TeamState, ready: Ready, seat: number, away: number[]): void;
+  /** seat: tu lugar (en 1 contra 1, el jugador 2; -1 si mirás); away: lugares de personas desconectadas; watchers: quiénes miran (null = no se puede). */
+  onState(state: GameState | TeamState, ready: Ready, seat: number, away: number[], watchers: string[] | null): void;
   onLobby(lobby: LobbyInfo): void;
   onStatus(status: GuestStatus): void;
   /** El anfitrión rechazó una jugada. */
@@ -302,11 +337,15 @@ export class GuestSession extends Session {
     public readonly token: string,
     /** true al retomar una partida (se recargó la página): si la sala no aparece, se sigue intentando. */
     resuming = false,
+    /** Entra a mirar, no a jugar. */
+    private watch = false,
   ) {
     super();
     this.everConnected = resuming;
     void this.start();
   }
+
+  private watchTimer = 0;
 
   private async start() {
     let peer: Peer;
@@ -366,7 +405,16 @@ export class GuestSession extends Session {
     }, 12000);
     c.on('open', () => {
       clearTimeout(this.openTimer);
-      c.send(JSON.stringify({ t: 'hello', v: NET_VERSION, name: this.name, token: this.token } satisfies GuestMsg));
+      c.send(JSON.stringify({ t: this.watch ? 'watch' : 'hello', v: NET_VERSION, name: this.name, token: this.token } satisfies GuestMsg));
+      // Una sala de una versión anterior no conoce "mirar" y no contesta nada.
+      if (this.watch && !this.everConnected) {
+        clearTimeout(this.watchTimer);
+        this.watchTimer = window.setTimeout(() => {
+          if (this.everConnected || this.closed) return;
+          this.closed = true;
+          this.cb.onFail('No se puede mirar esa partida (puede que la sala sea de una versión anterior del juego).');
+        }, 10000);
+      }
     });
     c.on('data', (raw) => {
       if (c !== this.conn) return;
@@ -380,7 +428,7 @@ export class GuestSession extends Session {
           }
           this.everConnected = true;
           this.attempts = 0;
-          this.cb.onState(m.state, m.ready, m.seat, m.away);
+          this.cb.onState(m.state, m.ready, m.seat, m.away, m.watchers ?? null);
           break;
         case 'lobby':
           if (!this.everConnected || this.attempts > 0) {
@@ -403,7 +451,9 @@ export class GuestSession extends Session {
             const clash = versionClash(m.v, 'guest');
             if (clash.newer) this.cb.onOutdated?.();
             this.cb.onFail(clash.text);
-          } else this.cb.onFail(`La sala ${this.code} ya está completa.`);
+          } else if (m.reason === 'nowatch') this.cb.onFail('Esa partida no deja mirar.');
+          else if (this.watch) this.cb.onFail('Ya hay 4 personas mirando esa partida.');
+          else this.cb.onFail(`La sala ${this.code} ya está completa.`);
           break;
         case 'bye':
           this.closed = true;

@@ -7,6 +7,8 @@ interface Props {
   subtitle: string;
   muted: boolean;
   net: boolean;
+  /** Solo mirás la partida de otros. */
+  watching?: boolean;
   onSound: () => void;
   onLog: () => void;
   onSettings: () => void;
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** Menú de la partida (reemplaza la barra de arriba para dejarle la pantalla a la mesa). */
-export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettings, onRules, onLeave, onFeedback, progress, onClose }: Props) {
+export function GameMenu({ title, subtitle, muted, net, watching, onSound, onLog, onSettings, onRules, onLeave, onFeedback, progress, onClose }: Props) {
   const [daily, setDaily] = useState(false);
   const then = (f: () => void) => () => {
     onClose();
@@ -75,7 +77,7 @@ export function GameMenu({ title, subtitle, muted, net, onSound, onLog, onSettin
           )}
           <button type="button" className="menu-leave" onClick={then(onLeave)}>
             <span aria-hidden="true">🚪</span>
-            {net ? 'Salir de la sala' : 'Nueva partida'}
+            {watching ? 'Dejar de mirar' : net ? 'Salir de la sala' : 'Nueva partida'}
           </button>
         </div>
       </div>

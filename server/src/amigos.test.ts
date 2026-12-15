@@ -83,6 +83,43 @@ describe('amigos', () => {
     expect(f).toMatchObject({ online: false, playing: false });
   });
 
+  it('mirar: los amigos ven la sala del que juega (si deja mirar)', async () => {
+    const { call, state, tick } = await friends();
+    await call('beto', '/amigos', { name: 'Beto', playing: true, watch: 'ABCDE' });
+    expect((await state('ana', 'Ana')).friends[0]).toMatchObject({ playing: true, watch: 'ABCDE' });
+    // Sin "watch" (la sala no deja mirar) o con un código que no es de sala: nada.
+    await call('beto', '/amigos', { name: 'Beto', playing: true });
+    expect((await state('ana', 'Ana')).friends[0].watch).toBeUndefined();
+    await call('beto', '/amigos', { name: 'Beto', playing: true, watch: 'x; DROP' });
+    expect((await state('ana', 'Ana')).friends[0].watch).toBeUndefined();
+    // Si deja de jugar o se desconecta, tampoco.
+    await call('beto', '/amigos', { name: 'Beto', playing: false, watch: 'ABCDE' });
+    expect((await state('ana', 'Ana')).friends[0].watch).toBeUndefined();
+    await call('beto', '/amigos', { name: 'Beto', playing: true, watch: 'ABCDE' });
+    tick(ONLINE_MS + 1000);
+    expect((await state('ana', 'Ana')).friends[0].watch).toBeUndefined();
+  });
+
+  it('una base con la tabla de perfiles de antes (sin la columna sala) se arregla sola', async () => {
+    const g = await fakeGoogle();
+    const db = memoryD1();
+    await db
+      .prepare(
+        'CREATE TABLE perfiles (uid TEXT PRIMARY KEY, codigo TEXT NOT NULL UNIQUE, nombre TEXT NOT NULL, busca TEXT NOT NULL, visto INTEGER NOT NULL DEFAULT 0, jugando INTEGER NOT NULL DEFAULT 0)',
+      )
+      .run();
+    await db.prepare("INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando) VALUES ('ana', 'AAAAAA', 'Ana', 'ana', 0, 0)").run();
+    const now = Date.parse('2026-12-15T15:00:00Z');
+    const req = new Request('https://srv.example/cuenta/amigos', {
+      method: 'POST',
+      headers: { Origin: 'https://localhost', 'Content-Type': 'application/json', Authorization: `Bearer ${await g.token('ana', now / 1000)}` },
+      body: JSON.stringify({ name: 'Ana', playing: true, watch: 'ABCDE' }),
+    });
+    const res = await handleAccount(req, { DB: db, REGALO_FUNDADOR: 'no' }, ORIGINS, { keys: g.keys, now: () => now });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as FriendsState).me.code).toBe('AAAAAA');
+  });
+
   it('buscar por nombre: sin tildes, sin uno mismo ni bloqueados', async () => {
     const { call, state } = await setup();
     await state('jose', 'José Pérez');

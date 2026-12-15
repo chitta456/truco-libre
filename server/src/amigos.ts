@@ -77,6 +77,12 @@ export const FRIENDS_SCHEMA = [
   'CREATE INDEX IF NOT EXISTS partidas_perdedor ON partidas_amigos (perdedor)',
 ];
 
+/**
+ * Columnas agregadas después (la tabla ya existía): se intentan agregar al arrancar y, si ya están, falla y se sigue.
+ * sala: la sala que se puede mirar (la partida en red que estás jugando, si deja mirar), solo para tus amigos.
+ */
+export const FRIENDS_ALTER = ['ALTER TABLE perfiles ADD COLUMN sala TEXT'];
+
 /** La marca de "conectado" se escribe como mucho cada esto (cada escritura cuenta en el plan gratis de D1). */
 const SEEN_EVERY_MS = 45_000;
 /** Retos por minuto que puede mandar uno (para que no se use para molestar). */
@@ -89,12 +95,13 @@ interface Profile {
   nombre: string;
   visto: number;
   jugando: number;
+  sala: string | null;
 }
 
 const profileByUid = (db: D1, uid: string) =>
-  db.prepare('SELECT uid, codigo, nombre, visto, jugando FROM perfiles WHERE uid = ?').bind(uid).first<Profile>();
+  db.prepare('SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE uid = ?').bind(uid).first<Profile>();
 const profileByCode = (db: D1, code: string) =>
-  db.prepare('SELECT uid, codigo, nombre, visto, jugando FROM perfiles WHERE codigo = ?').bind(code).first<Profile>();
+  db.prepare('SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE codigo = ?').bind(code).first<Profile>();
 
 const person = (p: { codigo: string; nombre: string }): Person => ({ code: p.codigo, name: p.nombre });
 
@@ -117,17 +124,18 @@ const removeFriendship = (db: D1, a: string, b: string) =>
 const statusOf = (estado: string, creado: number, now: number): ChallengeStatus =>
   estado === 'pendiente' && creado < now - CHALLENGE_TTL_MS ? 'vencido' : (estado as ChallengeStatus);
 
-/** Crea el perfil (con un código nuevo) o actualiza el nombre y la marca de conectado. */
-async function touchProfile(db: D1, uid: string, name: string, playing: boolean, now: number): Promise<Profile> {
+/** Crea el perfil (con un código nuevo) o actualiza el nombre, la marca de conectado y la sala para mirar. */
+async function touchProfile(db: D1, uid: string, name: string, playing: boolean, room: string | null, now: number): Promise<Profile> {
   const p = await profileByUid(db, uid);
+  const sala = playing ? room : null;
   if (!p) {
     for (let i = 0; i < 8; i++) {
       const code = randomFriendCode();
       const r = await db
-        .prepare('INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
-        .bind(uid, code, name, searchKey(name), now, playing ? 1 : 0)
+        .prepare('INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando, sala) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
+        .bind(uid, code, name, searchKey(name), now, playing ? 1 : 0, sala)
         .run();
-      if (r.meta.changes === 1) return { uid, codigo: code, nombre: name, visto: now, jugando: playing ? 1 : 0 };
+      if (r.meta.changes === 1) return { uid, codigo: code, nombre: name, visto: now, jugando: playing ? 1 : 0, sala };
       const again = await profileByUid(db, uid);
       if (again) return again;
     }
@@ -135,12 +143,13 @@ async function touchProfile(db: D1, uid: string, name: string, playing: boolean,
   }
   const changedName = p.nombre !== name;
   const changedPlaying = p.jugando !== (playing ? 1 : 0);
-  if (changedName || changedPlaying || p.visto < now - SEEN_EVERY_MS) {
+  const changedRoom = (p.sala ?? null) !== sala;
+  if (changedName || changedPlaying || changedRoom || p.visto < now - SEEN_EVERY_MS) {
     await db
-      .prepare('UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ? WHERE uid = ?')
-      .bind(name, searchKey(name), now, playing ? 1 : 0, uid)
+      .prepare('UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ?, sala = ? WHERE uid = ?')
+      .bind(name, searchKey(name), now, playing ? 1 : 0, sala, uid)
       .run();
-    return { ...p, nombre: name, visto: now, jugando: playing ? 1 : 0 };
+    return { ...p, nombre: name, visto: now, jugando: playing ? 1 : 0, sala };
   }
   return p;
 }
@@ -149,12 +158,12 @@ async function stateOf(db: D1, me: Profile, now: number): Promise<FriendsState> 
   const rows = (
     await db
       .prepare(
-        `SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando FROM amistades f
+        `SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando, p.sala FROM amistades f
          JOIN perfiles p ON p.uid = CASE WHEN f.a = ? THEN f.b ELSE f.a END
          WHERE f.a = ? OR f.b = ? ORDER BY p.busca`,
       )
       .bind(me.uid, me.uid, me.uid)
-      .all<{ a: string; b: string; estado: string; codigo: string; nombre: string; visto: number; jugando: number }>()
+      .all<{ a: string; b: string; estado: string; codigo: string; nombre: string; visto: number; jugando: number; sala: string | null }>()
   ).results;
   const record = new Map<string, { won: number; lost: number }>();
   const games = (
@@ -175,12 +184,14 @@ async function stateOf(db: D1, me: Profile, now: number): Promise<FriendsState> 
   const sent: Person[] = [];
   for (const r of rows) {
     const other = r.a === me.uid ? r.b : r.a;
+    const playing = r.visto >= now - ONLINE_MS && r.jugando === 1;
     if (r.estado === 'amigos')
       friends.push({
         ...person(r),
         online: r.visto >= now - ONLINE_MS,
-        playing: r.visto >= now - ONLINE_MS && r.jugando === 1,
+        playing,
         ...(record.get(other) ?? { won: 0, lost: 0 }),
+        ...(playing && r.sala ? { watch: r.sala } : {}),
       });
     else if (r.a === me.uid) sent.push(person(r));
     else received.push(person(r));
@@ -224,7 +235,8 @@ export async function handleFriends(db: D1, uid: string, path: string, body: Rec
   if (path === '/cuenta/amigos') {
     const name = cleanName(body.name);
     if (!name) return json(400, { error: 'nombre', message: 'Poné un nombre de 2 a 20 letras en Personalizar.' });
-    const me = await touchProfile(db, uid, name, body.playing === true, now);
+    const room = typeof body.watch === 'string' ? parseCode(body.watch) : null;
+    const me = await touchProfile(db, uid, name, body.playing === true, room, now);
     return json(200, await stateOf(db, me, now));
   }
 

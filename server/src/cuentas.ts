@@ -20,7 +20,7 @@ import { applyFacts, cleanPass, cleanProgress, sanitizeFacts, type Progress } fr
 import { SEASONS } from '../../src/seasons';
 import { BETA_GIFT } from '../../src/seasons/t0-beta';
 import { START_COINS, buy, cleanInventory, findItem, forSale, grant, itemByKey, type ItemKind } from '../../src/shop';
-import { FRIENDS_SCHEMA, deleteFriends, handleFriends } from './amigos';
+import { FRIENDS_ALTER, FRIENDS_SCHEMA, deleteFriends, handleFriends } from './amigos';
 import { googleKeys, verifyIdToken, type KeySource } from './token';
 import { HANDOFF_SCHEMA, handoff } from './traspaso';
 
@@ -107,6 +107,8 @@ function ensureSchema(db: D1) {
       .then(() => db.prepare(HANDOFF_SCHEMA).run())
       .then(async () => {
         for (const sql of FRIENDS_SCHEMA) await db.prepare(sql).run();
+        // Si la columna ya está, D1 contesta "duplicate column": se sigue.
+        for (const sql of FRIENDS_ALTER) await db.prepare(sql).run().catch(() => {});
       });
     ready.set(db, p);
   }

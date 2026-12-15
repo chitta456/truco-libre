@@ -139,6 +139,8 @@ interface Props {
   onHost: (config: GameConfig) => void;
   onHostTeam: (config: TeamConfig) => void;
   onJoin: (code: string, name: string) => void;
+  /** Mirar la partida de otros con el código de la sala (sin jugar). */
+  onWatch: (code: string, name: string) => void;
   onRules: () => void;
   onLesson: (id: LessonId) => void;
   friends: FriendsApiHook;
@@ -520,10 +522,11 @@ function WithFriends({
   onHost,
   onHostTeam,
   onJoin,
+  onWatch,
   onChangeName,
   friends,
   account,
-}: ScreenProps & Pick<Props, 'onHost' | 'onHostTeam' | 'onJoin' | 'friends' | 'account'> & { onChangeName: () => void }) {
+}: ScreenProps & Pick<Props, 'onHost' | 'onHostTeam' | 'onJoin' | 'onWatch' | 'friends' | 'account'> & { onChangeName: () => void }) {
   const [code, setCode] = useState('');
   const parsed = parseCode(code);
   const teams = c.size > 1;
@@ -590,8 +593,11 @@ function WithFriends({
           <button type="submit" className="primary" disabled={!parsed}>
             Unirme
           </button>
+          <button type="button" className="watch-btn" disabled={!parsed} onClick={() => parsed && onWatch(parsed, me)}>
+            👀 Mirar
+          </button>
         </form>
-        <p className="field-hint">Las opciones las elige el que crea la sala.</p>
+        <p className="field-hint">Las opciones las elige el que crea la sala. Con «Mirar» ves la partida sin jugar, si la sala lo deja.</p>
       </section>
 
       <p className="play-as">

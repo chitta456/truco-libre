@@ -3,8 +3,8 @@ import { caller, type Result } from './api';
 
 /** Amigos y retos (server/src/amigos.ts). */
 export interface FriendsApi {
-  /** El estado; además marca "conectado" (y "jugando"). */
-  state(name: string, playing: boolean): Promise<Result<FriendsState>>;
+  /** El estado; además marca "conectado" (y "jugando", con la sala si deja mirar). */
+  state(name: string, playing: boolean, watch?: string | null): Promise<Result<FriendsState>>;
   search(q: string): Promise<Result<{ results: Person[] }>>;
   ask(code: string): Promise<Result<{ ok: true; friends?: boolean }>>;
   answer(code: string, accept: boolean): Promise<Result<{ ok: true }>>;
@@ -20,7 +20,7 @@ export function createFriendsApi(baseUrl: string, token: () => Promise<string | 
   const call = caller(baseUrl, token, send);
   const post = <T>(path: string, body: unknown) => call<T>('POST', `/amigos${path}`, body);
   return {
-    state: (name, playing) => post('', { name, playing }),
+    state: (name, playing, watch) => post('', { name, playing, ...(watch ? { watch } : {}) }),
     search: (q) => post('/buscar', { q }),
     ask: (code) => post('/pedir', { code }),
     answer: (code, accept) => post('/responder', { code, accept }),

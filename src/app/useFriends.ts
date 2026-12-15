@@ -3,7 +3,7 @@ import { ACCOUNTS_URL } from '../account/config';
 import { idToken } from '../account/auth';
 import { createFriendsApi } from '../account/friendsApi';
 import type { GameConfig } from '../engine';
-import { cleanName, parseFriendCode, type ChallengeRules, type FriendsState, type IncomingChallenge, type Person } from '../friends';
+import { cleanName, parseFriendCode, type ChallengeRules, type Friend, type FriendsState, type IncomingChallenge, type Person } from '../friends';
 import type { NetApi } from './useNet';
 import type { Match } from './useMatch';
 
@@ -55,13 +55,16 @@ export function useFriends(opts: {
   /** Retaste a alguien y todavía no entró. */
   const waiting = net?.role === 'host' && !!net.reto && !m.game;
 
-  const live = useRef({ name, inGame, waiting });
-  live.current = { name, inGame, waiting };
+  /** La sala que tus amigos pueden mirar: tu partida en red, si deja mirar. */
+  const watchCode = net && net.role !== 'watch' && inGame && net.code && netApi.watchers !== null ? net.code : null;
+
+  const live = useRef({ name, inGame, waiting, watchCode });
+  live.current = { name, inGame, waiting, watchCode };
 
   async function refresh(): Promise<FriendsState | null> {
     const n = live.current.name;
     if (!n) return null;
-    const r = await api.state(n, live.current.inGame);
+    const r = await api.state(n, live.current.inGame, live.current.watchCode);
     if (r.ok) {
       setState(r.data);
       setStatus('ok');
@@ -105,7 +108,7 @@ export function useFriends(opts: {
       window.removeEventListener('online', now);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, name, waiting, inGame]);
+  }, [active, name, waiting, inGame, watchCode]);
 
   // El que reta: cuando la sala ya tiene código, se lo manda al amigo.
   const sending = useRef<string | null>(null);
@@ -205,6 +208,12 @@ export function useFriends(opts: {
     if (r?.room) netApi.joinRoom(r.room, name, { id: c.id, code: c.code, name: c.name, played: 0 });
   }
 
+  /** Mirar la partida de un amigo (si su sala deja). */
+  function watch(friend: Friend) {
+    if (!name || !friend.watch || !opts.canGoOnline()) return;
+    netApi.watchRoom(friend.watch, name);
+  }
+
   function reject(c: IncomingChallenge) {
     setAnswered((a) => [...a, c.id]);
     void act(api.act(c.id, 'rechazar'), 'No se pudo contestar el reto.');
@@ -229,6 +238,7 @@ export function useFriends(opts: {
     block: (code: string) => act(api.block(code), 'No se pudo bloquear.'),
     unblock: (code: string) => act(api.unblock(code), 'No se pudo desbloquear.'),
     challenge,
+    watch,
     accept,
     reject,
     /** Tocar afuera / atrás: no se vuelve a mostrar (se vence solo). */

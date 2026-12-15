@@ -29,8 +29,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactElement, typ
 import { createPortal } from 'react-dom';
 import { eventsBetween, type GameEvent } from '../audio/events';
 import { CardBack, CardView, EmptySlot } from './CardView';
-import type { ReactProps, ShownReaction } from '../app/useReactions';
-import { ReactButton, ReactionPop } from './Reactions';
+import { fromWatcher, type ReactProps, type ShownReaction } from '../app/useReactions';
+import { ReactButton, ReactionPop, WatchBox, WatcherPops, WatchersChip, type WatchProps } from './Reactions';
 import { Fosforos } from './Fosforos';
 import type { UiPrefs } from './prefs';
 import { SENA_ICON, SENA_SHORT } from './senas';
@@ -64,6 +64,8 @@ interface Props {
   summaryButtons?: ReactNode;
   /** Reacciones (en red y contra la compu). */
   react?: ReactProps;
+  /** En red: quiénes miran; self = vos solo mirás. */
+  watch?: WatchProps;
 }
 
 const BY_SUIT: CardId[] = SUITS.flatMap((suit) => FULL_DECK.filter((id) => suitOf(id) === suit));
@@ -175,7 +177,7 @@ function useBubbles(s: GameState): Bubble[] {
 
 export function GameView(props: Props) {
   const { s, dispatch, isHuman, prefs, onPrefs, onRematch, onSetup, onMenu, onUndo, canUndo, me: local, ready } = props;
-  const { restrict, coach, hint, summaryButtons, react } = props;
+  const { restrict, coach, hint, summaryButtons, react, watch } = props;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
   const all = canAct ? available(s, a) : null;
@@ -234,10 +236,19 @@ export function GameView(props: Props) {
         restrict={restrict}
         coach={coach}
         hint={hint ?? null}
-        summaryButtons={summaryButtons}
+        summaryButtons={
+          watch?.self ? (
+            <button className="btn btn-mazo" onClick={watch.onLeave}>
+              Dejar de mirar
+            </button>
+          ) : (
+            summaryButtons
+          )
+        }
         react={react}
+        watchers={watch?.names ?? null}
       />
-      {isNormal(s) ? <HandPanel {...cards} /> : <Pool {...cards} />}
+      {watch?.self ? <WatchBox onLeave={watch.onLeave} /> : isNormal(s) ? <HandPanel {...cards} /> : <Pool {...cards} />}
     </div>
   );
 }
@@ -331,9 +342,12 @@ function Mesa({
         </div>
         {bubble(rival, 'top')}
         {bubble(me, 'bottom')}
-        {reactions.map((x) => (
-          <ReactionPop key={x.id} x={x} where={x.seat === me ? 'bottom' : 'top'} />
-        ))}
+        {reactions
+          .filter((x) => !fromWatcher(x))
+          .map((x) => (
+            <ReactionPop key={x.id} x={x} where={x.seat === me ? 'bottom' : 'top'} />
+          ))}
+        <WatcherPops shown={reactions} />
       </div>
       <ScorePanel s={s} me={me} isHuman={isHuman} />
     </section>
@@ -443,12 +457,13 @@ interface PanelProps {
   hint: Action | null;
   summaryButtons?: ReactNode;
   react?: ReactProps;
+  watchers: string[] | null;
 }
 
 /** Qué pasa y qué podés hacer, todo junto. */
 function TurnPanel(props: PanelProps) {
   const { s, isHuman, single, me, ready, dispatch, onRematch, onSetup, onMenu, onUndo, canUndo } = props;
-  const { restrict, coach, hint, summaryButtons, react } = props;
+  const { restrict, coach, hint, summaryButtons, react, watchers } = props;
   const h = s.hand;
   const a = actor(s);
   const canAct = a !== null && isHuman(a);
@@ -475,6 +490,7 @@ function TurnPanel(props: PanelProps) {
             </svg>
           </button>
         )}
+        {watchers && <WatchersChip names={watchers} />}
         {react && <ReactButton onOpen={react.onOpen} cooling={react.cooling} />}
       </div>
       {coach && <div className="coach">{coach}</div>}

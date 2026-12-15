@@ -2,15 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { teamOf } from '../engine';
 import type { GameState, PlayerId } from '../engine';
 import type { TeamState } from '../engine/team';
-import { REACT_GAP_MS, aiReaction, aiReply, reactShowMs, type ReactionId } from '../reactions';
+import { WATCH_SEAT0 } from '../net/protocol';
+import { REACTIONS, REACT_GAP_MS, aiReaction, aiReply, reactShowMs, type ReactionId } from '../reactions';
 import type { Match } from './useMatch';
 import type { NetApi } from './useNet';
 
-/** Una reacción que se está viendo en la mesa (seat: el lugar; en 1 contra 1, el jugador). */
+/** Una reacción que se está viendo en la mesa (seat: el lugar; en 1 contra 1, el jugador; name: uno que mira). */
 export interface ShownReaction {
   id: number;
   seat: number;
   r: ReactionId;
+  name?: string;
+}
+
+/** Lugar de "vos" cuando solo mirás (los que miran del anfitrión van de WATCH_SEAT0 en adelante). */
+export const WATCH_SELF = -1;
+
+/** Si la reacción es de uno que mira (va al costado de la mesa, con su nombre). */
+export function fromWatcher(x: ShownReaction): boolean {
+  return x.seat < 0 || x.seat >= WATCH_SEAT0;
 }
 
 /** Lo que necesitan GameView / TeamView para mostrarlas y abrir la hoja. */
@@ -37,12 +47,13 @@ export function useReactions(m: Match, netApi: NetApi, inLesson: boolean) {
   const timers = useRef<number[]>([]);
 
   const playing = !!(game || team) && !inLesson;
-  const me: number | null = team ? m.mySeat : m.me;
+  const watching = m.watching;
+  const me: number | null = watching ? WATCH_SELF : team ? m.mySeat : m.me;
   const available = playing && me !== null && (!!net || !!team || !!game?.config.ai);
 
   // Lo que miran los temporizadores y los mensajes de red (pueden ser de un render viejo).
-  const live = useRef({ game, team, me });
-  live.current = { game, team, me };
+  const live = useRef({ game, team, me, watchers: netApi.watchers });
+  live.current = { game, team, me, watchers: netApi.watchers };
 
   function later(f: () => void, ms: number) {
     timers.current.push(window.setTimeout(f, ms));
@@ -50,14 +61,15 @@ export function useReactions(m: Match, netApi: NetApi, inLesson: boolean) {
 
   function isRival(seat: number): boolean {
     const { team: t, me: mine } = live.current;
-    if (mine === null) return false;
+    if (mine === null || mine < 0 || seat < 0 || seat >= WATCH_SEAT0) return false;
     return t ? teamOf(seat) !== teamOf(mine) : seat !== mine;
   }
 
   function show(seat: number, r: ReactionId) {
     if (mutedRef.current && isRival(seat)) return;
     const id = nextId.current++;
-    setShown((old) => [...old.filter((x) => x.seat !== seat), { id, seat, r }]);
+    const name = seat === WATCH_SELF ? 'Vos' : seat >= WATCH_SEAT0 ? live.current.watchers?.[seat - WATCH_SEAT0] : undefined;
+    setShown((old) => [...old.filter((x) => x.seat !== seat), { id, seat, r, ...(name ? { name } : {}) }]);
     later(() => setShown((old) => old.filter((x) => x.id !== id)), reactShowMs(r));
   }
   netApi.reactSink.current = show;
@@ -83,6 +95,8 @@ export function useReactions(m: Match, netApi: NetApi, inLesson: boolean) {
   function send(r: ReactionId) {
     const now = Date.now();
     if (me === null || now < coolUntil.current) return;
+    // Los que miran mandan solo emojis.
+    if (watching && REACTIONS[r].kind !== 'emoji') return;
     coolUntil.current = now + REACT_GAP_MS;
     setCooling(true);
     later(() => setCooling(false), REACT_GAP_MS);
@@ -158,6 +172,8 @@ export function useReactions(m: Match, netApi: NetApi, inLesson: boolean) {
     send,
     muted,
     setMuted,
+    /** Solo mirás: solo emojis y nada que silenciar. */
+    watching,
     /** "al rival" en 1 contra 1, "a los rivales" en equipos. */
     rivals: team ? 'a los rivales' : 'al rival',
   };
