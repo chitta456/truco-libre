@@ -37,6 +37,8 @@ jobs:
       - run: npm run build
         env:
           VITE_FEEDBACK_URL: ${{ secrets.FEEDBACK_URL }}
+          # Cuentas y amigos de la web de prueba: el servidor de prueba (server/README.md). Los reportes, al de siempre.
+          VITE_SERVER_URL: https://api-prueba.trucardo.com.ar
           # El commit va en los reportes (en workflow_run GITHUB_SHA es el de main).
           BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/upload-pages-artifact@v5

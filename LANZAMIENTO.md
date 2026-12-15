@@ -32,8 +32,8 @@ Todo con el commit que se va a lanzar.
 - [ ] Servidor: si cambió `server/worker.js`, tiene que aceptar lo que mandan la app anterior y la nueva (pruebas
       automáticas del servidor con lo que manda cada una). Se pega el día del lanzamiento, después de publicar en
       Play, y enseguida se prueba con las dos: entrar con Google, sumar monedas, comprar en la tienda, pase.
-      Pendiente: un servidor de prueba aparte (otro Worker con su base) para probar estos cambios antes con la web
-      y el APK de prueba; hoy la versión de desarrollador usa el servidor de verdad.
+      Antes se prueba en el servidor de prueba (api-prueba.trucardo.com.ar, desde el 15/12/2026; ver
+      server/README.md): la web y el APK de prueba lo usan para cuentas y amigos, con el worker.js de dev pegado.
 - [ ] Guardado: abrir la versión nueva con lo guardado por la anterior (web y app): no se pierde nada.
 
 **A mano, en celulares de verdad**:
