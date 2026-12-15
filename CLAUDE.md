@@ -313,6 +313,9 @@ Diseño de cartas básico al principio.
   ahí (account/config.ts SERVER_URL); los reportes siguen yendo a FEEDBACK_URL (el de siempre, que tiene Resend). El
   AAB de Play se arma con una segunda build SIN VITE_SERVER_URL (servidor de siempre). Cada vez que cambia
   server/worker.js en dev, hay que pegarlo en trucardo-prueba (el de siempre, recién el día del lanzamiento).
+  ARMADO el 15/12/2026 por el canal de Trucardo con su conector de Cloudflare (a pedido de Adriano): D1 y Worker
+  trucardo-prueba (binding DB, sin Resend ni LIMITER), ruta y DNS; Adriano confirmó /version. Subido el worker.js de
+  dev con sha256 57af9b9e…c590 (comparar con `sha256sum server/worker.js`). Para subir uno nuevo: avisarle al canal.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
