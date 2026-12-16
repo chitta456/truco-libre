@@ -36,6 +36,15 @@ const WORLDS = 300;
  * (subía de más).
  */
 const BLUFF_ACCEPT_TRUCO = [0, 0.15, 0.1, 0.08];
+/**
+ * El rival tampoco ve mis cartas: para saber si quiere un truco, mira sus cartas contra manos mías posibles (tantas
+ * por mundo). Antes quería solo si en ese mundo ganaba (como si viera todo) y, si no, con BLUFF_ACCEPT_TRUCO: con un 3
+ * en la tercera (gana 7 de cada 10) la compu no subía a retruco, porque el rival "sabía" cuándo no querer (reporte
+ * 61f80a8, 16/12/2026: "si lo tiraba ganaba: antes le conviene cantar").
+ */
+const RIVAL_SAMPLES = 16;
+/** Qué tan parejo decide el rival: con una diferencia de ACCEPT_SOFT puntos a favor de querer, quiere 3 de cada 4. */
+const ACCEPT_SOFT = 0.35;
 const BLUFF_ACCEPT_ENVIDO = 0.15;
 
 const POWER: Record<string, number> = Object.fromEntries(FULL_DECK.map((c) => [c, power(c)]));
@@ -246,6 +255,7 @@ class Evaluator {
     private s: GameState,
     private me: PlayerId,
     private ws: World[],
+    private rng: () => number = Math.random,
   ) {}
 
   private avg(f: (w: World) => number): number {
@@ -283,9 +293,35 @@ class Evaluator {
     return this.avg((w) => {
       const yes = this.playIn(w, level);
       const no = this.endIn(w, [this.me, level]);
-      const a = yes < no ? 1 : BLUFF_ACCEPT_TRUCO[level];
+      const a = Math.max(BLUFF_ACCEPT_TRUCO[level], this.rivalAccepts(w, level, no));
       return a * yes + (1 - a) * no;
     });
+  }
+
+  /**
+   * Con qué probabilidad el rival de este mundo quiere un truco a `level`: con sus cartas, contra manos mías que no ve
+   * (más fuertes, porque estoy cantando), compara querer con no querer.
+   */
+  private rivalAccepts(w: World, level: number, no: number): number {
+    const h = this.s.hand;
+    const mine = h.hands![this.me];
+    if (mine.length === 0) return 1;
+    const seen = new Set([...w.oppDealt, ...h.played[this.me]]);
+    const hidden = this.s.pool.filter((c) => !seen.has(c));
+    const pts = trucoValue(level as 0 | 1 | 2 | 3);
+    const pre = preAwards(this.s, this.me, w, { kind: 'current' });
+    let t = 0;
+    let n = 0;
+    for (let i = 0; i < RIVAL_SAMPLES; i++) {
+      const guess = pick(hidden, mine.length, this.rng);
+      const wt = 0.5 + guess.reduce((x, c) => x + POWER[c], 0) / (guess.length * 14);
+      const st = playState(this.s, this.me, w);
+      st.hands[this.me] = guess;
+      t += wt * search(st, this.me, (winner) => outcome(this.s, this.me, [...pre, [winner, pts]]));
+      n += wt;
+    }
+    const scale = ACCEPT_SOFT * (this.s.config.exact ? 1 : weightOf(this.s, this.me)) / Math.log(3);
+    return 1 / (1 + Math.exp((t / n - no) / scale));
   }
 
   /** Cantar un envido (o subirlo): el rival quiere si le conviene y, si no, a veces igual. */
@@ -359,7 +395,7 @@ export function decideNormal(s: GameState, me: PlayerId, o: Opts): Action | null
     return av.declareOptions.includes(T) ? { type: 'declare', points: T } : { type: 'sonBuenas' };
   }
 
-  const ev = new Evaluator(s, me, worlds(s, me, o.rng));
+  const ev = new Evaluator(s, me, worlds(s, me, o.rng), o.rng);
   const liar = o.style === 'picara';
 
   switch (h.phase) {
