@@ -325,9 +325,9 @@ Diseño de cartas básico al principio.
   ARMADO el 15/12/2026 por el canal de Trucardo con su conector de Cloudflare (a pedido de Adriano): D1 y Worker
   trucardo-prueba (binding DB, sin Resend ni LIMITER), ruta y DNS; Adriano confirmó /version. Subido el worker.js de
   dev con sha256 57af9b9e…c590 (comparar con `sha256sum server/worker.js`). Para subir uno nuevo: avisarle al canal.
-  15/12/2026: worker.js nuevo en dev (perfiles.sala para "Mirar" desde amigos), sha256 df11c640…72bc7: FALTA subirlo a
-  trucardo-prueba (los canales de Cloudflare terminaron: lo pega Adriano o un canal nuevo). Con el viejo no se rompe
-  nada: solo no aparece "Mirar" en la lista de amigos.
+  15/12/2026: worker.js nuevo en dev (perfiles.sala para "Mirar" desde amigos), sha256 df11c640…72bc7: SUBIDO a
+  trucardo-prueba por Adriano (16/12/2026: "ya está subida y funciona"). Los canales de Cloudflare terminaron: el
+  próximo lo pega Adriano o un canal nuevo.
 - Reacciones (15/12/2026, Adriano; en dev): src/reactions.ts = lista FIJA (8 emojis, 8 frases con "¡Tomá!" en vez de
   "¡Te la di!", 6 stickers dibujados en ui/Stickers.tsx con animación CSS); nada de chat libre (condiciones de Play).
   Ids estables ('e:risa', 'f:toma', 's:mate'…): más adelante, paquetes por monedas. Red: GuestMsg/HostMsg {t:'react'}
