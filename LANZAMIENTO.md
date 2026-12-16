@@ -122,6 +122,8 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       - Compu (reporte del commit 61f80a8): arreglado que, después de querer un truco, no tenía en cuenta la fuerza
         del que lo cantó. La jugada del reporte (guardarse el 3 contra un 2 teniendo un 4 o 5) es la que más gana
         (45% contra 29%); falta que Adriano diga si la quiere igual "más humana" (matar con el 3).
+        16/12/2026, lo que Adriano marcó del mismo reporte: con el 3 en la tercera no subió a retruco (suponía que
+        el rival sabía cuándo no querer). Arreglado: ahora canta; igual o mejor que antes (100/200 a 15, 59/100 a 30).
       - Web en PC: al volver a abrir el navegador o la app, una partida contra la compu sin terminar no se retoma
         sola: el inicio ofrece "Seguir la partida". Al recargar la página se sigue adentro, como siempre.
       - Reacciones fijas en la partida (8 emojis, 8 frases con "¡Tomá!", 6 stickers dibujados), en red y contra la
