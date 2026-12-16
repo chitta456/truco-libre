@@ -112,6 +112,13 @@ Diseño de cartas básico al principio.
   o 5 de tercera, contra un 2, guardarse el 3 gana la mano 45% y matar 29% (cuenta exacta sobre las 630 manos
   posibles); matar conviene solo si el rival tiene ancho o siete bravo con más de 73%. Con un 6 o más alto, mata.
   Se le preguntó a Adriano si prefiere que mate igual (más "humano", pierde más).
+  Retruco (mismo reporte; Adriano 16/12/2026: "en la última… tenía un 3 y si lo tiraba, ganaba… ¿Por qué no lo
+  cantó?"): el historial es 1ª cortada (ganó Adriano con su 2), 2ª 5 de oro contra 10 de copa, 3ª 3 de basto contra 4
+  de espada. Con el 3 la compu ganaba 7 de cada 10 y no subía, porque trucoCall suponía un rival que sabe cuándo pierde
+  (no quiere 9 de 10). Ahora el rival decide con SUS cartas contra RIVAL_SAMPLES 16 manos posibles de la compu (pesadas
+  como fuertes porque canta): quiere si le conviene, suave (ACCEPT_SOFT 0,35; con esa ventaja quiere 3 de cada 4), y
+  nunca menos que BLUFF_ACCEPT_TRUCO. Medido contra la anterior: 100/200 a 15 y 59/100 a 30 (+338 puntos); canta
+  truco ~35% más. Cada decisión tarda ~2 veces más (la compu igual espera 0,7 s). Test en ai.test.ts.
 - `src/storage.ts` (dic 2026): TODO lo guardado pasa por acá (read/readWith/write/remove con StoreKey: game, config,
   team, teamconfig, net, home, prefs, sound, learn, anotador, feedback, inventory, progress, account; claves reales 'truco-libre/v1/<clave>', las de siempre).
   Lecturas sincrónicas de una copia en memoria (devuelve copias); escrituras en orden a un Backend (web: localStorage;

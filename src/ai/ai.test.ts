@@ -115,6 +115,15 @@ describe('IA', () => {
       expect(chooseAction(s, 1, { style: 'calculadora', rng: seeded(5) })).toEqual({ type: 'truco' });
     });
 
+    it('reporte 61f80a8: quiso el truco y en la tercera tiene un 3 (gana 7 de cada 10): sube a retruco antes de tirar', () => {
+      let s = dealt(['2-copa', '5-oro', '4-espada'], ['6-basto', '10-copa', '3-basto']);
+      s = applyAction(s, 0, { type: 'truco' });
+      s = applyAction(s, 1, { type: 'quiero' });
+      s = plays(s, [[0, '2-copa'], [1, '6-basto'], [0, '5-oro'], [1, '10-copa']]);
+      for (const style of ['calculadora', 'picara'] as AiStyle[])
+        expect(chooseAction(s, 1, { style, rng: seeded(5) })).toEqual({ type: 'truco' });
+    });
+
     it('con 33 le sube al envido; con 29 no lo rechaza', () => {
       let s = dealt(['4-espada', '5-copa', '6-basto'], ['7-oro', '6-oro', '4-copa']);
       s = applyAction(s, 0, { type: 'envido', call: 'envido' });
