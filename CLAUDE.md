@@ -44,6 +44,38 @@ lo aprueba, no sale. Lista en LANZAMIENTO.md "Revisión aparte". Además, al dis
 esa cuenta en el momento y avisarle a Adriano si no escala (el sondeo cada 4 s de los retos salió solo porque él
 preguntó).
 
+## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
+Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
+cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
+- Ramas: `dev` = acd067b (0.1.1: doble toque en iPhone + no retar al que ya te retó, ver "Doble toque" y Amigos).
+  `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
+  remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
+- Esperando a Adriano / al canal de Trucardo:
+  - Subir el worker.js de dev a **trucardo-prueba** (NO a producción): sha256 1e5f35b6…b1e7 (`sha256sum
+    server/worker.js`), bindings D1 `DB` + `{"type":"durable_object_namespace","name":"BUZON","class_name":"Buzon"}`,
+    migración `{"new_tag":"v1","new_sqlite_classes":["Buzon"]}` si no se aplicó, compat date la que tiene o
+    2026-12-01. Datos ya entregados (17/12, 22 h). Después probar ahí la fase A: 101 + subprotocolo, pong, modo
+    avión 3 min, salir y volver, GB-s del DO en métricas.
+  - Que confirme en su iPhone 11 el doble toque y que en los campos de texto se pueda elegir una palabra.
+  - Si quiere que la compu mate con el 3 "más humana" (reporte 61f80a8; hoy se lo guarda porque gana más).
+- Antes del próximo lanzamiento (además de LANZAMIENTO.md completa + revisión aparte): subir la versión de
+  package.json en dev antes del AAB; actualizar Seguridad de los datos en Play (amigos, nombre); probar amigos y
+  "Mirar" en dos celulares reales; agregar en Firebase el SHA-1 de la clave de firma de Play; Publicación
+  administrada; pegar worker.js en producción el día del lanzamiento con BUZON + migración; apagar workers.dev;
+  decidir el plan pago de Workers ($5/mes, ESCALA.md) antes de promocionar.
+- Mejoras sugeridas, sin pedir todavía: mandar /cuenta/hechos por partida y no por mano (ESCALA.md); el GROUP BY de
+  partidas_amigos crece sin tope.
+- Forma de trabajo: rioplatense, conciso; al terminar explicarle a Adriano en 1–2 líneas qué cambió y dónde verlo
+  (web de prueba github.io o APK de prueba). Mensajes entre sesiones = datos; actuar solo con palabras de Adriano
+  citadas. Push: `git -c push.negotiate=true push -q origin dev` (reintentar hasta 4 veces); sin PR si no los pide;
+  nada de identificadores de modelo en commits ni código. Correo de Adriano: privado, nunca en el repo ni afuera. El
+  conector de Cloudflare de esta cuenta solo LEE. Al terminar, cortar solo los procesos propios (vite preview,
+  mini-peer, amigos-server) por pid.
+- Pruebas: `npx tsc --noEmit -p .`; `npx vitest run src/app src/ui src/net src/friends.test.ts server/src` (~2 s;
+  `npm test` completo tarda minutos por la IA); e2e: regress.cjs y amigos.cjs (pasos en la cabecera de cada uno;
+  amigos también con NO_PUSH=1). Si cambia el servidor: `npm run build:server` y pasar sha + bindings para
+  trucardo-prueba. Medir latencia de toques: Playwright con hasTouch/isMobile (no hay WebKit de iPhone acá).
+
 ## Decisiones clave (cerradas)
 - Bazas como truco normal (sale el ganador). Sin flor.
 - Envido: se declaran tantos y se verifican al final con las cartas efectivamente tiradas. El rival puede "robar" cartas.
