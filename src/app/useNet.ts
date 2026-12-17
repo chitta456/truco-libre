@@ -528,7 +528,14 @@ export function useNet(
     ? { kind: 'invited', code: invite }
     : net && !game && !team
       ? net.role === 'host'
-        ? { kind: 'hosting', code: net.code, summary: configLabel(net.config), reto: net.reto?.name, watch: watchInfo(net) }
+        ? {
+            kind: 'hosting',
+            code: net.code,
+            summary: configLabel(net.config),
+            reto: net.reto?.name,
+            retoSent: !!net.reto?.id,
+            watch: watchInfo(net),
+          }
         : net.role === 'teamHost'
           ? {
               kind: 'teamHosting',

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Switch } from './controls';
+import { CHALLENGE_TTL_MS } from '../friends';
 import { teamOf } from '../engine';
 import { inviteLink } from '../net/protocol';
 import { publicBase } from '../links';
@@ -12,8 +13,8 @@ export interface WatchInfo {
 
 /** Pantallas de la sala antes de que arranque la partida. */
 export type LobbyView =
-  /** reto: el amigo al que retaste (la sala se abrió para él). */
-  | { kind: 'hosting'; code: string | null; summary: string; reto?: string; watch: WatchInfo }
+  /** reto: el amigo al que retaste (la sala se abrió para él); retoSent: el servidor ya lo tiene. */
+  | { kind: 'hosting'; code: string | null; summary: string; reto?: string; retoSent?: boolean; watch: WatchInfo }
   | { kind: 'joining'; code: string }
   /** Entrando a mirar (o esperando que empiece la partida que vas a mirar). */
   | { kind: 'watching'; code: string; summary?: string; seats?: (string | null)[] }
@@ -37,9 +38,11 @@ interface Props {
   hint?: string | null;
   /** El que creó la sala: dejar mirar o no. */
   onWatchAllowed?: (allowed: boolean) => void;
+  /** Retaste a un amigo y ya aceptó (está entrando). */
+  retoAccepted?: boolean;
 }
 
-export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hint, onWatchAllowed }: Props) {
+export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hint, onWatchAllowed, retoAccepted }: Props) {
   const [name, setName] = useState(defaultName);
   const [copied, setCopied] = useState(false);
 
@@ -99,6 +102,14 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
           )}
           {onWatchAllowed && <WatchSwitch watch={view.watch} onChange={onWatchAllowed} />}
         </section>
+      )}
+      {view.kind === 'hosting' && view.reto && (
+        <ChallengeWait
+          name={view.reto}
+          summary={view.summary}
+          stage={retoAccepted ? 'accepted' : view.retoSent ? 'waiting' : view.code ? 'sending' : 'opening'}
+          onCancel={onCancel}
+        />
       )}
 
       {view.kind === 'teamHosting' && (
@@ -177,6 +188,89 @@ export function Lobby({ view, defaultName, onJoin, onCancel, onStart, onSwap, hi
       </button>
     </div>
   );
+}
+
+/**
+ * Retaste a un amigo: cartel en el medio hasta que entra (pedido de Adriano 17/12/2026: "la envías y queda en nada…
+ * parece que se trabó"). Pasos: se abre la sala, se manda el reto, se espera que acepte (con lo que falta para que se
+ * venza) y, si aceptó, se espera que entre. Tocar afuera no hace nada; el "atrás" de Android pregunta si cancelar.
+ */
+function ChallengeWait({
+  name,
+  summary,
+  stage,
+  onCancel,
+}: {
+  name: string;
+  summary: string;
+  stage: 'opening' | 'sending' | 'waiting' | 'accepted';
+  onCancel: () => void;
+}) {
+  const left = useCountdown(stage === 'waiting', CHALLENGE_TTL_MS);
+  const text =
+    stage === 'opening'
+      ? 'Preparando la mesa'
+      : stage === 'sending'
+        ? 'Mandando el reto'
+        : stage === 'waiting'
+          ? `Esperando que ${name} acepte`
+          : `¡${name} aceptó! Entrando a la partida`;
+  return (
+    <div
+      className="modal update-modal"
+      // Solo el "atrás" de Android (hace click acá desde el código) pregunta; un toque de verdad afuera no hace nada.
+      onClick={(e) => e.target === e.currentTarget && !e.isTrusted && confirm(`¿Cancelar el reto a ${name}?`) && onCancel()}
+    >
+      <div className="update-notice challenge-notice challenge-wait" role="dialog" aria-labelledby="challenge-wait-title" aria-live="polite">
+        <p className="challenge-icon" aria-hidden="true">
+          🃏
+        </p>
+        <h2 id="challenge-wait-title">Reto a {name}</h2>
+        <p className="update-small">{summary}</p>
+        <ol className="challenge-steps" aria-hidden="true">
+          <li className={stage === 'opening' || stage === 'sending' ? 'now' : 'done'}>Enviado</li>
+          <li className={stage === 'waiting' ? 'now' : stage === 'accepted' ? 'done' : ''}>Que acepte</li>
+          <li className={stage === 'accepted' ? 'now' : ''}>¡A jugar!</li>
+        </ol>
+        <p className="waiting challenge-status">
+          {text}
+          <span className="dots" aria-hidden="true">
+            <i>.</i>
+            <i>.</i>
+            <i>.</i>
+          </span>
+        </p>
+        {stage === 'waiting' && left !== null && <p className="update-small">Si no contesta, se cancela solo en {mmss(left)}.</p>}
+        {stage !== 'accepted' && (
+          <button type="button" className="update-later" onClick={onCancel}>
+            Cancelar el reto
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Milisegundos que faltan desde que `on` se prendió hasta `total` (null si está apagado); se actualiza cada segundo. */
+function useCountdown(on: boolean, total: number): number | null {
+  const [start, setStart] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!on) {
+      setStart(null);
+      return;
+    }
+    setStart(Date.now());
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [on]);
+  return start === null ? null : Math.max(0, total - (now - start));
+}
+
+function mmss(ms: number): string {
+  const s = Math.ceil(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
 /** Dejar mirar la partida (hasta 4, sin ver las cartas de nadie) y quiénes miran. */

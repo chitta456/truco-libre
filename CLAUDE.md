@@ -310,18 +310,22 @@ Diseño de cartas básico al principio.
   {points 15|30, flor}, FriendsState, CHALLENGE_TTL_MS 2 min, ONLINE_MS 90 s). Servidor server/src/amigos.ts
   (rutas POST /cuenta/amigos…, tablas perfiles/amistades/bloqueos/retos/partidas_amigos creadas solas; "conectado" se
   escribe como mucho cada 45 s; 5 retos por minuto; bloquear no avisa; borrar la cuenta borra todo eso). Cliente:
-  account/friendsApi.ts, app/useFriends.ts (pregunta cada 15 s, 60 s jugando, 3 s esperando un reto; pausa con la
-  app oculta; 'online' pregunta ya), ui/Friends.tsx (FriendsPanel arriba de "Sala con código" en Con amigos;
+  account/friendsApi.ts, app/useFriends.ts (pregunta cada 15 s, 60 s jugando, 3 s esperando un reto y 4 s en el
+  inicio si algún amigo está conectado y sin jugar —EVERY_READY_MS; Adriano 17/12/2026: el reto tardaba 10–20 s en
+  llegar, ahora ~3 s—; pausa con la app oculta; 'online' pregunta ya), ui/Friends.tsx (FriendsPanel arriba de "Sala con código" en Con amigos;
   FriendSheet con .over-tabbar z 22; ChallengeModal). Retar = hostRoom(config, RetoLink) -> con el código de la sala
-  POST retar; el amigo acepta -> joinRoom(sala, nombre, RetoLink). Net host/guest llevan reto {id, code, name,
+  POST retar; el amigo acepta -> joinRoom(sala, nombre, RetoLink). El que reta ve un cartel en el medio
+  (Lobby ChallengeWait, 17/12/2026, Adriano: "la envías y queda en nada… parece que se trabó"): pasos Enviado → Que
+  acepte → ¡A jugar!, "Esperando que X acepte…", cuenta regresiva de 2 min, "Cancelar el reto"; tocar afuera no hace
+  nada y el atrás de Android pregunta. useFriends.accepted (state.mine 'aceptado') muestra "¡X aceptó! Entrando…". Net host/guest llevan reto {id, code, name,
   played}; al terminar cada partida las dos puntas mandan resultado (reto, n) y el servidor cuenta la primera.
   Link ?amigo=CODE (takeFriendLink en boot; Home abre "Con amigos"). Links que se mandan desde la app: links.ts
   publicBase() (en Android la página propia es https://localhost: antes los links de sala salían rotos; la 50 los
   tiene rotos). Prueba de punta a punta: e2e/amigos.cjs + e2e/amigos-server.ts (Worker real en Node con D1 en
   memoria y fakeGoogle; GET /token?uid=) + build con VITE_TEST_AUTH=1 (auth.ts idToken lee localStorage
-  'prueba/token'; las builds normales no lo traen, verificado). Corre en e2e.yml. Escala: polling = ~240 pedidos
-  por hora por jugador con la app abierta (plan gratis de Workers: 100 000 por día); con mucha gente, pasar a
-  Durable Objects + WebSocket.
+  'prueba/token'; las builds normales no lo traen, verificado). Corre en e2e.yml (mide que el reto llegue solo en < 7 s). Escala: polling = ~240 pedidos por hora por jugador
+  con la app abierta, ~900 con un amigo conectado (plan gratis de Workers: 100 000 por día); con mucha gente, pasar
+  a Durable Objects + WebSocket.
 - Servidor de prueba (15/12/2026, Adriano: "Servidor de prueba"; lo publicado no se toca hasta lanzar): Worker aparte
   `trucardo-prueba` con su propia base D1 `trucardo-prueba`, en https://api-prueba.trucardo.com.ar (route + DNS AAAA
   `api-prueba` → 100:: con proxy, como api). Pasos en server/README.md. La web de prueba (pages-prueba.yml, en main)

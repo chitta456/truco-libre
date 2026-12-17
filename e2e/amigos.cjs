@@ -37,7 +37,7 @@ async function person(browser, uid, name, url = BASE) {
   if (url === BASE) await p.getByRole('button', { name: /Con amigos/ }).click();
   return p;
 }
-/** La app pregunta cada 15 s; "volvió internet" la hace preguntar ya. */
+/** La app pregunta cada 15 s (cada 4 s con un amigo conectado); "volvió internet" la hace preguntar ya. */
 const poke = (p) => p.evaluate(() => window.dispatchEvent(new Event('online')));
 async function until(p, fn, ms = 15000) {
   for (let t = 0; t < ms; t += 400) {
@@ -104,8 +104,14 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   await ana.locator('.friend-list li', { hasText: 'Beto' }).getByRole('button', { name: 'Retar' }).click();
   await ana.getByRole('dialog', { name: 'Beto' }).getByRole('radio', { name: 'A 15' }).click();
   await ana.getByRole('button', { name: /^Retar a 15, sin flor$/ }).click();
-  check('reto: Ana espera en la sala', await until(ana, async () => (await ana.getByText('Esperando que Beto acepte…').count()) > 0));
-  check('reto: a Beto le llega "Ana te reta"', await until(beto, async () => (await beto.getByText('Ana te reta').count()) > 0));
+  const sentAt = Date.now();
+  check('reto: Ana ve el cartel "Esperando que Beto acepte"', await until(ana, async () => (await ana.locator('.challenge-wait', { hasText: 'Esperando que Beto acepte' }).count()) > 0));
+  // Sin avisarle a la página: llega solo, porque Beto pregunta seguido si tiene un amigo conectado (antes cada 15 s:
+  // tardaba de 10 a 20 s, Adriano 17/12/2026).
+  let arrived = false;
+  for (let t = 0; t < 12000 && !arrived; t += 250) if (!(arrived = (await beto.getByText('Ana te reta').count()) > 0)) await sleep(250);
+  const took = Date.now() - sentAt;
+  check('reto: a Beto le llega "Ana te reta" solo, en menos de 7 s', arrived && took < 7000, `tardó ${took} ms`);
   await beto.getByRole('button', { name: 'Aceptar' }).click();
   await ana.locator('.game').waitFor({ timeout: 20000 });
   await beto.locator('.game').waitFor({ timeout: 20000 });

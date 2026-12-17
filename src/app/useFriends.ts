@@ -13,6 +13,17 @@ const api = createFriendsApi(ACCOUNTS_URL, idToken);
 const EVERY_MS = 15_000;
 const EVERY_PLAYING_MS = 60_000;
 const EVERY_WAITING_MS = 3_000;
+/**
+ * En el inicio con algún amigo conectado y libre (te puede retar): más seguido, para que el reto llegue en pocos
+ * segundos. Con 15 s tardaba de 10 a 20 (Adriano 17/12/2026). Retar solo se puede a un amigo conectado, y el que reta
+ * figura conectado: así que el que recibe ya está preguntando seguido cuando llega el reto.
+ */
+const EVERY_READY_MS = 4_000;
+
+/** Algún amigo conectado y sin jugar. */
+function someoneFree(s: FriendsState | null): boolean {
+  return !!s?.friends.some((x) => x.online && !x.playing);
+}
 
 /**
  * off: sin cuenta (o sin servidor); name: falta un nombre que sirva; loading; ok; offline: sin internet o el servidor
@@ -58,8 +69,8 @@ export function useFriends(opts: {
   /** La sala que tus amigos pueden mirar: tu partida en red, si deja mirar. */
   const watchCode = net && net.role !== 'watch' && inGame && net.code && netApi.watchers !== null ? net.code : null;
 
-  const live = useRef({ name, inGame, waiting, watchCode });
-  live.current = { name, inGame, waiting, watchCode };
+  const live = useRef({ name, inGame, waiting, watchCode, free: someoneFree(state) });
+  live.current = { name, inGame, waiting, watchCode, free: someoneFree(state) };
 
   async function refresh(): Promise<FriendsState | null> {
     const n = live.current.name;
@@ -88,10 +99,11 @@ export function useFriends(opts: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const loop = async (g: number) => {
       if (g !== gen) return;
-      if (document.visibilityState === 'visible') await refresh();
+      const fresh = document.visibilityState === 'visible' ? await refresh() : null;
       if (g !== gen) return;
       const { inGame, waiting } = live.current;
-      timer = setTimeout(() => void loop(g), waiting ? EVERY_WAITING_MS : inGame ? EVERY_PLAYING_MS : EVERY_MS);
+      const free = fresh ? someoneFree(fresh) : live.current.free;
+      timer = setTimeout(() => void loop(g), waiting ? EVERY_WAITING_MS : inGame ? EVERY_PLAYING_MS : free ? EVERY_READY_MS : EVERY_MS);
     };
     const now = () => {
       if (document.visibilityState !== 'visible') return;
@@ -222,6 +234,9 @@ export function useFriends(opts: {
   /** El reto para mostrar ahora (no en partida ni en una sala). */
   const incoming = state?.challenges.find((c) => !answered.includes(c.id)) ?? null;
 
+  /** Retaste y el amigo ya aceptó: está entrando a la sala. */
+  const accepted = waiting && !!reto?.id && state?.mine?.id === reto.id && state.mine.status === 'aceptado';
+
   return {
     available,
     status,
@@ -230,6 +245,7 @@ export function useFriends(opts: {
     link,
     dropLink: () => setLink(null),
     incoming,
+    accepted,
     refresh,
     add,
     search,

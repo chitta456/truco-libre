@@ -166,6 +166,7 @@ export function App() {
             onStart={netApi.startNetTeam}
             onSwap={netApi.swapTeam}
             onWatchAllowed={net?.role === 'host' || net?.role === 'teamHost' ? netApi.setWatchAllowed : undefined}
+            retoAccepted={friends.accepted}
           />
         ) : team ? (
           <TeamView
