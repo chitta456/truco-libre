@@ -1,0 +1,73 @@
+# Escala: pasar el multijugador a avisos del servidor (evaluación 17/12/2026)
+
+Solo evaluación y plan. No hay nada implementado. Adriano decide.
+Los números de costo son **estimaciones**: los precios salen de la documentación de Cloudflare (dic 2026),
+el uso por jugador es una suposición explicada en cada caso.
+
+## Cómo funciona hoy
+
+| Parte | Cómo se entera | Servidor |
+|---|---|---|
+| Amigos y retos | La app le pregunta al servidor cada 15 s; cada 4 s si hay un amigo conectado y libre; cada 3 s mientras esperás que acepten tu reto; cada 60 s en partida; nada con la app en segundo plano. Corre en cualquier pantalla, con la sesión iniciada. | Nuestro Worker + D1 |
+| Salas en red | Ya es "empujado": conexión directa entre celulares (WebRTC con PeerJS). Para encontrarse usan el servidor público y gratis de PeerJS (0.peerjs.com, por WebSocket); si no pueden conectarse directo, el TURN público de PeerJS (eu-0 / us-0). Ninguno es nuestro ni tiene garantía. El anfitrión arbitra y tiene todas las cartas en su celular. | Ninguno nuestro |
+| Espectador | Se conecta directo al anfitrión, que le reenvía la partida. | Ninguno |
+
+Cada pregunta de Amigos hace: verificar el token de Google, actualizar "visto" (como mucho cada 45 s)
+y 5 consultas a D1 (amigos con perfiles, historial de partidas entre amigos, bloqueos, retos que te llegaron,
+tu último reto). El historial crece con cada partida jugada.
+
+Uso real hoy (toda la cuenta): ~380 pedidos por día al Worker, ~49.000 filas leídas de D1 por día. Hoy cuesta $0 de cualquier forma.
+
+## El problema con miles de jugadores (si queda como está)
+
+Suposición: ~400 preguntas por hora por jugador en promedio (900 si tiene un amigo libre), ~50 filas leídas por pregunta.
+
+- **Plan gratis** (100.000 pedidos/día, 5 millones de filas leídas/día): se acaba con unas **100 horas-jugador por día**
+  (por ejemplo 50 personas, 2 horas cada una). Al pasarse, el Worker y D1 devuelven error hasta el día siguiente,
+  y como es el mismo servidor de las cuentas, **también se caen cuentas y monedas de la versión 50**.
+- **Plan pago ($5/mes)**, 1.000 conectados a la vez durante 6 h por día: ~70–110 millones de pedidos por mes → **~$25–40/mes**.
+- 10.000 a la vez: **~$350–550/mes**. Además D1 no da abasto: una base atiende las consultas de a una
+  (con ~1 ms por consulta el techo es ~1.000 por segundo, según la documentación) y 10.000 jugadores generan ~5.500 por segundo.
+  Con 1.000 ya serían ~550 por segundo, la mitad del techo.
+
+## Plan: Durable Objects + WebSocket con hibernación
+
+Cada jugador deja abierto un WebSocket con **su buzón** (un Durable Object por usuario). El buzón duerme mientras no pasa nada
+(dormido no se cobra tiempo; los ping de mantenimiento se contestan solos y no lo despiertan).
+Cuando alguien te reta, el Worker guarda el reto en D1 como hoy y avisa a tu buzón, que te manda "te retaron" al instante (menos de 1 s).
+La app pide el estado completo solo al recibir un aviso, al abrir Amigos y cada 60 s mientras la pantalla de Amigos está abierta
+(para "conectado / jugando"). El buzón sabe si estás conectado y actualiza "visto" al conectar y desconectar.
+
+Por jugador y por hora: ~30 pedidos al Worker y ~150 consultas a D1 (hoy: ~400–900 pedidos y ~2.000–4.500 consultas).
+
+| | Hoy (preguntar cada tanto) | Con avisos (WebSocket) |
+|---|---|---|
+| Tiempo que tarda en llegar un reto | 3–15 s | menos de 1 s |
+| 1.000 a la vez, plan gratis | se acaba en minutos | se pasa del límite diario de pedidos |
+| 1.000 a la vez, plan pago | ~$25–40/mes | ~$5/mes (lo incluido alcanza) |
+| 10.000 a la vez, plan pago | ~$350–550/mes y D1 saturada | ~$20–25/mes |
+
+### Compatibilidad con la 50
+
+Amigos no existe en la 50: no hay nada que mantener. Las cuentas de la 50 (`/cuenta`, hechos, compras, `/version`) siguen por HTTP igual.
+El HTTP de Amigos queda como respaldo lento (60 s) por si el WebSocket no conecta (redes que lo bloquean).
+
+### Fases
+
+| Fase | Qué | Esfuerzo | Compatibilidad |
+|---|---|---|---|
+| 0 | Abaratar lo de hoy sin cambiar cómo se sube el servidor: cada 3–4 s solo "¿hay novedades?" (1 fila por índice) y el estado completo cuando hay novedades o cada 60 s; las consultas en un solo lote. Baja ~5 veces las consultas a D1, **no** los pedidos al Worker. | unas horas | sin problema |
+| A | Buzón por usuario + WebSocket. Retos y solicitudes al instante. Incluye adaptar la prueba automática de Amigos. | 2–3 días | sin problema (Amigos es nuevo) |
+| B | Servidor de encuentro propio (en un Durable Object) en vez de 0.peerjs.com, y TURN de Cloudflare (1.000 GB/mes gratis, después $0.05/GB; una partida de truco son unos KB). Arregla "no se puede conectar con datos móviles" y deja de depender de un servidor ajeno. | 2–3 días | rompe salas con la 50: subir NET_VERSION; la 50 muestra el cartel de actualizar |
+| C | La partida corre en el servidor (un Durable Object por sala; el motor ya es TypeScript puro). Nadie puede ver las cartas del rival, se puede reconectar, anda en cualquier red. Necesario para ranking. Extra estimado: del orden de $10/mes con 10.000 jugando. | 1–2 semanas | igual que B |
+
+## Decisiones para Adriano
+
+1. **Plan pago de Workers ($5/mes)**: con lo de hoy, el gratis aguanta ~100 horas-jugador por día y al pasarse se cae todo el servidor.
+   Con avisos aguanta más, pero igual conviene pasarse al pago antes de promocionar.
+2. **Cómo se sube el servidor**: los Durable Objects se despliegan con `wrangler` (no encontré en la documentación que el editor del panel
+   pueda crear clases nuevas; no lo confirmo). Opciones:
+   - GitHub Actions con un token de Cloudflare: el permiso "Workers Scripts: editar" vale para toda la cuenta, así que en teoría podría tocar "tera" (solo se tocarían los trucardo).
+   - Correr `wrangler deploy` desde su PC (un comando).
+   - Seguir pegando el worker.js a mano y quedarse en la fase 0.
+3. **Cuándo**: fase A antes de lanzar Amigos (recomendado), o lanzar con la fase 0 y hacer la A después.
