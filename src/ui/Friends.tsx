@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FriendsApiHook } from '../app/useFriends';
 import { SEARCH_MIN, parseFriendCode, rulesText, type ChallengeRules, type Friend, type IncomingChallenge, type Person } from '../friends';
 import { friendLink } from '../links';
@@ -27,6 +27,9 @@ export function FriendsPanel({
   onChangeName: () => void;
 }) {
   const [open, setOpen] = useState<Friend | null>(null);
+  const viewing = f.viewing;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => viewing(), []);
   if (!f.available) return null;
   const s = f.state;
 

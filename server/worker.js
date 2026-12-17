@@ -811,8 +811,6 @@ function cleanInventory(raw, fallback = EMPTY_INVENTORY) {
 var ALPHABET$1 = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 /** Un reto sin contestar se vence a los 2 minutos. */
 var CHALLENGE_TTL_MS = 12e4;
-/** Conectado = la app preguntó hace menos de esto. */
-var ONLINE_MS = 9e4;
 function randomFriendCode(rng = Math.random) {
 	let code = "";
 	for (let i = 0; i < 6; i++) code += ALPHABET$1[Math.floor(rng() * 32)];
@@ -976,8 +974,9 @@ function parseCode(input) {
 * abre una sala y el servidor solo le pasa el código al retado si acepta.
 *
 * Rutas (dentro de /cuenta, con el token de Firebase; todas POST):
-*   /cuenta/amigos              { name, playing } -> FriendsState (la app pregunta cada 20 s con la app abierta; también
-*                               marca "conectado")
+*   /cuenta/amigos              { name, playing } -> FriendsState (la app pregunta cada tanto; también marca "conectado").
+*                               Con el buzón (BUZON) trae push: true y la app abre el WebSocket de avisos.
+*   GET /cuenta/amigos/avisos   el WebSocket de avisos (server/src/buzon.ts; lo atiende cuentas.ts)
 *   /cuenta/amigos/buscar       { q } -> { results: Person[] }
 *   /cuenta/amigos/pedir        { code }        pedir amistad (si el otro ya te había pedido, quedan amigos)
 *   /cuenta/amigos/responder    { code, accept }
@@ -1031,14 +1030,22 @@ var FRIENDS_SCHEMA = [
 * Columnas agregadas después (la tabla ya existía): se intentan agregar al arrancar y, si ya están, falla y se sigue.
 * sala: la sala que se puede mirar (la partida en red que estás jugando, si deja mirar), solo para tus amigos.
 */
-var FRIENDS_ALTER = ["ALTER TABLE perfiles ADD COLUMN sala TEXT"];
+var FRIENDS_ALTER = ["ALTER TABLE perfiles ADD COLUMN sala TEXT", "ALTER TABLE perfiles ADD COLUMN ws INTEGER NOT NULL DEFAULT 0"];
 /** La marca de "conectado" se escribe como mucho cada esto (cada escritura cuenta en el plan gratis de D1). */
 var SEEN_EVERY_MS = 45e3;
+/**
+* Con el WebSocket abierto el "conectado" lo lleva el buzón (ws = 1); "visto" se renueva solo cada tanto, por si el
+* buzón no pudo anotar que se fue: pasado WS_FRESH_MS sin renovar, deja de contar.
+*/
+var WS_SEEN_EVERY_MS = 12e5;
+var WS_FRESH_MS = 18e5;
+/** Conectado: con el WebSocket de avisos abierto, o preguntó hace poco (sin avisos). */
+var isOnline = (p, now) => p.ws === 1 && p.visto >= now - WS_FRESH_MS || p.visto >= now - 9e4;
 /** Retos por minuto que puede mandar uno (para que no se use para molestar). */
 var MAX_CHALLENGES_PER_MIN = 5;
 var MAX_MATCHES_PER_CHALLENGE = 100;
-var profileByUid = (db, uid) => db.prepare("SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE uid = ?").bind(uid).first();
-var profileByCode = (db, code) => db.prepare("SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE codigo = ?").bind(code).first();
+var profileByUid = (db, uid) => db.prepare("SELECT uid, codigo, nombre, visto, jugando, sala, ws FROM perfiles WHERE uid = ?").bind(uid).first();
+var profileByCode = (db, code) => db.prepare("SELECT uid, codigo, nombre, visto, jugando, sala, ws FROM perfiles WHERE codigo = ?").bind(code).first();
 var person = (p) => ({
 	code: p.codigo,
 	name: p.nombre
@@ -1065,7 +1072,8 @@ async function touchProfile(db, uid, name, playing, room, now) {
 				nombre: name,
 				visto: now,
 				jugando: playing ? 1 : 0,
-				sala
+				sala,
+				ws: 0
 			};
 			const again = await profileByUid(db, uid);
 			if (again) return again;
@@ -1075,7 +1083,8 @@ async function touchProfile(db, uid, name, playing, room, now) {
 	const changedName = p.nombre !== name;
 	const changedPlaying = p.jugando !== (playing ? 1 : 0);
 	const changedRoom = (p.sala ?? null) !== sala;
-	if (changedName || changedPlaying || changedRoom || p.visto < now - SEEN_EVERY_MS) {
+	const every = p.ws === 1 ? WS_SEEN_EVERY_MS : SEEN_EVERY_MS;
+	if (changedName || changedPlaying || changedRoom || p.visto < now - every) {
 		await db.prepare("UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ?, sala = ? WHERE uid = ?").bind(name, searchKey(name), now, playing ? 1 : 0, sala, uid).run();
 		return {
 			...p,
@@ -1088,7 +1097,7 @@ async function touchProfile(db, uid, name, playing, room, now) {
 	return p;
 }
 async function stateOf(db, me, now) {
-	const rows = (await db.prepare(`SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando, p.sala FROM amistades f
+	const rows = (await db.prepare(`SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando, p.sala, p.ws FROM amistades f
          JOIN perfiles p ON p.uid = CASE WHEN f.a = ? THEN f.b ELSE f.a END
          WHERE f.a = ? OR f.b = ? ORDER BY p.busca`).bind(me.uid, me.uid, me.uid).all()).results;
 	const record = /* @__PURE__ */ new Map();
@@ -1108,10 +1117,11 @@ async function stateOf(db, me, now) {
 	const sent = [];
 	for (const r of rows) {
 		const other = r.a === me.uid ? r.b : r.a;
-		const playing = r.visto >= now - 9e4 && r.jugando === 1;
+		const online = isOnline(r, now);
+		const playing = online && r.jugando === 1;
 		if (r.estado === "amigos") friends.push({
 			...person(r),
-			online: r.visto >= now - ONLINE_MS,
+			online,
 			playing,
 			...record.get(other) ?? {
 				won: 0,
@@ -1147,7 +1157,12 @@ async function stateOf(db, me, now) {
 	};
 }
 var newId = () => Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(9)), (b) => b.toString(16).padStart(2, "0")).join("");
-async function handleFriends(db, uid, path, body, now, json) {
+/**
+* notify: avisa por el buzón (sin buzón no avisa y la app pregunta más seguido). No se avisa al bloquear: bloquear
+* no le cuenta nada al otro.
+*/
+async function handleFriends(db, uid, path, body, now, json, notify) {
+	const tell = notify ?? (() => Promise.resolve());
 	if (path === "/cuenta/amigos") {
 		const name = cleanName(body.name);
 		if (!name) return json(400, {
@@ -1155,7 +1170,11 @@ async function handleFriends(db, uid, path, body, now, json) {
 			message: "Poné un nombre de 2 a 20 letras en Personalizar."
 		});
 		const room = typeof body.watch === "string" ? parseCode(body.watch) : null;
-		return json(200, await stateOf(db, await touchProfile(db, uid, name, body.playing === true, room, now), now));
+		const state = await stateOf(db, await touchProfile(db, uid, name, body.playing === true, room, now), now);
+		return json(200, notify ? {
+			...state,
+			push: true
+		} : state);
 	}
 	if (!await profileByUid(db, uid)) return json(409, { error: "sin perfil" });
 	const target = async () => {
@@ -1183,6 +1202,7 @@ async function handleFriends(db, uid, path, body, now, json) {
 			if (f?.estado === "amigos") return json(200, { ok: true });
 			if (f && f.a === other.uid) {
 				await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ?").bind(now, other.uid, uid).run();
+				await tell(other.uid, other.ws);
 				return json(200, {
 					ok: true,
 					friends: true
@@ -1195,19 +1215,21 @@ async function handleFriends(db, uid, path, body, now, json) {
 				message: `Podés tener hasta 100 amigos.`
 			});
 			await db.prepare("INSERT INTO amistades (a, b, estado, desde) VALUES (?, ?, 'pedido', ?) ON CONFLICT DO NOTHING").bind(uid, other.uid, now).run();
+			await tell(other.uid, other.ws);
 			return json(200, { ok: true });
 		}
 		case "/cuenta/amigos/responder": {
 			const other = await target();
 			if (!other) return json(404, { error: "no existe" });
-			if (body.accept === true) await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ? AND estado = 'pedido'").bind(now, other.uid, uid).run();
-			else await db.prepare("DELETE FROM amistades WHERE a = ? AND b = ? AND estado = 'pedido'").bind(other.uid, uid).run();
+			if (body.accept === true) {
+				if ((await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ? AND estado = 'pedido'").bind(now, other.uid, uid).run()).meta.changes === 1) await tell(other.uid, other.ws);
+			} else await db.prepare("DELETE FROM amistades WHERE a = ? AND b = ? AND estado = 'pedido'").bind(other.uid, uid).run();
 			return json(200, { ok: true });
 		}
 		case "/cuenta/amigos/borrar": {
 			const other = await target();
 			if (!other) return json(404, { error: "no existe" });
-			await removeFriendship(db, uid, other.uid);
+			if ((await removeFriendship(db, uid, other.uid)).meta.changes > 0) await tell(other.uid, other.ws);
 			return json(200, { ok: true });
 		}
 		case "/cuenta/amigos/bloquear": {
@@ -1238,6 +1260,7 @@ async function handleFriends(db, uid, path, body, now, json) {
 			await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE de = ? AND estado = 'pendiente'").bind(uid).run();
 			const id = newId();
 			await db.prepare("INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?)").bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now).run();
+			await tell(other.uid, other.ws);
 			return json(200, { id });
 		}
 		case "/cuenta/amigos/reto": {
@@ -1247,7 +1270,10 @@ async function handleFriends(db, uid, path, body, now, json) {
 			const status = statusOf(r.estado, r.creado, now);
 			const action = body.action;
 			if (action === "cancelar" && r.de === uid) {
-				if (status === "pendiente") await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE id = ?").bind(id).run();
+				if (status === "pendiente") {
+					await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE id = ?").bind(id).run();
+					await tell(r.para);
+				}
 				return json(200, { ok: true });
 			}
 			if ((action === "aceptar" || action === "rechazar") && r.para === uid) {
@@ -1260,6 +1286,7 @@ async function handleFriends(db, uid, path, body, now, json) {
 					error: "ya no está",
 					message: "El reto ya no está."
 				});
+				await tell(r.de);
 				return json(200, action === "aceptar" ? {
 					ok: true,
 					room: r.sala
@@ -1287,6 +1314,169 @@ async function deleteFriends(db, uid) {
 	await db.prepare("DELETE FROM bloqueos WHERE uid = ? OR otro = ?").bind(uid, uid).run();
 	await db.prepare("DELETE FROM retos WHERE de = ? OR para = ?").bind(uid, uid).run();
 	await db.prepare("DELETE FROM partidas_amigos WHERE ganador = ? OR perdedor = ?").bind(uid, uid).run();
+}
+// server/src/buzon.ts
+/** Subprotocolo del WebSocket: el celular manda ['trucardo', <token de Firebase>] (el navegador no deja otro encabezado). */
+var NOTICE_PROTOCOL = "trucardo";
+/** Cada cuánto revisa el buzón si sus conexiones siguen vivas (solo mientras tiene alguna; cada revisión se cobra). */
+var CHECK_EVERY_MS = 6e5;
+/** Lo único que se manda: "pasó algo, pedí el estado". */
+var NOTICE = "{\"t\":\"amigos\"}";
+/**
+* Marca conectado (con la hora, para que no quede colgado si después algo falla) o desconectado (sin tocar la hora:
+* si no, figuraría conectado 90 s más).
+*/
+function setPresence(db, uid, on, now) {
+	if (!db) return Promise.resolve();
+	return on ? db.prepare("UPDATE perfiles SET ws = 1, visto = ? WHERE uid = ?").bind(now, uid).run() : db.prepare("UPDATE perfiles SET ws = 0 WHERE uid = ?").bind(uid).run();
+}
+var isOpen = (ws) => ws.readyState === void 0 || ws.readyState === 1;
+var Buzon = class {
+	ctx;
+	env;
+	constructor(ctx, env) {
+		this.ctx = ctx;
+		this.env = env;
+		const Pair = globalThis.WebSocketRequestResponsePair;
+		if (Pair && ctx.setWebSocketAutoResponse) ctx.setWebSocketAutoResponse(new Pair("ping", "pong"));
+	}
+	async fetch(request) {
+		const path = new URL(request.url).pathname;
+		const uid = request.headers.get("X-Uid");
+		if (!uid) return new Response("falta X-Uid", { status: 400 });
+		if (path === "/avisar" && request.method === "POST") {
+			const message = await request.text();
+			const { alive } = this.prune(Date.now());
+			const sent = this.broadcast(message, alive);
+			if (sent === 0) await this.offline(uid);
+			return new Response(JSON.stringify({ sent }), { headers: { "Content-Type": "application/json" } });
+		}
+		if (path === "/conectar") {
+			if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") return new Response("solo WebSocket", { status: 426 });
+			const pair = new globalThis.WebSocketPair();
+			await this.accept(pair[1], uid, Date.now());
+			return new Response(null, {
+				status: 101,
+				webSocket: pair[0],
+				headers: { "Sec-WebSocket-Protocol": NOTICE_PROTOCOL }
+			});
+		}
+		return new Response("no existe", { status: 404 });
+	}
+	/** Recibe un WebSocket nuevo (separado de fetch para poder probarlo sin el runtime de Cloudflare). */
+	async accept(ws, uid, now) {
+		this.ctx.acceptWebSocket(ws);
+		ws.serializeAttachment({
+			uid,
+			since: now
+		});
+		try {
+			await setPresence(this.env.DB, uid, true, now);
+			if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(now + CHECK_EVERY_MS);
+		} catch (e) {
+			console.error("buzón", e);
+			try {
+				ws.close(1011, "reintentar");
+			} catch {}
+		}
+	}
+	/** Manda el mensaje a las conexiones (todas las abiertas si no se dice); devuelve a cuántas llegó. */
+	broadcast(message, to = this.ctx.getWebSockets().filter(isOpen)) {
+		let sent = 0;
+		for (const ws of to) try {
+			ws.send(message);
+			sent++;
+		} catch {}
+		return sent;
+	}
+	webSocketMessage(ws, message) {
+		if (message !== "ping") return;
+		const a = ws.deserializeAttachment();
+		if (a) ws.serializeAttachment({
+			...a,
+			ping: Date.now()
+		});
+		ws.send("pong");
+	}
+	async webSocketClose(ws, code) {
+		try {
+			ws.close(code >= 1e3 && code < 1004 ? code : 1e3, "chau");
+		} catch {}
+		await this.gone(ws);
+	}
+	async webSocketError(ws) {
+		await this.gone(ws);
+	}
+	/** Si se fue la última conexión abierta: desconectado. */
+	async gone(ws) {
+		const a = ws.deserializeAttachment();
+		if (!a) return;
+		if (this.ctx.getWebSockets().some((x) => x !== ws && isOpen(x))) return;
+		await this.offline(a.uid);
+	}
+	async offline(uid) {
+		await setPresence(this.env.DB, uid, false, Date.now());
+		await this.ctx.storage.deleteAlarm?.();
+		if (this.ctx.getWebSockets().some(isOpen)) {
+			const now = Date.now();
+			await setPresence(this.env.DB, uid, true, now);
+			await this.ctx.storage.setAlarm(now + CHECK_EVERY_MS);
+		}
+	}
+	/** Cierra las conexiones abiertas que no mandan ping hace DEAD_AFTER_MS; devuelve las que siguen. */
+	prune(now) {
+		let uid = null;
+		const alive = [];
+		for (const ws of this.ctx.getWebSockets()) {
+			const a = ws.deserializeAttachment();
+			if (a) uid = a.uid;
+			if (!isOpen(ws)) continue;
+			const pong = this.ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime() ?? 0;
+			if (Math.max(pong, a?.since ?? 0, a?.ping ?? 0) >= now - 9e4) {
+				alive.push(ws);
+				continue;
+			}
+			try {
+				ws.close(1001, "sin respuesta");
+			} catch {}
+		}
+		return {
+			alive,
+			uid
+		};
+	}
+	/** Revisión: cierra las conexiones sin ping y, si no queda ninguna, marca desconectado. */
+	async alarm() {
+		const now = Date.now();
+		const { alive, uid } = this.prune(now);
+		if (alive.length > 0) await this.ctx.storage.setAlarm(now + CHECK_EVERY_MS);
+		else if (uid) await setPresence(this.env.DB, uid, false, now);
+	}
+};
+/** El Worker le pasa el WebSocket al buzón del jugador (sin el token: el buzón no lo necesita). */
+function connectNotices(ns, uid, request) {
+	const headers = new Headers(request.headers);
+	headers.delete("Sec-WebSocket-Protocol");
+	headers.delete("Authorization");
+	headers.set("X-Uid", uid);
+	return ns.get(ns.idFromName(uid)).fetch(new Request("https://buzon/conectar", {
+		method: "GET",
+		headers
+	}));
+}
+function notifier(ns, db) {
+	return async (uid, ws) => {
+		try {
+			if ((ws ?? (await db.prepare("SELECT ws FROM perfiles WHERE uid = ?").bind(uid).first())?.ws) !== 1) return;
+			await ns.get(ns.idFromName(uid)).fetch(new Request("https://buzon/avisar", {
+				method: "POST",
+				headers: { "X-Uid": uid },
+				body: NOTICE
+			}));
+		} catch (e) {
+			console.error("aviso", e);
+		}
+	};
 }
 // server/src/token.ts
 /**
@@ -1396,6 +1586,7 @@ async function handoff(db, path, body, now, json) {
 *   POST   /cuenta/compra   { kind, id } -> compra en la tienda
 *   DELETE /cuenta          borra la cuenta y todo lo guardado (también lo de amigos)
 *   POST   /cuenta/amigos…  amigos y retos (server/src/amigos.ts)
+*   GET    /cuenta/amigos/avisos  WebSocket de avisos (server/src/buzon.ts); el token va en el subprotocolo
 *
 * Regalo de la beta: mientras la variable REGALO_FUNDADOR del Worker no sea "no", cada cuenta recibe el mazo
 * Fundador al entrar o sincronizar. El día del lanzamiento se pone REGALO_FUNDADOR = no en el panel.
@@ -1496,6 +1687,14 @@ function corsHeaders(origin, allowed) {
 	if (origin && allowed.includes(origin)) h["Access-Control-Allow-Origin"] = origin;
 	return h;
 }
+/** Los avisos, después de contestar (si hay con qué). */
+function deferred(notify, defer) {
+	if (!defer) return notify;
+	return (uid, ws) => {
+		defer(notify(uid, ws));
+		return Promise.resolve();
+	};
+}
 async function handleAccount(request, env, origins, deps = defaultDeps) {
 	const origin = request.headers.get("Origin");
 	const headers = corsHeaders(origin, origins);
@@ -1536,6 +1735,16 @@ async function route(request, env, origins, deps, origin, headers, json) {
 		await ensureSchema(db);
 		return handoff(db, path, body, now, json);
 	}
+	if (path === "/cuenta/amigos/avisos") {
+		if (!env.BUZON) return json(404, { error: "sin avisos" });
+		if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") return json(426, { error: "solo WebSocket" });
+		const offered = (request.headers.get("Sec-WebSocket-Protocol") ?? "").split(",").map((x) => x.trim());
+		const wsToken = offered[0] === "trucardo" ? offered[1] ?? "" : "";
+		const wsUid = wsToken ? await verifyIdToken(wsToken, PROJECT_ID, deps.keys, now / 1e3).catch(() => null) : null;
+		if (!wsUid) return json(401, { error: "sesión vencida o inválida" });
+		await ensureSchema(db);
+		return connectNotices(env.BUZON, wsUid, request);
+	}
 	const auth = request.headers.get("Authorization") ?? "";
 	const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
 	const uid = token ? await verifyIdToken(token, PROJECT_ID, deps.keys, now / 1e3).catch(() => null) : null;
@@ -1548,7 +1757,7 @@ async function route(request, env, origins, deps, origin, headers, json) {
 		await deleteFriends(db, uid);
 		return json(200, { ok: true });
 	}
-	if ((path === "/cuenta/amigos" || path.startsWith("/cuenta/amigos/")) && request.method === "POST") return handleFriends(db, uid, path, body, now, json);
+	if ((path === "/cuenta/amigos" || path.startsWith("/cuenta/amigos/")) && request.method === "POST") return handleFriends(db, uid, path, body, now, json, env.BUZON ? deferred(notifier(env.BUZON, db), deps.defer) : void 0);
 	if (path === "/cuenta/hechos" && request.method === "POST") return facts(db, uid, body, now, json, gifts);
 	if (path === "/cuenta/compra" && request.method === "POST") return purchase(db, uid, body, now, json);
 	return json(404, { error: "no existe" });
@@ -1832,13 +2041,16 @@ function versionReply(request) {
 		headers
 	});
 }
-var src_default = { fetch(request, env) {
+var src_default = { fetch(request, env, ctx) {
 	const path = new URL(request.url).pathname;
-	if (path === "/cuenta" || path.startsWith("/cuenta/")) return handleAccount(request, env, ALLOWED_ORIGINS);
+	if (path === "/cuenta" || path.startsWith("/cuenta/")) return handleAccount(request, env, ALLOWED_ORIGINS, ctx ? {
+		...defaultDeps,
+		defer: (w) => ctx.waitUntil(w)
+	} : defaultDeps);
 	if (path === "/version") {
 		const r = versionReply(request);
 		if (r) return Promise.resolve(r);
 	}
 	return handle(request, env);
 } };
-export { src_default as default, versionReply };
+export { Buzon, src_default as default, versionReply };

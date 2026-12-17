@@ -4,8 +4,9 @@
  * abre una sala y el servidor solo le pasa el código al retado si acepta.
  *
  * Rutas (dentro de /cuenta, con el token de Firebase; todas POST):
- *   /cuenta/amigos              { name, playing } -> FriendsState (la app pregunta cada 20 s con la app abierta; también
- *                               marca "conectado")
+ *   /cuenta/amigos              { name, playing } -> FriendsState (la app pregunta cada tanto; también marca "conectado").
+ *                               Con el buzón (BUZON) trae push: true y la app abre el WebSocket de avisos.
+ *   GET /cuenta/amigos/avisos   el WebSocket de avisos (server/src/buzon.ts; lo atiende cuentas.ts)
  *   /cuenta/amigos/buscar       { q } -> { results: Person[] }
  *   /cuenta/amigos/pedir        { code }        pedir amistad (si el otro ya te había pedido, quedan amigos)
  *   /cuenta/amigos/responder    { code, accept }
@@ -31,6 +32,7 @@ import {
   type Person,
 } from '../../src/friends';
 import { parseCode } from '../../src/net/protocol';
+import type { Notify } from './buzon';
 import type { D1 } from './cuentas';
 
 type Out = (status: number, data: unknown) => Response;
@@ -81,10 +83,24 @@ export const FRIENDS_SCHEMA = [
  * Columnas agregadas después (la tabla ya existía): se intentan agregar al arrancar y, si ya están, falla y se sigue.
  * sala: la sala que se puede mirar (la partida en red que estás jugando, si deja mirar), solo para tus amigos.
  */
-export const FRIENDS_ALTER = ['ALTER TABLE perfiles ADD COLUMN sala TEXT'];
+export const FRIENDS_ALTER = [
+  'ALTER TABLE perfiles ADD COLUMN sala TEXT',
+  // ws: 1 mientras tiene el WebSocket de avisos abierto (lo escribe su buzón al entrar y al irse).
+  'ALTER TABLE perfiles ADD COLUMN ws INTEGER NOT NULL DEFAULT 0',
+];
 
 /** La marca de "conectado" se escribe como mucho cada esto (cada escritura cuenta en el plan gratis de D1). */
 const SEEN_EVERY_MS = 45_000;
+/**
+ * Con el WebSocket abierto el "conectado" lo lleva el buzón (ws = 1); "visto" se renueva solo cada tanto, por si el
+ * buzón no pudo anotar que se fue: pasado WS_FRESH_MS sin renovar, deja de contar.
+ */
+const WS_SEEN_EVERY_MS = 20 * 60_000;
+const WS_FRESH_MS = 30 * 60_000;
+
+/** Conectado: con el WebSocket de avisos abierto, o preguntó hace poco (sin avisos). */
+const isOnline = (p: { visto: number; ws: number | null }, now: number) =>
+  (p.ws === 1 && p.visto >= now - WS_FRESH_MS) || p.visto >= now - ONLINE_MS;
 /** Retos por minuto que puede mandar uno (para que no se use para molestar). */
 const MAX_CHALLENGES_PER_MIN = 5;
 const MAX_MATCHES_PER_CHALLENGE = 100;
@@ -96,12 +112,13 @@ interface Profile {
   visto: number;
   jugando: number;
   sala: string | null;
+  ws: number | null;
 }
 
 const profileByUid = (db: D1, uid: string) =>
-  db.prepare('SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE uid = ?').bind(uid).first<Profile>();
+  db.prepare('SELECT uid, codigo, nombre, visto, jugando, sala, ws FROM perfiles WHERE uid = ?').bind(uid).first<Profile>();
 const profileByCode = (db: D1, code: string) =>
-  db.prepare('SELECT uid, codigo, nombre, visto, jugando, sala FROM perfiles WHERE codigo = ?').bind(code).first<Profile>();
+  db.prepare('SELECT uid, codigo, nombre, visto, jugando, sala, ws FROM perfiles WHERE codigo = ?').bind(code).first<Profile>();
 
 const person = (p: { codigo: string; nombre: string }): Person => ({ code: p.codigo, name: p.nombre });
 
@@ -135,7 +152,7 @@ async function touchProfile(db: D1, uid: string, name: string, playing: boolean,
         .prepare('INSERT INTO perfiles (uid, codigo, nombre, busca, visto, jugando, sala) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING')
         .bind(uid, code, name, searchKey(name), now, playing ? 1 : 0, sala)
         .run();
-      if (r.meta.changes === 1) return { uid, codigo: code, nombre: name, visto: now, jugando: playing ? 1 : 0, sala };
+      if (r.meta.changes === 1) return { uid, codigo: code, nombre: name, visto: now, jugando: playing ? 1 : 0, sala, ws: 0 };
       const again = await profileByUid(db, uid);
       if (again) return again;
     }
@@ -144,7 +161,8 @@ async function touchProfile(db: D1, uid: string, name: string, playing: boolean,
   const changedName = p.nombre !== name;
   const changedPlaying = p.jugando !== (playing ? 1 : 0);
   const changedRoom = (p.sala ?? null) !== sala;
-  if (changedName || changedPlaying || changedRoom || p.visto < now - SEEN_EVERY_MS) {
+  const every = p.ws === 1 ? WS_SEEN_EVERY_MS : SEEN_EVERY_MS;
+  if (changedName || changedPlaying || changedRoom || p.visto < now - every) {
     await db
       .prepare('UPDATE perfiles SET nombre = ?, busca = ?, visto = ?, jugando = ?, sala = ? WHERE uid = ?')
       .bind(name, searchKey(name), now, playing ? 1 : 0, sala, uid)
@@ -158,12 +176,12 @@ async function stateOf(db: D1, me: Profile, now: number): Promise<FriendsState> 
   const rows = (
     await db
       .prepare(
-        `SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando, p.sala FROM amistades f
+        `SELECT f.a, f.b, f.estado, p.codigo, p.nombre, p.visto, p.jugando, p.sala, p.ws FROM amistades f
          JOIN perfiles p ON p.uid = CASE WHEN f.a = ? THEN f.b ELSE f.a END
          WHERE f.a = ? OR f.b = ? ORDER BY p.busca`,
       )
       .bind(me.uid, me.uid, me.uid)
-      .all<{ a: string; b: string; estado: string; codigo: string; nombre: string; visto: number; jugando: number; sala: string | null }>()
+      .all<{ a: string; b: string; estado: string; codigo: string; nombre: string; visto: number; jugando: number; sala: string | null; ws: number | null }>()
   ).results;
   const record = new Map<string, { won: number; lost: number }>();
   const games = (
@@ -184,11 +202,12 @@ async function stateOf(db: D1, me: Profile, now: number): Promise<FriendsState> 
   const sent: Person[] = [];
   for (const r of rows) {
     const other = r.a === me.uid ? r.b : r.a;
-    const playing = r.visto >= now - ONLINE_MS && r.jugando === 1;
+    const online = isOnline(r, now);
+    const playing = online && r.jugando === 1;
     if (r.estado === 'amigos')
       friends.push({
         ...person(r),
-        online: r.visto >= now - ONLINE_MS,
+        online,
         playing,
         ...(record.get(other) ?? { won: 0, lost: 0 }),
         ...(playing && r.sala ? { watch: r.sala } : {}),
@@ -231,13 +250,27 @@ async function stateOf(db: D1, me: Profile, now: number): Promise<FriendsState> 
 
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => b.toString(16).padStart(2, '0')).join('');
 
-export async function handleFriends(db: D1, uid: string, path: string, body: Record<string, unknown>, now: number, json: Out): Promise<Response> {
+/**
+ * notify: avisa por el buzón (sin buzón no avisa y la app pregunta más seguido). No se avisa al bloquear: bloquear
+ * no le cuenta nada al otro.
+ */
+export async function handleFriends(
+  db: D1,
+  uid: string,
+  path: string,
+  body: Record<string, unknown>,
+  now: number,
+  json: Out,
+  notify?: Notify,
+): Promise<Response> {
+  const tell: Notify = notify ?? (() => Promise.resolve());
   if (path === '/cuenta/amigos') {
     const name = cleanName(body.name);
     if (!name) return json(400, { error: 'nombre', message: 'Poné un nombre de 2 a 20 letras en Personalizar.' });
     const room = typeof body.watch === 'string' ? parseCode(body.watch) : null;
     const me = await touchProfile(db, uid, name, body.playing === true, room, now);
-    return json(200, await stateOf(db, me, now));
+    const state = await stateOf(db, me, now);
+    return json(200, notify ? { ...state, push: true } : state);
   }
 
   const me = await profileByUid(db, uid);
@@ -275,28 +308,33 @@ export async function handleFriends(db: D1, uid: string, path: string, body: Rec
       if (f?.estado === 'amigos') return json(200, { ok: true });
       if (f && f.a === other.uid) {
         await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ?").bind(now, other.uid, uid).run();
+        await tell(other.uid, other.ws);
         return json(200, { ok: true, friends: true });
       }
       if (f) return json(200, { ok: true });
       const count = await db.prepare('SELECT COUNT(*) AS c FROM amistades WHERE a = ? OR b = ?').bind(uid, uid).first<{ c: number }>();
       if (Number(count?.c ?? 0) >= MAX_FRIENDS) return json(409, { error: 'lleno', message: `Podés tener hasta ${MAX_FRIENDS} amigos.` });
       await db.prepare("INSERT INTO amistades (a, b, estado, desde) VALUES (?, ?, 'pedido', ?) ON CONFLICT DO NOTHING").bind(uid, other.uid, now).run();
+      await tell(other.uid, other.ws);
       return json(200, { ok: true });
     }
 
     case '/cuenta/amigos/responder': {
       const other = await target();
       if (!other) return json(404, { error: 'no existe' });
-      if (body.accept === true)
-        await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ? AND estado = 'pedido'").bind(now, other.uid, uid).run();
-      else await db.prepare("DELETE FROM amistades WHERE a = ? AND b = ? AND estado = 'pedido'").bind(other.uid, uid).run();
+      if (body.accept === true) {
+        const u = await db.prepare("UPDATE amistades SET estado = 'amigos', desde = ? WHERE a = ? AND b = ? AND estado = 'pedido'").bind(now, other.uid, uid).run();
+        if (u.meta.changes === 1) await tell(other.uid, other.ws);
+      } else await db.prepare("DELETE FROM amistades WHERE a = ? AND b = ? AND estado = 'pedido'").bind(other.uid, uid).run();
       return json(200, { ok: true });
     }
 
     case '/cuenta/amigos/borrar': {
       const other = await target();
       if (!other) return json(404, { error: 'no existe' });
-      await removeFriendship(db, uid, other.uid);
+      const removed = await removeFriendship(db, uid, other.uid);
+      // Solo si había algo (si no, cualquiera con tu código podría hacerte preguntar una y otra vez).
+      if (removed.meta.changes > 0) await tell(other.uid, other.ws);
       return json(200, { ok: true });
     }
 
@@ -335,6 +373,7 @@ export async function handleFriends(db: D1, uid: string, path: string, body: Rec
         .prepare("INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?)")
         .bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now)
         .run();
+      await tell(other.uid, other.ws);
       return json(200, { id });
     }
 
@@ -352,7 +391,10 @@ export async function handleFriends(db: D1, uid: string, path: string, body: Rec
       const status = statusOf(r.estado, r.creado, now);
       const action = body.action;
       if (action === 'cancelar' && r.de === uid) {
-        if (status === 'pendiente') await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE id = ?").bind(id).run();
+        if (status === 'pendiente') {
+          await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE id = ?").bind(id).run();
+          await tell(r.para);
+        }
         return json(200, { ok: true });
       }
       if ((action === 'aceptar' || action === 'rechazar') && r.para === uid) {
@@ -360,6 +402,7 @@ export async function handleFriends(db: D1, uid: string, path: string, body: Rec
         const next = action === 'aceptar' ? 'aceptado' : 'rechazado';
         const u = await db.prepare("UPDATE retos SET estado = ? WHERE id = ? AND estado = 'pendiente'").bind(next, id).run();
         if (u.meta.changes !== 1) return json(409, { error: 'ya no está', message: 'El reto ya no está.' });
+        await tell(r.de);
         return json(200, action === 'aceptar' ? { ok: true, room: r.sala } : { ok: true });
       }
       return json(400, { error: 'acción' });

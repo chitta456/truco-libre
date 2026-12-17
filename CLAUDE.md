@@ -332,8 +332,32 @@ Diseño de cartas básico al principio.
   tiene rotos). Prueba de punta a punta: e2e/amigos.cjs + e2e/amigos-server.ts (Worker real en Node con D1 en
   memoria y fakeGoogle; GET /token?uid=) + build con VITE_TEST_AUTH=1 (auth.ts idToken lee localStorage
   'prueba/token'; las builds normales no lo traen, verificado). Corre en e2e.yml (mide que el reto llegue solo en < 7 s). Escala: polling = ~240 pedidos por hora por jugador
-  con la app abierta, ~900 con un amigo conectado (plan gratis de Workers: 100 000 por día); con mucha gente, pasar
-  a Durable Objects + WebSocket.
+  con la app abierta, ~900 con un amigo conectado (plan gratis de Workers: 100 000 por día).
+  AVISOS (fase A de ESCALA.md, 17/12/2026, Adriano: "Si"; en dev, sin lanzar): server/src/buzon.ts = Durable Object
+  `Buzon` por uid (binding BUZON, migración new_sqlite_classes ["Buzon"], exportado en index.ts) con WebSocket
+  hibernable. GET /cuenta/amigos/avisos (cuentas.ts): token de Firebase como 2º subprotocolo ['trucardo', token]; el
+  Worker lo pasa al buzón con X-Uid (sin el token). notifier: el Worker avisa {"t":"amigos"} en pedir/responder
+  (aceptar)/borrar/retar/reto, NUNCA al bloquear, y solo si perfiles.ws = 1 (no despierta buzones de gente sin
+  WebSocket). Presencia: perfiles.ws (ALTER) = 1 con el primer socket, 0 al irse el último; alarma cada 5 min corta
+  sockets sin ping en 90 s; online = (ws=1 y visto < 30 min) o visto < 90 s; con ws=1 "visto" se reescribe cada 20
+  min (no cada 45 s). El estado trae push: true si hay BUZON. Cliente (useFriends): con push abre el WebSocket (ping
+  cada 30 s, lo cierra con la app oculta, reintenta 1/3/10/30/60 s); pregunta cada 60 s con la lista de amigos a la
+  vista (FriendsPanel → viewing()), 5 min si no, 20 s esperando un reto; sin push (servidor sin buzón, como
+  producción hasta el lanzamiento) quedan los tiempos de antes. Pruebas: server/src/buzon.test.ts (fakeBuzones en
+  testing.ts), e2e/amigos-server.ts atiende WebSocket de verdad (GET /stats cuenta pedidos, /cortar corta los
+  sockets, NO_PUSH=1 sin buzón); amigos.cjs mide: reto en 0,4 s (antes 2,7), 0 pedidos de estado en 12 s con 3
+  personas (antes ~9), reconexión sola. e2e.yml corre amigos con y sin avisos. Subida: la hace el canal de Trucardo
+  por la API (bindings + migración, server/README.md "Avisos").
+  Revisión aparte (subagente revisor, 17/12/2026): 1ª pasada NO APRUEBO → arreglado: ws=1 en CADA accept (con
+  try/catch; si D1 falla cierra 1011), solo cuentan sockets con readyState 1 (Cloudflare puede dejar cerrados en la
+  lista), prune también al avisar, revisión cada 10 min y deleteAlarm al irse el último, offline() vuelve a mirar si
+  entró otro, irse no toca "visto"; avisos con ctx.waitUntil (Deps.defer: la demora no delata quién está conectado),
+  /borrar avisa solo si borró algo; cliente: reintentos 1/3/10/30/60/120 s con azar y sin rendirse (vuelve a empezar
+  tras 60 s estable), sin "pong" en 10 s se da por muerta, pedidos numerados (una respuesta vieja no pisa una nueva),
+  oculta cierra a los 30 s, lo que llega oculta se pide al volver, si a los 5 s de volver no abrió pregunta igual,
+  espera más tras errores, el reto se esconde a los 2 min de visto. 2ª pasada: APRUEBO. Falta probar en
+  trucardo-prueba (101 + subprotocolo por el Worker, pong de la auto-respuesta, modo avión 3 min, salir y volver,
+  duración GB-s del DO en métricas) antes de pasar a main.
 - Servidor de prueba (15/12/2026, Adriano: "Servidor de prueba"; lo publicado no se toca hasta lanzar): Worker aparte
   `trucardo-prueba` con su propia base D1 `trucardo-prueba`, en https://api-prueba.trucardo.com.ar (route + DNS AAAA
   `api-prueba` → 100:: con proxy, como api). Pasos en server/README.md. La web de prueba (pages-prueba.yml, en main)

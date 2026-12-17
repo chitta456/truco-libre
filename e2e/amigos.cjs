@@ -4,12 +4,16 @@
 // Uso (necesita playwright instalado):
 //   node e2e/mini-peer.cjs &
 //   npx vite build -c e2e/amigos-server.config.ts && node /tmp/amigos-server/amigos-server.mjs &
+//     (con NO_PUSH=1 el servidor no tiene avisos y la app vuelve a preguntar seguido: correr también así)
 //   VITE_TEST_AUTH=1 VITE_FEEDBACK_URL=http://localhost:8788 VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 \
 //     npx vite build --outDir /tmp/e2e-amigos && npx vite preview --outDir /tmp/e2e-amigos --port 4173 &
 //   node e2e/amigos.cjs
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:4173/';
 const SERVER = process.env.SERVER || 'http://localhost:8788';
+/** El servidor de prueba sin avisos (NO_PUSH=1 también al arrancarlo). */
+const NO_PUSH = !!process.env.NO_PUSH;
+const stats = async (reset = false) => (await fetch(`${SERVER}/stats${reset ? '?reset=1' : ''}`)).json();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fails = [];
 const check = (name, ok, extra = '') => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); if (!ok) fails.push(name); };
@@ -100,18 +104,37 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   await beto.locator('.friend-ask', { hasText: 'Caro' }).getByRole('button', { name: 'Aceptar' }).click();
   await sleep(500);
 
+  // Eficiencia (regla de revisión aparte, 17/12/2026): con avisos, los tres con la lista de amigos a la vista casi no
+  // preguntan (cada 60 s; antes cada 4 s con un amigo conectado = ~9 pedidos en 12 s).
+  const opened = (await stats(true))['/cuenta/amigos/avisos'] ?? 0;
+  if (!NO_PUSH) check('avisos: los tres abren el WebSocket', opened >= 3, `${opened} conexiones`);
+  await sleep(12000);
+  const asked = (await stats())['/cuenta/amigos'] ?? 0;
+  if (NO_PUSH) console.log(`     (sin avisos: ${asked} pedidos de estado en 12 s con 3 personas)`);
+  else check('avisos: en 12 s sin novedades, 3 personas preguntan como mucho 3 veces', asked <= 3, `${asked} pedidos`);
+  if (!NO_PUSH) {
+    // Se corta la señal de todos: la app se reconecta sola en pocos segundos.
+    await stats(true);
+    const cut = (await (await fetch(`${SERVER}/cortar`)).json()).cortados;
+    await sleep(6000);
+    const again = (await stats())['/cuenta/amigos/avisos'] ?? 0;
+    check('avisos: si se corta, se reconecta solo', cut === 3 && again >= 3, `cortados ${cut}, reconectados ${again}`);
+  }
+
   // Retar, aceptar y jugar hasta el final.
   await ana.locator('.friend-list li', { hasText: 'Beto' }).getByRole('button', { name: 'Retar' }).click();
   await ana.getByRole('dialog', { name: 'Beto' }).getByRole('radio', { name: 'A 15' }).click();
   await ana.getByRole('button', { name: /^Retar a 15, sin flor$/ }).click();
   const sentAt = Date.now();
   check('reto: Ana ve el cartel "Esperando que Beto acepte"', await until(ana, async () => (await ana.locator('.challenge-wait', { hasText: 'Esperando que Beto acepte' }).count()) > 0));
-  // Sin avisarle a la página: llega solo, porque Beto pregunta seguido si tiene un amigo conectado (antes cada 15 s:
-  // tardaba de 10 a 20 s, Adriano 17/12/2026).
+  // Sin avisarle a la página: llega solo. Con avisos, al instante (el servidor le avisa a Beto por el WebSocket); sin
+  // avisos, porque Beto pregunta seguido si tiene un amigo conectado (antes cada 15 s: tardaba de 10 a 20 s, Adriano
+  // 17/12/2026).
   let arrived = false;
-  for (let t = 0; t < 12000 && !arrived; t += 250) if (!(arrived = (await beto.getByText('Ana te reta').count()) > 0)) await sleep(250);
+  for (let t = 0; t < 12000 && !arrived; t += 100) if (!(arrived = (await beto.getByText('Ana te reta').count()) > 0)) await sleep(100);
   const took = Date.now() - sentAt;
-  check('reto: a Beto le llega "Ana te reta" solo, en menos de 7 s', arrived && took < 7000, `tardó ${took} ms`);
+  const limit = NO_PUSH ? 7000 : 2500;
+  check(`reto: a Beto le llega "Ana te reta" solo, en menos de ${limit / 1000} s`, arrived && took < limit, `tardó ${took} ms`);
   await beto.getByRole('button', { name: 'Aceptar' }).click();
   await ana.locator('.game').waitFor({ timeout: 20000 });
   await beto.locator('.game').waitFor({ timeout: 20000 });

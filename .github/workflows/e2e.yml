@@ -53,3 +53,11 @@ jobs:
       - run: node e2e/amigos.cjs
         env:
           BASE: http://localhost:4174/
+      # Lo mismo con un servidor sin avisos (WebSocket): la app tiene que volver a preguntar seguido.
+      - name: Amigos sin avisos (servidor sin buzón)
+        run: |
+          pkill -f amigos-server.mjs || true
+          sleep 1
+          NO_PUSH=1 PORT=8788 ORIGINS=http://localhost:4174 node /tmp/amigos-server/amigos-server.mjs > /tmp/amigos-srv2.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8788/version && break; sleep 1; done
+          NO_PUSH=1 BASE=http://localhost:4174/ node e2e/amigos.cjs

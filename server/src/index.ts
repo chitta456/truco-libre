@@ -3,7 +3,10 @@
  * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
  */
 import { API_VERSION, APP_VERSION, NET_VERSION } from '../../src/compat';
-import { handleAccount, type AccountEnv } from './cuentas';
+import { defaultDeps, handleAccount, type AccountEnv } from './cuentas';
+
+/** El Durable Object de los avisos (binding BUZON, migración new_sqlite_classes ["Buzon"]; ver server/README.md). */
+export { Buzon } from './buzon';
 import { ALLOWED_ORIGINS, cors, handle as handleReport } from './reportes.js';
 
 /**
@@ -22,9 +25,10 @@ export function versionReply(request: Request): Response | null {
 }
 
 export default {
-  fetch(request: Request, env: AccountEnv & Parameters<typeof handleReport>[1]): Promise<Response> {
+  fetch(request: Request, env: AccountEnv & Parameters<typeof handleReport>[1], ctx?: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path === '/cuenta' || path.startsWith('/cuenta/')) return handleAccount(request, env, ALLOWED_ORIGINS);
+    if (path === '/cuenta' || path.startsWith('/cuenta/'))
+      return handleAccount(request, env, ALLOWED_ORIGINS, ctx ? { ...defaultDeps, defer: (w) => ctx.waitUntil(w) } : defaultDeps);
     if (path === '/version') {
       const r = versionReply(request);
       if (r) return Promise.resolve(r);

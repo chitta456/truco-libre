@@ -11,6 +11,7 @@
  *   POST   /cuenta/compra   { kind, id } -> compra en la tienda
  *   DELETE /cuenta          borra la cuenta y todo lo guardado (también lo de amigos)
  *   POST   /cuenta/amigos…  amigos y retos (server/src/amigos.ts)
+ *   GET    /cuenta/amigos/avisos  WebSocket de avisos (server/src/buzon.ts); el token va en el subprotocolo
  *
  * Regalo de la beta: mientras la variable REGALO_FUNDADOR del Worker no sea "no", cada cuenta recibe el mazo
  * Fundador al entrar o sincronizar. El día del lanzamiento se pone REGALO_FUNDADOR = no en el panel.
@@ -21,6 +22,7 @@ import { SEASONS } from '../../src/seasons';
 import { BETA_GIFT } from '../../src/seasons/t0-beta';
 import { START_COINS, buy, cleanInventory, findItem, forSale, grant, itemByKey, type ItemKind } from '../../src/shop';
 import { FRIENDS_ALTER, FRIENDS_SCHEMA, deleteFriends, handleFriends } from './amigos';
+import { NOTICE_PROTOCOL, connectNotices, notifier, type BuzonNamespace, type Notify } from './buzon';
 import { googleKeys, verifyIdToken, type KeySource } from './token';
 import { HANDOFF_SCHEMA, handoff } from './traspaso';
 
@@ -48,6 +50,8 @@ export interface D1 {
 
 export interface AccountEnv {
   DB?: D1;
+  /** Durable Object de los avisos (clase Buzon). Sin él, amigos anda igual y la app pregunta más seguido. */
+  BUZON?: BuzonNamespace;
   /** "no" = se terminó la beta: ya no se regala el mazo Fundador. */
   REGALO_FUNDADOR?: string;
 }
@@ -58,9 +62,14 @@ export interface Deps {
   keys: KeySource;
   /** En milisegundos. */
   now: () => number;
+  /**
+   * Trabajo que sigue después de contestar (ctx.waitUntil en el Worker): los avisos al buzón. Así la respuesta no
+   * espera al buzón y su demora no deja adivinar si el otro tiene la app abierta. Sin esto (pruebas), se espera.
+   */
+  defer?: (work: Promise<unknown>) => void;
 }
 
-const defaultDeps: Deps = { keys: () => googleKeys(), now: () => Date.now() };
+export const defaultDeps: Deps = { keys: () => googleKeys(), now: () => Date.now() };
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS cuentas (
   uid TEXT PRIMARY KEY,
@@ -183,6 +192,15 @@ function corsHeaders(origin: string | null, allowed: string[]): Record<string, s
   return h;
 }
 
+/** Los avisos, después de contestar (si hay con qué). */
+function deferred(notify: Notify, defer?: (work: Promise<unknown>) => void): Notify {
+  if (!defer) return notify;
+  return (uid, ws) => {
+    defer(notify(uid, ws));
+    return Promise.resolve();
+  };
+}
+
 // --- Rutas ---
 
 export async function handleAccount(request: Request, env: AccountEnv, origins: string[], deps: Deps = defaultDeps): Promise<Response> {
@@ -230,6 +248,18 @@ async function route(
     return handoff(db, path, body, now, json);
   }
 
+  // El WebSocket de avisos: el navegador no deja mandar Authorization, el token viene como segundo subprotocolo.
+  if (path === '/cuenta/amigos/avisos') {
+    if (!env.BUZON) return json(404, { error: 'sin avisos' });
+    if ((request.headers.get('Upgrade') ?? '').toLowerCase() !== 'websocket') return json(426, { error: 'solo WebSocket' });
+    const offered = (request.headers.get('Sec-WebSocket-Protocol') ?? '').split(',').map((x) => x.trim());
+    const wsToken = offered[0] === NOTICE_PROTOCOL ? (offered[1] ?? '') : '';
+    const wsUid = wsToken ? await verifyIdToken(wsToken, PROJECT_ID, deps.keys, now / 1000).catch(() => null) : null;
+    if (!wsUid) return json(401, { error: 'sesión vencida o inválida' });
+    await ensureSchema(db);
+    return connectNotices(env.BUZON, wsUid, request);
+  }
+
   const auth = request.headers.get('Authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   const uid = token ? await verifyIdToken(token, PROJECT_ID, deps.keys, now / 1000).catch(() => null) : null;
@@ -245,7 +275,7 @@ async function route(
     return json(200, { ok: true });
   }
   if ((path === '/cuenta/amigos' || path.startsWith('/cuenta/amigos/')) && request.method === 'POST')
-    return handleFriends(db, uid, path, body, now, json);
+    return handleFriends(db, uid, path, body, now, json, env.BUZON ? deferred(notifier(env.BUZON, db), deps.defer) : undefined);
   if (path === '/cuenta/hechos' && request.method === 'POST') return facts(db, uid, body, now, json, gifts);
   if (path === '/cuenta/compra' && request.method === 'POST') return purchase(db, uid, body, now, json);
   return json(404, { error: 'no existe' });

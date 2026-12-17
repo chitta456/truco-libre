@@ -9,6 +9,10 @@ Un solo Worker atiende dos cosas:
   comprado y el progreso en una base D1. Verifica el token de Firebase en cada pedido, recalcula las monedas con las
   mismas reglas que la app (`src/rewards.ts`), topea lo ganado en partidas a 500 por día y valida cada compra.
   No guarda nombre ni mail: solo el id de usuario de Firebase.
+- **Avisos** (`/cuenta/amigos/avisos`, desde el 17/12/2026, fase A de ESCALA.md): cada jugador con la app abierta
+  tiene un WebSocket con su **buzón**, un Durable Object (clase `Buzon`, `src/buzon.ts`). Cuando alguien lo reta o le
+  pide amistad, el Worker le avisa al buzón y el buzón a la app, al instante. Sin el buzón todo anda igual: la app
+  pregunta cada pocos segundos.
 
 ## Archivos
 
@@ -69,10 +73,37 @@ Sin token también se puede: en el panel, Create application → Start with Hell
 `truco-libre-reportes` → Deploy → Edit code → pegar `worker.js` → Deploy (así se publicó la primera vez). Para
 actualizarlo: Edit code → borrar todo → pegar el `worker.js` nuevo → Deploy.
 
+## Avisos: el Durable Object `Buzon`
+
+Se suma al Worker (el mismo `worker.js`, que exporta la clase `Buzon`). Configuración exacta:
+
+- Binding: tipo **Durable Object namespace**, nombre de variable `BUZON`, clase `Buzon` (del mismo Worker).
+- Migración (una sola vez, la primera subida con el buzón): `{"new_tag": "v1", "new_sqlite_classes": ["Buzon"]}`.
+  Con SQLite, para que ande en el plan gratis. En `wrangler`:
+  ```toml
+  [[durable_objects.bindings]]
+  name = "BUZON"
+  class_name = "Buzon"
+
+  [[migrations]]
+  tag = "v1"
+  new_sqlite_classes = ["Buzon"]
+  ```
+  Por la API (PUT `/accounts/{id}/workers/scripts/{nombre}`, multipart): en la metadata, `main_module: "worker.js"`,
+  los bindings de siempre (`DB`…) más `{"type": "durable_object_namespace", "name": "BUZON", "class_name": "Buzon"}` y
+  `"migrations": {"new_tag": "v1", "new_sqlite_classes": ["Buzon"]}`. Las subidas siguientes, sin migración.
+- `compatibility_date`: el código no depende de ninguna fecha nueva; sirve la que ya tiene el Worker (si hay que
+  poner una, `2026-12-01`).
+- No guarda nada propio: lo que escribe es `perfiles.ws` (conectado) en la base D1 del Worker.
+- Probar: con la web de prueba abierta y sesión iniciada, en las herramientas del navegador → Red → WS tiene que
+  aparecer `avisos` conectado (101), y un reto de otro celular tiene que llegar al instante.
+
 ## Límites (plan gratis)
 
 - Resend: 3000 mails por mes, 100 por día. Sin dominio propio manda desde `onboarding@resend.dev` y solo al mail de
   la cuenta (alcanza: los reportes son para nosotros).
 - Workers: 100 000 pedidos por día.
+- Durable Objects (solo con SQLite): 100 000 pedidos por día y 13 000 GB-s por día. Dormido (hibernación) no cuenta
+  tiempo; los "ping" de la app los contesta Cloudflare solo.
 - D1: 5 GB, 5 millones de filas leídas y 100 000 escritas por día.
 - Con dominio propio: verificarlo en Resend y poner `REPORT_FROM` (`Trucardo <reportes@dominio>`).

@@ -3,13 +3,38 @@ import { ACCOUNTS_URL } from '../account/config';
 import { idToken } from '../account/auth';
 import { createFriendsApi } from '../account/friendsApi';
 import type { GameConfig } from '../engine';
-import { cleanName, parseFriendCode, type ChallengeRules, type Friend, type FriendsState, type IncomingChallenge, type Person } from '../friends';
+import { CHALLENGE_TTL_MS, cleanName, parseFriendCode, type ChallengeRules, type Friend, type FriendsState, type IncomingChallenge, type Person } from '../friends';
 import type { NetApi } from './useNet';
 import type { Match } from './useMatch';
 
 const api = createFriendsApi(ACCOUNTS_URL, idToken);
 
-/** Cada cuánto se pregunta (y se marca "conectado"): en el inicio, jugando, y esperando que acepten un reto. */
+/** WebSocket de avisos (server/src/buzon.ts): el token va como segundo subprotocolo. */
+const NOTICES_URL = ACCOUNTS_URL ? `${ACCOUNTS_URL.replace(/^http/, 'ws')}/amigos/avisos` : '';
+const NOTICE_PROTOCOL = 'trucardo';
+/** El "ping" que mantiene viva la conexión (lo contesta Cloudflare sin despertar al buzón; sin ping en 90 s, se corta). */
+const PING_MS = 30_000;
+/** Sin "pong" en este tiempo, la conexión está muerta aunque el navegador no se haya enterado (cambio de wifi a datos). */
+const PONG_WAIT_MS = 10_000;
+/**
+ * Reintentos si el WebSocket se corta (el último se repite: no se deja de intentar). A cada uno se le suma un tanto al
+ * azar, para que miles de celulares no vuelvan todos en el mismo segundo (por ejemplo, al subir un Worker nuevo).
+ */
+const RETRY_MS = [1_000, 3_000, 10_000, 30_000, 60_000, 120_000];
+/** Recién con la conexión estable este tiempo se vuelve a empezar la lista (si se abre y se corta enseguida, no). */
+const STABLE_MS = 60_000;
+/** Con la app oculta se espera esto antes de cerrar (ir un momento a WhatsApp no reconecta). */
+const HIDDEN_CLOSE_MS = 30_000;
+/**
+ * Con avisos (fase A de ESCALA.md, 17/12/2026) los retos y pedidos llegan solos: se pregunta cada 60 s solo con la
+ * lista de amigos a la vista (quién está conectado) y, si no, cada 5 min por las dudas.
+ */
+const EVERY_PUSH_VIEW_MS = 60_000;
+const EVERY_PUSH_MS = 5 * 60_000;
+/** Esperando que acepten un reto, con avisos: el "aceptó" llega solo; esto es para enterarse si se venció (2 min). */
+const EVERY_PUSH_WAITING_MS = 20_000;
+
+/** Sin avisos (servidor viejo o WebSocket cortado): cada cuánto se pregunta, en el inicio, jugando y esperando un reto. */
 const EVERY_MS = 15_000;
 const EVERY_PLAYING_MS = 60_000;
 const EVERY_WAITING_MS = 3_000;
@@ -69,14 +94,39 @@ export function useFriends(opts: {
   /** La sala que tus amigos pueden mirar: tu partida en red, si deja mirar. */
   const watchCode = net && net.role !== 'watch' && inGame && net.code && netApi.watchers !== null ? net.code : null;
 
-  const live = useRef({ name, inGame, waiting, watchCode, free: someoneFree(state) });
-  live.current = { name, inGame, waiting, watchCode, free: someoneFree(state) };
+  /** WebSocket de avisos abierto. */
+  const [pushOn, setPushOn] = useState(false);
+  /** Cuántas listas de amigos hay a la vista (FriendsPanel). */
+  const viewers = useRef(0);
+  /** Preguntar ya y volver a contar el tiempo (lo arma el efecto de abajo). */
+  const kick = useRef<(force?: boolean) => void>(() => {});
+  const lastAsk = useRef(0);
+  /** Hay avisos (o se están conectando): volver a la app no pregunta, lo hace el WebSocket al abrir. */
+  const pushWanted = useRef(false);
+  /** Número del último pedido de estado y del último aplicado (una respuesta vieja no pisa una nueva). */
+  const asked = useRef(0);
+  const applied = useRef(0);
+  /** Cuándo se vio cada reto que te llegó (se esconde solo a los 2 min, aunque no se vuelva a preguntar). */
+  const seenAt = useRef(new Map<string, number>());
+  const [, setClock] = useState(0);
+  /** Pedidos de estado fallidos seguidos (servidor caído o saturado): se pregunta cada vez menos. */
+  const failures = useRef(0);
+
+  const live = useRef({ name, inGame, waiting, watchCode, free: someoneFree(state), pushOn });
+  live.current = { name, inGame, waiting, watchCode, free: someoneFree(state), pushOn };
 
   async function refresh(): Promise<FriendsState | null> {
     const n = live.current.name;
     if (!n) return null;
+    lastAsk.current = Date.now();
+    const seq = ++asked.current;
     const r = await api.state(n, live.current.inGame, live.current.watchCode);
+    if (seq < applied.current) return null;
+    applied.current = seq;
+    failures.current = r.ok || r.status === 400 || r.status === 401 ? 0 : failures.current + 1;
     if (r.ok) {
+      const t = Date.now();
+      for (const c of r.data.challenges) if (!seenAt.current.has(c.id)) seenAt.current.set(c.id, t);
       setState(r.data);
       setStatus('ok');
       return r.data;
@@ -97,30 +147,198 @@ export function useFriends(opts: {
     setStatus((s) => (s === 'ok' ? s : 'loading'));
     let gen = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const loop = async (g: number) => {
-      if (g !== gen) return;
-      const fresh = document.visibilityState === 'visible' ? await refresh() : null;
-      if (g !== gen) return;
-      const { inGame, waiting } = live.current;
+    const delay = (fresh: FriendsState | null) => Math.max(normal(fresh), failures.current ? Math.min(60_000, 5_000 * 2 ** (failures.current - 1)) : 0);
+    const normal = (fresh: FriendsState | null) => {
+      const { inGame, waiting, pushOn: push } = live.current;
+      if (push) return waiting ? EVERY_PUSH_WAITING_MS : viewers.current > 0 && !inGame ? EVERY_PUSH_VIEW_MS : EVERY_PUSH_MS;
       const free = fresh ? someoneFree(fresh) : live.current.free;
-      timer = setTimeout(() => void loop(g), waiting ? EVERY_WAITING_MS : inGame ? EVERY_PLAYING_MS : free ? EVERY_READY_MS : EVERY_MS);
+      return waiting ? EVERY_WAITING_MS : inGame ? EVERY_PLAYING_MS : free ? EVERY_READY_MS : EVERY_MS;
     };
-    const now = () => {
+    // force: un aviso del servidor (siempre pregunta); si no, no repite si recién preguntó (al volver a la app se
+    // juntan el regreso y el WebSocket que se reabre).
+    const loop = async (g: number, force = true) => {
+      if (g !== gen) return;
+      const ask = document.visibilityState === 'visible' && (force || Date.now() - lastAsk.current > 2_000);
+      const fresh = ask ? await refresh() : null;
+      if (g !== gen) return;
+      timer = setTimeout(() => void loop(g), delay(fresh));
+    };
+    const now = (force = false) => {
       if (document.visibilityState !== 'visible') return;
       clearTimeout(timer);
-      void loop(++gen);
+      void loop(++gen, force);
     };
+    kick.current = now;
     void loop(gen);
-    document.addEventListener('visibilitychange', now);
-    window.addEventListener('online', now);
+    // Al volver a la app con avisos pregunta el WebSocket (al reabrirse o si llegó algo mientras estaba oculta).
+    const onShow = () => {
+      if (!pushWanted.current) now();
+    };
+    const onOnline = () => now();
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('online', onOnline);
     return () => {
       gen = -1;
       clearTimeout(timer);
-      document.removeEventListener('visibilitychange', now);
-      window.removeEventListener('online', now);
+      kick.current = () => {};
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('online', onOnline);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, name, waiting, inGame, watchCode]);
+
+  // Avisos: con la app a la vista y un servidor que los tiene, un WebSocket con el buzón del jugador. Cada aviso
+  // ({"t":"amigos"}) = preguntar el estado. Con la app oculta se cierra a los 30 s (los retos son con la app abierta).
+  const push = !!state?.push && !!NOTICES_URL;
+  useEffect(() => {
+    if (!active || !push || typeof WebSocket === 'undefined') return;
+    pushWanted.current = true;
+    let closed = false;
+    let ws: WebSocket | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let ping: ReturnType<typeof setInterval> | undefined;
+    let pong: ReturnType<typeof setTimeout> | undefined;
+    let stable: ReturnType<typeof setTimeout> | undefined;
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    let slow: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    /** Llegó un aviso con la app oculta: se pregunta al volver. */
+    let missed = false;
+    const visible = () => document.visibilityState === 'visible';
+    const schedule = () => {
+      clearTimeout(retry);
+      if (closed) return;
+      const base = RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)];
+      retry = setTimeout(() => void connect(), base + Math.random() * Math.min(base, 10_000));
+    };
+    const stopTimers = () => {
+      clearInterval(ping);
+      clearTimeout(pong);
+      clearTimeout(stable);
+    };
+    /** Se cortó (o se la da por muerta): sin avisos, pregunta como antes mientras reintenta. */
+    const dropped = (sock: WebSocket) => {
+      if (ws !== sock) return;
+      ws = null;
+      stopTimers();
+      sock.onopen = sock.onmessage = sock.onclose = null;
+      try {
+        sock.close();
+      } catch {
+        // ya estaba cerrada
+      }
+      setPushOn(false);
+      live.current.pushOn = false;
+      kick.current();
+      if (visible()) schedule();
+    };
+    const sendPing = (sock: WebSocket) => {
+      if (sock.readyState !== WebSocket.OPEN) return;
+      sock.send('ping');
+      clearTimeout(pong);
+      pong = setTimeout(() => dropped(sock), PONG_WAIT_MS);
+    };
+    const connect = async () => {
+      if (closed || ws || !visible()) return;
+      const token = await idToken().catch(() => null);
+      if (closed || ws || !visible()) return;
+      if (!token) return schedule();
+      let sock: WebSocket;
+      try {
+        sock = new WebSocket(NOTICES_URL, [NOTICE_PROTOCOL, token]);
+      } catch {
+        return schedule();
+      }
+      ws = sock;
+      sock.onopen = () => {
+        stopTimers();
+        ping = setInterval(() => sendPing(sock), PING_MS);
+        stable = setTimeout(() => (tries = 0), STABLE_MS);
+        missed = false;
+        setPushOn(true);
+        live.current.pushOn = true;
+        // Lo que pasó mientras no había conexión.
+        kick.current(true);
+      };
+      sock.onmessage = (e) => {
+        if (e.data === 'pong') return clearTimeout(pong);
+        if (typeof e.data !== 'string' || !e.data.startsWith('{')) return;
+        if (visible()) kick.current(true);
+        else missed = true;
+      };
+      sock.onclose = () => dropped(sock);
+    };
+    const onVisibility = () => {
+      if (visible()) {
+        clearTimeout(hide);
+        if (ws) {
+          if (missed) kick.current(true);
+          missed = false;
+          sendPing(ws);
+        } else {
+          tries = 0;
+          void connect();
+          // Si no abre enseguida (token o conexión colgados), pregunta igual: al volver no se pregunta por avisos.
+          clearTimeout(slow);
+          slow = setTimeout(() => {
+            if (!ws || ws.readyState !== WebSocket.OPEN) kick.current();
+          }, 5_000);
+        }
+      } else {
+        clearTimeout(retry);
+        clearTimeout(hide);
+        clearTimeout(slow);
+        hide = setTimeout(() => {
+          const sock = ws;
+          if (!sock) return;
+          ws = null;
+          stopTimers();
+          sock.onopen = sock.onmessage = sock.onclose = null;
+          sock.close(1000, 'oculta');
+          setPushOn(false);
+          live.current.pushOn = false;
+        }, HIDDEN_CLOSE_MS);
+      }
+    };
+    // Volvió internet: la conexión vieja puede estar muerta (el ping lo descubre) o hay que abrir una.
+    const onOnline = () => {
+      if (ws) sendPing(ws);
+      else {
+        tries = 0;
+        void connect();
+      }
+    };
+    void connect();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('online', onOnline);
+    return () => {
+      closed = true;
+      pushWanted.current = false;
+      clearTimeout(retry);
+      clearTimeout(hide);
+      clearTimeout(slow);
+      stopTimers();
+      const sock = ws;
+      ws = null;
+      if (sock) {
+        sock.onopen = sock.onmessage = sock.onclose = null;
+        sock.close(1000, 'chau');
+      }
+      setPushOn(false);
+      live.current.pushOn = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [active, push]);
+
+  /** La lista de amigos está a la vista: pregunta ya y, con avisos, cada 60 s (para ver quién está conectado). */
+  function viewing(): () => void {
+    viewers.current++;
+    kick.current();
+    return () => {
+      viewers.current--;
+    };
+  }
 
   // El que reta: cuando la sala ya tiene código, se lo manda al amigo.
   const sending = useRef<string | null>(null);
@@ -232,7 +450,16 @@ export function useFriends(opts: {
   }
 
   /** El reto para mostrar ahora (no en partida ni en una sala). */
-  const incoming = state?.challenges.find((c) => !answered.includes(c.id)) ?? null;
+  const fresh = (c: IncomingChallenge) => Date.now() - (seenAt.current.get(c.id) ?? Date.now()) < CHALLENGE_TTL_MS;
+  const incoming = state?.challenges.find((c) => !answered.includes(c.id) && fresh(c)) ?? null;
+
+  // El reto a la vista se esconde solo cuando se vence (con avisos se pregunta poco y quedaría en pantalla).
+  useEffect(() => {
+    if (!incoming) return;
+    const left = CHALLENGE_TTL_MS - (Date.now() - (seenAt.current.get(incoming.id) ?? Date.now()));
+    const t = setTimeout(() => setClock((n) => n + 1), Math.max(0, left) + 50);
+    return () => clearTimeout(t);
+  }, [incoming]);
 
   /** Retaste y el amigo ya aceptó: está entrando a la sala. */
   const accepted = waiting && !!reto?.id && state?.mine?.id === reto.id && state.mine.status === 'aceptado';
@@ -246,6 +473,9 @@ export function useFriends(opts: {
     dropLink: () => setLink(null),
     incoming,
     accepted,
+    /** Avisos al instante (WebSocket) andando. */
+    pushOn,
+    viewing,
     refresh,
     add,
     search,

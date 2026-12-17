@@ -108,4 +108,6 @@ export interface FriendsState {
   blocked: Person[];
   challenges: IncomingChallenge[];
   mine: OutgoingChallenge | null;
+  /** El servidor tiene avisos por WebSocket (GET /cuenta/amigos/avisos). Los servidores viejos no lo mandan. */
+  push?: boolean;
 }
