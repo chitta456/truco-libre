@@ -135,7 +135,8 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   const took = Date.now() - sentAt;
   const limit = NO_PUSH ? 7000 : 2500;
   check(`reto: a Beto le llega "Ana te reta" solo, en menos de ${limit / 1000} s`, arrived && took < limit, `tardó ${took} ms`);
-  await beto.getByRole('button', { name: 'Aceptar' }).click();
+  // (El cartel: en la lista de amigos también hay un "Aceptar" al lado de Ana.)
+  await beto.locator('.challenge-notice').getByRole('button', { name: 'Aceptar' }).click();
   await ana.locator('.game').waitFor({ timeout: 20000 });
   await beto.locator('.game').waitFor({ timeout: 20000 });
   check('reto: empieza la partida para los dos', true);
@@ -177,6 +178,26 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   check('rechazo: llega el reto', await until(beto, async () => (await beto.getByText('Ana te reta').count()) > 0));
   await beto.getByRole('button', { name: 'No, gracias' }).click();
   check('rechazo: Ana vuelve con el aviso', await until(ana, async () => (await ana.getByText('Beto no aceptó el reto.').count()) > 0));
+
+  // Si ya te retó, no se lo puede retar (0.1.1, Adriano: "como en clash Royale, que bloquea ese botón, sino se
+  // superponen las notificaciones"): en la lista dice "te reta" y "Aceptar", y la hoja muestra su reto.
+  const anaRow = ana.locator('.friend-list li', { hasText: 'Beto' });
+  await until(ana, async () => (await ana.locator('.challenge-wait').count()) === 0 && (await anaRow.locator('.dot.on').count()) > 0);
+  await anaRow.getByRole('button', { name: 'Retar' }).click();
+  await ana.getByRole('button', { name: /^Retar a / }).click();
+  await until(beto, async () => (await beto.locator('.challenge-notice').count()) > 0);
+  await beto.locator('.modal.update-modal').click({ position: { x: 5, y: 5 } }); // tocar afuera: lo deja para después
+  const row = beto.locator('.friend-list li', { hasText: 'Ana' });
+  check(
+    'ya te retó: Beto ve "te reta" y "Aceptar" al lado de Ana, sin "Retar"',
+    await until(beto, async () => (await row.getByText('te reta').count()) > 0 && (await row.getByRole('button', { name: 'Aceptar' }).count()) === 1 && (await row.getByRole('button', { name: 'Retar' }).count()) === 0),
+  );
+  await row.locator('.friend-main').click();
+  const sheet = beto.getByRole('dialog', { name: 'Ana' });
+  check('ya te retó: la hoja muestra su reto y no deja retarla', (await sheet.getByText('te está retando').count()) > 0 && (await sheet.getByRole('button', { name: /^Retar a / }).count()) === 0);
+  await sheet.getByRole('button', { name: 'No, gracias' }).click();
+  check('ya te retó: al rechazarlo Ana sale de la espera', await until(ana, async () => (await ana.locator('.challenge-wait').count()) === 0));
+  check('ya te retó: después Beto puede retarla', await until(beto, async () => (await row.getByRole('button', { name: 'Retar' }).count()) === 1));
 
   // Bloquear.
   await beto.locator('.friend-list li', { hasText: 'Ana' }).locator('.friend-main').click();

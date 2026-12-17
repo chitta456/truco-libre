@@ -171,6 +171,25 @@
   margin: 4px 0 0;
 }
 
+/* "X te está retando" en la hoja del amigo (en lugar de Retar). */
+.friend-challenged {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.friend-challenged p {
+  margin: 0;
+}
+
+.friend-challenged .update-later {
+  margin-top: 0;
+}
+
 .friend-sheet-actions {
   display: flex;
   justify-content: space-between;

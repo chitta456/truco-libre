@@ -983,6 +983,7 @@ function parseCode(input) {
 *   /cuenta/amigos/borrar       { code }        borra la amistad o el pedido que mandaste
 *   /cuenta/amigos/bloquear     { code }        y desbloquear { code }
 *   /cuenta/amigos/retar        { code, room, points, flor } -> { id }
+*     (409 si el otro ya te retó y su reto sigue pendiente: se acepta el suyo)
 *   /cuenta/amigos/reto         { id, action: 'aceptar' | 'rechazar' | 'cancelar' } -> { room? }
 *   /cuenta/amigos/resultado    { id, n, won }  la partida n de ese reto (revanchas: 2, 3…)
 */
@@ -1257,9 +1258,13 @@ async function handleFriends(db, uid, path, body, now, json, notify) {
 				error: "muchos retos",
 				message: "Esperá un minuto para retar de nuevo."
 			});
-			await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE de = ? AND estado = 'pendiente'").bind(uid).run();
 			const id = newId();
-			await db.prepare("INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?)").bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now).run();
+			if (!(await db.prepare(`INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) SELECT ?, ?, ?, ?, ?, ?, 'pendiente', ?
+           WHERE NOT EXISTS (SELECT 1 FROM retos WHERE de = ? AND para = ? AND estado = 'pendiente' AND creado >= ?)`).bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now, other.uid, uid, now - 12e4).run()).meta.changes) return json(409, {
+				error: "te retó",
+				message: `${other.nombre} ya te está retando: aceptá su reto.`
+			});
+			await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE de = ? AND estado = 'pendiente' AND rowid < (SELECT rowid FROM retos WHERE id = ?)").bind(uid, id).run();
 			await tell(other.uid, other.ws);
 			return json(200, { id });
 		}

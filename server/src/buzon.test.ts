@@ -100,7 +100,8 @@ describe('avisos por WebSocket (buzón)', () => {
     const ana = (await t.connect('ana')).socket!;
     const before = t.fake.requests.length;
     // Beto no está conectado por WebSocket: Ana lo reta y su buzón no se toca.
-    await t.call('ana', '/amigos/retar', { code: t.beto, room: 'ABCDE', points: 15, flor: false });
+    const first = (await t.call('ana', '/amigos/retar', { code: t.beto, room: 'ABCDE', points: 15, flor: false })).data.id;
+    await t.call('ana', '/amigos/reto', { id: first, action: 'cancelar' });
     expect(t.fake.requests.length).toBe(before);
     const beto = (await t.connect('beto')).socket!;
     const r = await t.call('beto', '/amigos/retar', { code: t.ana, room: 'FGHJK', points: 30, flor: true });

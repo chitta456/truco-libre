@@ -84,6 +84,8 @@ export function useFriends(opts: {
   const [link, setLink] = useState<string | null>(opts.link);
   /** Retos que ya contestaste (no se vuelven a mostrar mientras el servidor se entera). */
   const [answered, setAnswered] = useState<string[]>([]);
+  /** Retos cuyo cartel cerraste (siguen pendientes: en la lista de amigos dice "Aceptar" hasta que se vencen). */
+  const [later, setLater] = useState<string[]>([]);
 
   const net = m.net;
   const inGame = !!m.game || !!m.team;
@@ -349,6 +351,7 @@ export function useFriends(opts: {
     const rules: ChallengeRules = { points: net.config.target === 30 ? 30 : 15, flor: !!net.config.flor };
     const friend = net.reto.name;
     void api.challenge(net.reto.code, net.code, rules).then((r) => {
+      // (Si fue porque el amigo ya te retó, 409: al cerrarse la sala se pregunta el estado y aparece su cartel.)
       if (!r.ok) return netApi.leave(r.message ?? `No se pudo mandar el reto a ${friend}. Probá de nuevo.`);
       m.updateNet((x) => (x.role === 'host' && x.reto && x.code === net.code ? { ...x, reto: { ...x.reto, id: r.data.id } } : x));
       void refresh();
@@ -416,7 +419,7 @@ export function useFriends(opts: {
   }
 
   function challenge(friend: Person, rules: ChallengeRules) {
-    if (!name || !opts.canGoOnline()) return;
+    if (!name || !opts.canGoOnline() || challengeFrom(friend.code)) return;
     const config: GameConfig = {
       playerNames: [name, friend.name],
       ai: null,
@@ -451,15 +454,21 @@ export function useFriends(opts: {
 
   /** El reto para mostrar ahora (no en partida ni en una sala). */
   const fresh = (c: IncomingChallenge) => Date.now() - (seenAt.current.get(c.id) ?? Date.now()) < CHALLENGE_TTL_MS;
-  const incoming = state?.challenges.find((c) => !answered.includes(c.id) && fresh(c)) ?? null;
+  /** Retos que te hicieron, sin contestar y sin vencer. */
+  const pendingIn = state?.challenges.filter((c) => !answered.includes(c.id) && fresh(c)) ?? [];
+  const incoming = pendingIn.find((c) => !later.includes(c.id)) ?? null;
+  /** El reto pendiente de ese amigo: mientras está, no se lo puede retar (0.1.1, como Clash Royale: se acepta el suyo). */
+  const challengeFrom = (code: string) => pendingIn.find((c) => c.code === code) ?? null;
 
-  // El reto a la vista se esconde solo cuando se vence (con avisos se pregunta poco y quedaría en pantalla).
+  // Un reto se esconde solo cuando se vence (con avisos se pregunta poco y quedaría en pantalla).
+  const pendingKey = pendingIn.map((c) => c.id).join();
   useEffect(() => {
-    if (!incoming) return;
-    const left = CHALLENGE_TTL_MS - (Date.now() - (seenAt.current.get(incoming.id) ?? Date.now()));
+    if (!pendingIn.length) return;
+    const left = Math.min(...pendingIn.map((c) => CHALLENGE_TTL_MS - (Date.now() - (seenAt.current.get(c.id) ?? Date.now()))));
     const t = setTimeout(() => setClock((n) => n + 1), Math.max(0, left) + 50);
     return () => clearTimeout(t);
-  }, [incoming]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey]);
 
   /** Retaste y el amigo ya aceptó: está entrando a la sala. */
   const accepted = waiting && !!reto?.id && state?.mine?.id === reto.id && state.mine.status === 'aceptado';
@@ -472,6 +481,7 @@ export function useFriends(opts: {
     link,
     dropLink: () => setLink(null),
     incoming,
+    challengeFrom,
     accepted,
     /** Avisos al instante (WebSocket) andando. */
     pushOn,
@@ -487,8 +497,8 @@ export function useFriends(opts: {
     watch,
     accept,
     reject,
-    /** Tocar afuera / atrás: no se vuelve a mostrar (se vence solo). */
-    later: (c: IncomingChallenge) => setAnswered((a) => [...a, c.id]),
+    /** Tocar afuera / atrás: el cartel no se vuelve a mostrar (en la lista sigue "Aceptar" hasta que se vence). */
+    later: (c: IncomingChallenge) => setLater((a) => [...a, c.id]),
   };
 }
 

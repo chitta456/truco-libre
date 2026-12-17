@@ -87,29 +87,43 @@ export function FriendsPanel({
             <p className="field-hint">Todavía no tenés amigos acá. Pasales tu código o buscalos por nombre.</p>
           ) : (
             <ul className="friend-list">
-              {s.friends.map((x) => (
-                <li key={x.code}>
-                  <button type="button" className="friend-main" onClick={() => setOpen(x)}>
-                    <i className={`dot ${x.playing ? 'busy' : x.online ? 'on' : ''}`} aria-hidden="true" />
-                    <span className="friend-name">{x.name}</span>
-                    <small>{x.playing ? 'jugando' : x.online ? 'conectado' : ''}</small>
-                    {(x.won > 0 || x.lost > 0) && (
-                      <span className="friend-score" aria-label={`Ganaste ${x.won}, perdiste ${x.lost}`}>
-                        {x.won}–{x.lost}
-                      </span>
+              {s.friends.map((x) => {
+                const reto = f.challengeFrom(x.code);
+                return (
+                  <li key={x.code}>
+                    <button type="button" className="friend-main" onClick={() => setOpen(x)}>
+                      <i className={`dot ${x.playing ? 'busy' : x.online ? 'on' : ''}`} aria-hidden="true" />
+                      <span className="friend-name">{x.name}</span>
+                      <small>{reto ? 'te reta' : x.playing ? 'jugando' : x.online ? 'conectado' : ''}</small>
+                      {(x.won > 0 || x.lost > 0) && (
+                        <span className="friend-score" aria-label={`Ganaste ${x.won}, perdiste ${x.lost}`}>
+                          {x.won}–{x.lost}
+                        </span>
+                      )}
+                    </button>
+                    {/* Si ya te retó, no se lo puede retar: se acepta su reto (0.1.1; si no, los avisos se pisan). */}
+                    {reto ? (
+                      <button
+                        type="button"
+                        className="btn btn-yes friend-go"
+                        aria-label={`Aceptar el reto de ${x.name}`}
+                        disabled={f.busy}
+                        onClick={() => void f.accept(reto)}
+                      >
+                        Aceptar
+                      </button>
+                    ) : x.watch ? (
+                      <button type="button" className="btn friend-go friend-watch" onClick={() => f.watch(x)}>
+                        👀 Mirar
+                      </button>
+                    ) : (
+                      <button type="button" className="btn btn-truco friend-go" onClick={() => setOpen(x)}>
+                        Retar
+                      </button>
                     )}
-                  </button>
-                  {x.watch ? (
-                    <button type="button" className="btn friend-go friend-watch" onClick={() => f.watch(x)}>
-                      👀 Mirar
-                    </button>
-                  ) : (
-                    <button type="button" className="btn btn-truco friend-go" onClick={() => setOpen(x)}>
-                      Retar
-                    </button>
-                  )}
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {s.sent.length > 0 && <p className="field-hint">Esperando que acepten: {s.sent.map((p) => p.name).join(', ')}.</p>}
@@ -257,6 +271,7 @@ function MyCode({ code }: { code: string }) {
 function FriendSheet({ friend, f, defaults, onClose }: { friend: Friend; f: FriendsApiHook; defaults: ChallengeRules; onClose: () => void }) {
   const [rules, setRules] = useState<ChallengeRules>(defaults);
   const free = friend.online && !friend.playing;
+  const reto = f.challengeFrom(friend.code);
   return (
     <div className="sheet-backdrop over-tabbar" onClick={onClose}>
       <div className="sheet friend-sheet" role="dialog" aria-label={friend.name} onClick={(e) => e.stopPropagation()}>
@@ -267,20 +282,52 @@ function FriendSheet({ friend, f, defaults, onClose }: { friend: Friend; f: Frie
           {friend.playing ? 'Está jugando una partida.' : friend.online ? 'Está conectado.' : 'No está conectado ahora.'} Entre ustedes:
           ganaste {friend.won} y perdiste {friend.lost}.
         </p>
-        <Chips options={POINTS} value={rules.points} onChange={(points) => setRules({ ...rules, points })} />
-        <Switch title="Con flor" text="" on={rules.flor} onChange={(flor) => setRules({ ...rules, flor })} />
-        <button
-          type="button"
-          className="primary big gold-btn"
-          disabled={!free}
-          onClick={() => {
-            onClose();
-            f.challenge(friend, rules);
-          }}
-        >
-          Retar {rulesText(rules)}
-        </button>
-        {!free && <p className="field-hint">Para retarlo tiene que tener Trucardo abierto y no estar jugando.</p>}
+        {reto ? (
+          // Ya te retó: no se lo puede retar (0.1.1), se contesta su reto.
+          <div className="friend-challenged" role="group" aria-label={`Reto de ${friend.name}`}>
+            <p>
+              <b>{friend.name}</b> te está retando: truco 1 contra 1, {rulesText(reto)}.
+            </p>
+            <button
+              type="button"
+              className="primary big gold-btn"
+              disabled={f.busy}
+              onClick={() => {
+                onClose();
+                void f.accept(reto);
+              }}
+            >
+              Aceptar su reto
+            </button>
+            <button
+              type="button"
+              className="update-later"
+              onClick={() => {
+                onClose();
+                f.reject(reto);
+              }}
+            >
+              No, gracias
+            </button>
+          </div>
+        ) : (
+          <>
+            <Chips options={POINTS} value={rules.points} onChange={(points) => setRules({ ...rules, points })} />
+            <Switch title="Con flor" text="" on={rules.flor} onChange={(flor) => setRules({ ...rules, flor })} />
+            <button
+              type="button"
+              className="primary big gold-btn"
+              disabled={!free}
+              onClick={() => {
+                onClose();
+                f.challenge(friend, rules);
+              }}
+            >
+              Retar {rulesText(rules)}
+            </button>
+            {!free && <p className="field-hint">Para retarlo tiene que tener Trucardo abierto y no estar jugando.</p>}
+          </>
+        )}
         {friend.watch && (
           <button
             type="button"

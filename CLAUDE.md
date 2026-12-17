@@ -358,6 +358,15 @@ Diseño de cartas básico al principio.
   espera más tras errores, el reto se esconde a los 2 min de visto. 2ª pasada: APRUEBO. Falta probar en
   trucardo-prueba (101 + subprotocolo por el Worker, pong de la auto-respuesta, modo avión 3 min, salir y volver,
   duración GB-s del DO en métricas) antes de pasar a main.
+  Si ya te retó, no se lo puede retar (0.1.1, Adriano 17/12/2026: "como en clash Royale, que bloquea ese botón,
+  sino se superponen las notificaciones"): useFriends.challengeFrom(code) = su reto pendiente (aunque hayas cerrado el
+  cartel: `later` va aparte de `answered`); en la lista dice "te reta" + "Aceptar" en vez de "Retar" y la hoja muestra
+  "X te está retando" (Aceptar su reto / No, gracias). Servidor: /retar inserta con INSERT…SELECT…WHERE NOT EXISTS (una
+  sola sentencia: si se retan a la vez entra uno) y si el otro ya te retó da 409 "X ya te está retando: aceptá su
+  reto." (el que retó ve el mensaje al cerrarse la sala); el reto anterior se cancela recién después de insertar
+  (rowid menor que el nuevo: si la misma cuenta reta dos veces a la vez, queda el último). Revisión aparte
+  (subagente, 17/12/2026): APRUEBO; sus menores ya aplicados. worker.js de dev con esto: sha256 1e5f35b6…b1e7
+  (incluye la fase A; ninguno de los dos subido todavía a trucardo-prueba).
 - Servidor de prueba (15/12/2026, Adriano: "Servidor de prueba"; lo publicado no se toca hasta lanzar): Worker aparte
   `trucardo-prueba` con su propia base D1 `trucardo-prueba`, en https://api-prueba.trucardo.com.ar (route + DNS AAAA
   `api-prueba` → 100:: con proxy, como api). Pasos en server/README.md. La web de prueba (pages-prueba.yml, en main)
@@ -439,6 +448,11 @@ Diseño de cartas básico al principio.
   pozo) son simples y se "aplanan" con @container si el lugar es bajo. prefs.ts: 'truco-libre/v1/prefs'
   {confirmPlay: true, poolOrder: 'palo', cardStyle: 'dibujado', deckView: 'boton'} (Ajustes > Aspecto, con vista
   previa). deckView 'boton' = botón "Mazo N" que abre una hoja; 'visible' = siempre abajo de la mano.
+- Doble toque (0.1.1, Adriano 17/12/2026 en su iPhone 11: "al tocar 2 veces en la carta para tirarla, lo sentía
+  lento"): base.css pone `touch-action: manipulation` a todo (sin "doble toque = zoom" de iOS, que se comía o demoraba
+  el segundo toque; pellizcar para agrandar sigue andando) y .card-hand.chosen crece desde abajo (scale 1.08,
+  transform-origin abajo; antes subía 10 px y un toque en el borde de abajo no la tomaba). Medido en Chromium: del 2º toque a la carta en la mesa
+  ~35 ms: la app no estaba trabada. Sin iPhone acá: lo confirma él en la web de prueba.
 - `src/audio/`: todo sintetizado (sin archivos): synth.ts (cuerda Karplus-Strong, golpe de carta), music.ts (milonga
   generativa), voice.ts (speechSynthesis del dispositivo), events.ts (eventsBetween(prev, next) -> eventos de sonido),
   manager.ts (singleton `audio`; arranca con el primer toque por regla del navegador). Ajustes en localStorage

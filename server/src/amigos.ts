@@ -13,6 +13,7 @@
  *   /cuenta/amigos/borrar       { code }        borra la amistad o el pedido que mandaste
  *   /cuenta/amigos/bloquear     { code }        y desbloquear { code }
  *   /cuenta/amigos/retar        { code, room, points, flor } -> { id }
+ *     (409 si el otro ya te retó y su reto sigue pendiente: se acepta el suyo)
  *   /cuenta/amigos/reto         { id, action: 'aceptar' | 'rechazar' | 'cancelar' } -> { room? }
  *   /cuenta/amigos/resultado    { id, n, won }  la partida n de ese reto (revanchas: 2, 3…)
  */
@@ -366,12 +367,22 @@ export async function handleFriends(
       if (f?.estado !== 'amigos' || (await blockedEither(db, uid, other.uid))) return json(403, { error: 'no son amigos' });
       const recent = await db.prepare('SELECT COUNT(*) AS c FROM retos WHERE de = ? AND creado >= ?').bind(uid, now - 60_000).first<{ c: number }>();
       if (Number(recent?.c ?? 0) >= MAX_CHALLENGES_PER_MIN) return json(429, { error: 'muchos retos', message: 'Esperá un minuto para retar de nuevo.' });
-      // Un reto por vez: el anterior que no contestaron se cancela.
-      await db.prepare("UPDATE retos SET estado = 'cancelado' WHERE de = ? AND estado = 'pendiente'").bind(uid).run();
+      // Si el otro ya te retó, no se lo puede retar (0.1.1: los dos avisos se pisaban): se acepta el suyo. En una sola
+      // sentencia, así si los dos retan a la vez entra uno solo.
       const id = newId();
+      const added = await db
+        .prepare(
+          `INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) SELECT ?, ?, ?, ?, ?, ?, 'pendiente', ?
+           WHERE NOT EXISTS (SELECT 1 FROM retos WHERE de = ? AND para = ? AND estado = 'pendiente' AND creado >= ?)`,
+        )
+        .bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now, other.uid, uid, now - CHALLENGE_TTL_MS)
+        .run();
+      if (!added.meta.changes) return json(409, { error: 'te retó', message: `${other.nombre} ya te está retando: aceptá su reto.` });
+      // Un reto por vez: los anteriores que no contestaron se cancelan (si la misma cuenta reta dos veces a la vez, queda
+      // el último; con "id <> ?" se cancelaban los dos).
       await db
-        .prepare("INSERT INTO retos (id, de, para, sala, puntos, flor, estado, creado) VALUES (?, ?, ?, ?, ?, ?, 'pendiente', ?)")
-        .bind(id, uid, other.uid, room, rules.points, rules.flor ? 1 : 0, now)
+        .prepare("UPDATE retos SET estado = 'cancelado' WHERE de = ? AND estado = 'pendiente' AND rowid < (SELECT rowid FROM retos WHERE id = ?)")
+        .bind(uid, id)
         .run();
       await tell(other.uid, other.ws);
       return json(200, { id });

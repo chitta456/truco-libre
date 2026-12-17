@@ -182,6 +182,31 @@ describe('amigos', () => {
     expect((await state('beto', 'Beto')).challenges).toEqual([]);
   });
 
+  it('si el otro ya te retó, no se lo puede retar hasta que se conteste o se venza (0.1.1)', async () => {
+    const { call, state, tick, ana, beto } = await friends();
+    // Ana tenía un reto viejo a Caro sin contestar: sigue en pie si el de Beto no sale.
+    const caro = (await state('caro', 'Caro')).me.code;
+    await call('caro', '/amigos/pedir', { code: ana });
+    await call('ana', '/amigos/responder', { code: caro, accept: true });
+    const aCaro = (await call('ana', '/amigos/retar', { code: caro, room: 'ABCDE', points: 15, flor: false })).data.id;
+    const id = (await call('beto', '/amigos/retar', { code: ana, room: 'ABCDF', points: 15, flor: false })).data.id;
+    const r = await call('ana', '/amigos/retar', { code: beto, room: 'ABCDG', points: 30, flor: false });
+    expect(r.status).toBe(409);
+    expect(r.data.message).toBe('Beto ya te está retando: aceptá su reto.');
+    expect((await state('beto', 'Beto')).challenges).toEqual([]);
+    expect((await state('caro', 'Caro')).challenges.map((c) => c.id)).toEqual([aCaro]);
+    expect((await state('ana', 'Ana')).challenges.map((c) => c.id)).toEqual([id]);
+    // Lo rechaza: ahora sí.
+    await call('ana', '/amigos/reto', { id, action: 'rechazar' });
+    expect((await call('ana', '/amigos/retar', { code: beto, room: 'ABCDG', points: 30, flor: false })).status).toBe(200);
+    // Y al revés, vencido también.
+    const ida = (await state('ana', 'Ana')).mine!.id;
+    await call('ana', '/amigos/reto', { id: ida, action: 'cancelar' });
+    await call('beto', '/amigos/retar', { code: ana, room: 'ABCDH', points: 15, flor: false });
+    tick(CHALLENGE_TTL_MS + 1);
+    expect((await call('ana', '/amigos/retar', { code: beto, room: 'ABCDJ', points: 15, flor: false })).status).toBe(200);
+  });
+
   it('no más de 5 retos por minuto', async () => {
     const { call, tick, beto } = await friends();
     for (let i = 0; i < 5; i++) expect((await call('ana', '/amigos/retar', { code: beto, room: 'ABCDE', points: 15, flor: false })).status).toBe(200);

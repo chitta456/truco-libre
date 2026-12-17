@@ -42,6 +42,14 @@ html {
   background: var(--wood-dark);
 }
 
+/* Sin "doble toque = zoom" (iPhone, 0.1.1: tocar dos veces la carta para tirarla se sentía lento: el segundo toque
+   lo agarraba el gesto de zoom). Se sigue pudiendo pellizcar para agrandar y deslizar. touch-action no se hereda. */
+*,
+*::before,
+*::after {
+  touch-action: manipulation;
+}
+
 body {
   margin: 0;
   min-height: 100vh;

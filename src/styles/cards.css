@@ -155,9 +155,11 @@
   box-shadow: 0 0 0 2.5px var(--gold), 0 4px 12px rgba(0, 0, 0, 0.4);
 }
 
+/* Crece desde abajo (sin correrse para arriba): el segundo toque para tirarla cae siempre adentro de la carta. */
 .card-hand.chosen,
 .card-hand.chosen:hover {
-  transform: translateY(-10px) scale(1.05);
+  transform: scale(1.08);
+  transform-origin: 50% 100%;
   box-shadow: 0 0 0 3px #1c1917, 0 0 0 6px var(--gold), 0 12px 20px rgba(0, 0, 0, 0.45);
 }
 

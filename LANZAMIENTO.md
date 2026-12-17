@@ -149,6 +149,14 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       Antes de lanzarla: subir el worker.js nuevo (perfiles.sala) también a trucardo-prueba para probar "Mirar"
       desde amigos; privacidad.html de dev ya lo explica.
       NO hacer: chat de voz ni sección de curiosidades/historia del truco.
+- [x] Lo que Adriano vio probando la de prueba en su iPhone 11 (17/12/2026; hecho en dev):
+      - "al tocar 2 veces en la carta para tirarla, lo sentía lento": sin el "doble toque = zoom" de iOS
+        (touch-action en toda la app) y la carta elegida crece sin correrse, así el segundo toque cae adentro.
+        En Chromium la app tarda ~35 ms del 2º toque a la mesa: era el gesto del iPhone. Falta que lo confirme él.
+      - Retos que se pisaban: si un amigo ya te retó, no se lo puede retar (en la lista "te reta" + "Aceptar"; en su
+        hoja, su reto). El servidor también lo frena (409) por si los dos retan a la vez.
+      Probar en el iPhone: tirar cartas con dos toques rápidos, y que en los campos de texto (nombre, búsqueda)
+      se pueda seguir eligiendo una palabra con doble toque.
 
 ## Versiones lanzadas
 
