@@ -2,7 +2,7 @@
 
 Objetivo: Trucardo como app en Android, iOS y PC. Orden: **Android primero** (USD 25 una sola vez), iOS cuando
 haya jugadores (USD 99 por año), PC/Steam al final. Arranca **100% gratis, sin pagos ni publicidad**; la
-monetización viene después y nunca toca la jugabilidad (ver "Ideas de monetización" en CLAUDE.md).
+monetización viene después y nunca toca la jugabilidad (ver "Ideas de monetización" en docs/HISTORIA.md; las reglas vigentes, en CLAUDE.md).
 
 Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de cada paso).
 

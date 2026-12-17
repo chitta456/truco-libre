@@ -84,7 +84,8 @@ solo.
 | `PUBLICACION.md` | El plan para publicar, con casillas de lo hecho y lo que falta |
 | `LANZAMIENTO.md` | La regla de lanzamiento (web y app el mismo día, del mismo código) y la lista de pruebas antes de cada versión |
 | `PASES.md` | Cómo se arma una temporada del pase |
-| `CLAUDE.md` | Mis notas del proyecto (decisiones, cómo funciona cada parte) |
+| `CLAUDE.md` | Mis notas del proyecto: lo vigente (qué sigue, reglas, decisiones) |
+| `docs/HISTORIA.md` | El detalle de cómo se hizo cada parte (lo abro solo cuando hace falta) |
 
 Los archivos que terminan en `.test.ts` son **pruebas**: juegan miles de situaciones para confirmar que nada se rompió.
 
