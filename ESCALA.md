@@ -1,6 +1,7 @@
 # Escala: pasar el multijugador a avisos del servidor (evaluación 17/12/2026)
 
-Solo evaluación y plan. No hay nada implementado. Adriano decide.
+Evaluación del 17/12/2026. Adriano aprobó la fase A ese mismo día ("Si"): **hecha en `dev`** (ver "Estado" al final),
+sin lanzar.
 Los números de costo son **estimaciones**: los precios salen de la documentación de Cloudflare (dic 2026),
 el uso por jugador es una suposición explicada en cada caso.
 
@@ -42,10 +43,17 @@ Por jugador y por hora: ~30 pedidos al Worker y ~150 consultas a D1 (hoy: ~400�
 
 | | Hoy (preguntar cada tanto) | Con avisos (WebSocket) |
 |---|---|---|
-| Tiempo que tarda en llegar un reto | 3–15 s | menos de 1 s |
-| 1.000 a la vez, plan gratis | se acaba en minutos | se pasa del límite diario de pedidos |
-| 1.000 a la vez, plan pago | ~$25–40/mes | ~$5/mes (lo incluido alcanza) |
-| 10.000 a la vez, plan pago | ~$350–550/mes y D1 saturada | ~$20–25/mes |
+| Tiempo que tarda en llegar un reto | 3–15 s | menos de 1 s (medido: 0,4 s) |
+| 1.000 a la vez, plan gratis | se acaba en minutos | se acaba en ~2 h por día |
+| 1.000 a la vez, plan pago | ~$25–40/mes | ~$5–6/mes |
+| 10.000 a la vez, plan pago | ~$350–550/mes y D1 saturada | ~$20/mes solo amigos; **~$35–40/mes** con todo |
+
+Corrección de la revisión aparte (17/12/2026): la primera cuenta (~$20–25 con 10.000) era **solo de amigos**. Jugando,
+la app también manda lo ganado en cada mano (`/cuenta/hechos`, ~40–90 pedidos por hora; lo hace también la 50) y el
+buzón se revisa cada 10 min. Con eso, ~50 pedidos al Worker por hora por jugador (mitad amigos, mitad hechos):
+**~$35–40/mes con 10.000 a la vez 6 h por día** (~$150 si fuera 24 h). D1 queda en ~570 consultas por segundo con
+10.000, la mitad de su techo. Mejora pendiente (versión futura, la 50 seguiría igual): mandar los hechos por partida o
+cada 2–3 min en vez de por mano.
 
 ### Compatibilidad con la 50
 
@@ -60,6 +68,17 @@ El HTTP de Amigos queda como respaldo lento (60 s) por si el WebSocket no conect
 | A | Buzón por usuario + WebSocket. Retos y solicitudes al instante. Incluye adaptar la prueba automática de Amigos. | 2–3 días | sin problema (Amigos es nuevo) |
 | B | Servidor de encuentro propio (en un Durable Object) en vez de 0.peerjs.com, y TURN de Cloudflare (1.000 GB/mes gratis, después $0.05/GB; una partida de truco son unos KB). Arregla "no se puede conectar con datos móviles" y deja de depender de un servidor ajeno. | 2–3 días | rompe salas con la 50: subir NET_VERSION; la 50 muestra el cartel de actualizar |
 | C | La partida corre en el servidor (un Durable Object por sala; el motor ya es TypeScript puro). Nadie puede ver las cartas del rival, se puede reconectar, anda en cualquier red. Necesario para ranking. Extra estimado: del orden de $10/mes con 10.000 jugando. | 1–2 semanas | igual que B |
+
+## Estado (17/12/2026)
+
+- **Fase A hecha en `dev`** (commit 501168b): `server/src/buzon.ts` (clase `Buzon`), `GET /cuenta/amigos/avisos`,
+  `src/app/useFriends.ts`. Medido en la prueba de punta a punta: el reto llega en 0,4 s (antes 2,7 s) y 3 personas con
+  la lista de amigos abierta hacen 0 pedidos en 12 s (antes ~9); si se corta la conexión, se reconecta sola.
+- Revisión aparte: primera pasada NO APRUEBO (arreglado), segunda APRUEBO.
+- Al subir un Worker nuevo se reinician todos los buzones y los celulares se reconectan: por eso los reintentos llevan
+  un tanto al azar (no vuelven todos en el mismo segundo).
+- Falta probar en el servidor de prueba (solo con Cloudflare de verdad): que conecte, los "pong", modo avión 3 min,
+  salir y volver a la app, y que el buzón dormido no cobre tiempo (métricas del Durable Object).
 
 ## Decisiones para Adriano
 
