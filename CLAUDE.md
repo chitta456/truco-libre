@@ -35,6 +35,14 @@ prueba + AAB); `main` = lo lanzado (trucardo.com.ar) y solo avanza el día del l
 directo solo documentos o configuración de GitHub. Anotar cada versión lanzada en la tabla de LANZAMIENTO.md. Pedido
 en el mismo mensaje: cartel tipo Clash Royale "actualizá la app" para lo online cuando la versión nueva no sea
 compatible.
+REVISIÓN APARTE (17/12/2026, Adriano: "Si, agrégalo. Y que revise tambien la eficiencia. Porque si yo no preguntaba
+como se enviaban los datos iba a haber un problema de escalabilidad a futuro"): antes de pasar algo de `dev` a `main`,
+un revisor que NO escribió ese código (revisión de código de Claude Code o un subagente revisor) lo controla contra
+LANZAMIENTO.md, la compatibilidad con la versión de Play y la web, y la EFICIENCIA/escala (cómo viajan los datos,
+pedidos al servidor y lecturas/escrituras de D1 por jugador por hora, qué pasa con 1.000 y 10.000 a la vez). Si no
+lo aprueba, no sale. Lista en LANZAMIENTO.md "Revisión aparte". Además, al diseñar algo que use el servidor, hacer
+esa cuenta en el momento y avisarle a Adriano si no escala (el sondeo cada 4 s de los retos salió solo porque él
+preguntó).
 
 ## Decisiones clave (cerradas)
 - Bazas como truco normal (sale el ganador). Sin flor.
