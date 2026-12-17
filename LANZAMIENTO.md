@@ -14,10 +14,25 @@
    anterior. Ojo: Play actualiza los celulares de a poco (horas o días, y hay quien tiene las actualizaciones
    automáticas apagadas), así que durante un tiempo conviven la versión nueva y la anterior. Por eso la nueva tiene
    que aceptar a la anterior (o la app tiene que avisar "actualizá" antes de que algo falle).
+5. **Revisión aparte antes de pasar a producción** (Adriano, 17/12/2026: "Si, agrégalo. Y que revise tambien la
+   eficiencia. Porque si yo no preguntaba como se enviaban los datos iba a haber un problema de escalabilidad a
+   futuro"). Antes de que un cambio pase de `dev` a `main`, lo controla un revisor que **no escribió ese código**
+   (la revisión de código de Claude Code o un subagente revisor), contra la lista de abajo "Revisión aparte".
+   **Si no la aprueba, no sale.**
 
 ## Lista de pruebas antes de lanzar
 
 Todo con el commit que se va a lanzar.
+
+**Revisión aparte** (regla 5; la hace alguien que no escribió el código, sobre todo lo que cambió desde el último
+lanzamiento; el resultado se anota en "Versiones lanzadas"):
+- [ ] Las reglas de este archivo (mismo commit web y app, Play aprobado, lista completa).
+- [ ] Compatibilidad con la versión que está en Play (hoy la 50) y con la web: red (`NET_VERSION`), servidor
+      (`worker.js` acepta lo que mandan las dos), guardado.
+- [ ] **Eficiencia y escala**: cómo viajan los datos (¿la app pregunta cada tanto o le avisan?), cuántos pedidos al
+      servidor y cuántas lecturas y escrituras de D1 genera cada jugador por hora, y qué pasa con 1.000 y 10.000
+      jugadores a la vez (plan gratis: 100.000 pedidos y 5 millones de filas leídas por día; ver ESCALA.md). Si algo
+      no escala, se avisa a Adriano antes de lanzar.
 
 **Automáticas** (las corre GitHub en cada cambio; tienen que estar en verde):
 - [ ] `npm test` (reglas, IA, monedas, pase, servidor) y `npx tsc --noEmit -p .`.
