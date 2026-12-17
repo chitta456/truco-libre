@@ -601,6 +601,7 @@ hay que saberlas). Plan por etapas: 1) normal 2v2/3v3 contra la compu con pica-p
   deshacer, IA con ids negativos en el worker. Setup: "Jugadores" 1/2/3 contra (solo truco normal), toggle pica-pica.
 
 ## Deuda técnica (revisión dic 2026, el usuario preguntó si el código escala)
+- **Escala del multijugador (17/12)**: evaluación y plan en ESCALA.md (solo plan, Adriano decide). Hoy Amigos pregunta cada 3–15 s: el plan gratis se acaba con ~100 horas-jugador/día y se cae todo el servidor (también cuentas de la 50); con 10.000 a la vez ~$350–550/mes y D1 saturada. Propuesta: fase 0 (abaratar polling), A (buzón Durable Object por usuario + WebSocket con hibernación, ~$20–25/mes con 10.000), B (encuentro propio + TURN de Cloudflare, rompe salas con la 50), C (partida en el servidor, para ranking). PeerJS usa por defecto STUN de Google y TURN público de PeerJS (eu-0/us-0.turn.peerjs.com).
 Sólido: engine/ y ai/ puros (sin DOM ni UI; corren igual en un servidor), con azar por semilla y ~120 tests;
 pocas dependencias; protocolo de red versionado y validado. HECHO (dic 2026): capa de guardado (storage.ts) y App.tsx
 partido en src/app/. HECHO (dic 2026): styles.css partido en src/styles/ (16 archivos por pantalla: base, topbar,
