@@ -571,7 +571,10 @@ export function useNet(
   /** Aviso de conexión cortada. */
   const disconnected = net
     ? (net.role === 'guest' || net.role === 'watch') && (game || team || lobbyInfo) && net.status !== 'connected'
-      ? 'Reconectando con la sala…'
+      ? net.role === 'guest' && game
+        ? // Con el nombre del otro, como le aparece a él (18/12/2026: en la PC "nunca apareció que el rival se había desconectado").
+          `Se cortó la conexión con ${game.config.playerNames[HOST]}. Reconectando…`
+        : 'Reconectando con la sala…'
       : net.role === 'host' && game && net.away
         ? `Se cortó la conexión con ${net.guestName ?? 'el otro jugador'}. Esperando que vuelva…`
         : awayNames.length > 0

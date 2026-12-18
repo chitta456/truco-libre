@@ -10,8 +10,9 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = último commit "La web se actualiza sola…" (18/12/2026: retos lentos en el iPhone = web vieja en
-  memoria; ver HISTORIA "El reto vuelve a tardar"). Antes: acd067b (0.1.1: doble toque + no retar al que ya te retó).
+- Ramas: `dev` = último commit "Red: la partida vuelve sola después del modo avión…" (18/12/2026; ver HISTORIA "Modo
+  avión en una partida en red"). Antes: f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
+  memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
@@ -23,6 +24,8 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
     lo que queda de la fase A: pong, modo avión 3 min, salir y volver, GB-s del DO en métricas. Para ver qué pasó en
     una prueba: GraphQL de la zona trucardo.com.ar, httpRequestsAdaptiveGroups con clientRequestHTTPHost
     api-prueba.trucardo.com.ar (por segundo, ruta, estado y userAgentOS).
+  - Que pruebe modo avión 20 s en una partida en red iPhone ↔ PC, en los dos sentidos (iPhone creando la sala y
+    entrando): el otro tiene que ver "Se cortó la conexión con X" y al sacarlo seguir solos.
   - Que confirme en su iPhone 11 el doble toque y que en los campos de texto se pueda elegir una palabra.
   - Si quiere que la compu mate con el 3 "más humana" (reporte 61f80a8; hoy se lo guarda porque gana más).
 - Antes del próximo lanzamiento (además de LANZAMIENTO.md completa + revisión aparte): subir la versión de
@@ -41,7 +44,8 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   mini-peer, amigos-server) por pid.
 - Pruebas: `npx tsc --noEmit -p .`; `npx vitest run src/app src/ui src/net src/friends.test.ts server/src` (~2 s;
   `npm test` completo tarda minutos por la IA); e2e: regress.cjs y amigos.cjs (pasos en la cabecera de cada uno;
-  amigos también con NO_PUSH=1). Si cambia el servidor: `npm run build:server` y pasar sha + bindings para
+  amigos también con NO_PUSH=1); si se toca la red (src/net/session.ts), también e2e/avion.cjs (modo avión real con
+  iptables; solo con root, no en CI; `apt-get install -y iproute2` si falta `ss`). Si cambia el servidor: `npm run build:server` y pasar sha + bindings para
   trucardo-prueba. Medir latencia de toques: Playwright con hasTouch/isMobile (no hay WebKit de iPhone acá).
 
 

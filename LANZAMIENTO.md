@@ -190,6 +190,12 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       Antes de lanzarla: decidir que deploy.yml no publique trucardo.com.ar con commits de solo documentos (hoy
       cada push a main publica y, con esto, cada publicación recarga a todos los jugadores web una vez: ~3–4 pedidos
       al Worker por jugador). Ojo: REGLAS.md se usa en el juego (no ignorar todos los .md).
+- [x] Modo avión en una partida en red (Adriano, 18/12/2026, iPhone que creó la sala contra la PC; hecho en dev):
+      al sacarlo, la partida no volvía nunca (la sala se mudaba a otro código) y la PC no se enteraba del corte.
+      Ahora el que se queda esperando ve "Se cortó la conexión con X" a los ~9 s y, al volver internet, siguen solos
+      en segundos con el mismo código. Sin mensajes nuevos: con la 50 del otro lado también se ve el corte.
+      Probar en el iPhone: partida contra la PC, modo avión 20 s y sacarlo, en los dos sentidos (el iPhone creando
+      la sala y entrando a la de la PC).
 
 ## Versiones lanzadas
 

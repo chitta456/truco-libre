@@ -40,7 +40,8 @@ server.on('upgrade', (req, socket) => {
   if (old && old.token !== token) { send(socket, { type: 'ID-TAKEN', payload: { msg: 'ID is taken' } }); socket.end(); return; }
   if (old) try { old.socket.destroy(); } catch {}
   clients.set(id, { socket, token });
-  send(socket, { type: 'OPEN' });
+  // Como el servidor de PeerJS: si vuelve con el mismo token y todavía estaba anotado, no le manda OPEN.
+  if (!old) send(socket, { type: 'OPEN' });
   let buf = Buffer.alloc(0);
   socket.on('data', (chunk) => {
     buf = Buffer.concat([buf, chunk]);

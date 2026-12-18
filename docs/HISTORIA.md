@@ -395,6 +395,38 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
 - Avisos de conexión (dic 2026): session.ts HINT_SERVER (no llega al servidor de encuentro, desde el 2º intento) y
   HINT_DIRECT (el invitado no abre la conexión directa en 12 s: típico con datos móviles sin TURN); callback onHint
   -> useNet `hint` -> Lobby (.net-hint) o debajo del .net-banner en la partida. Se borra al conectar.
+- Modo avión en una partida en red (18/12/2026, Adriano con f076989: iPhone 11 web del ícono, que había creado la
+  sala, contra la PC). Pasaba: (1) al sacar el modo avión el iPhone seguía con "Se cortó la conexión con…" y no
+  volvía nunca; (2) la PC nunca se enteró del corte. Causas en session.ts: el anfitrión, sin internet, destruía el
+  Peer y armaba otro con OTRO token; el servidor de PeerJS guarda la registración vieja hasta 90 s (alive_timeout de
+  peerjs-server) y contesta ID-TAKEN; como la sala no era "resuming" se mudaba a otro código y el invitado no la
+  encontraba más. Y sin aviso del otro lado WebRTC tarda 30 s o más en cerrar (PeerJS cierra recién con ICE "failed").
+  Además, el servidor real NO manda OPEN si se vuelve con el mismo token y la registración vieja sigue (no llega el
+  'open' de PeerJS). Arreglo: token fijo por sala (roomToken, sessionStorage 'trucardo/sala/<código>': sobrevive a
+  recargar; se borra al cerrar la sala); una vez abierta el código no cambia y ante errores del servidor de
+  encuentro no se destruye el Peer (keepAlive vuelve con mismo id y token: 1, 2, 4, 8, 10 s; enseguida con 'online'
+  y al volver a la pestaña); watchIce: ICE "disconnected" 3 s = conexión cortada (anfitrión: ausente; invitado:
+  reconectando), sin mensajes nuevos (anda con la 50); el invitado sin servidor de encuentro arma otro Peer
+  (renew: uno nuevo siempre recibe OPEN) y no espera al viejo; reintentos de conexión directa a los 7 s si ya anduvo
+  (12 s la primera vez). Invitado 1v1: "Se cortó la conexión con <anfitrión>. Reconectando…". mini-peer.cjs no manda
+  OPEN al volver con el mismo token (como el real). Pruebas: src/net/session.test.ts (PeerJS de mentira; 6 de 9
+  fallan con el código anterior) y e2e/avion.cjs (modo avión real: anfitrión en otro Chromium como usuario "avion",
+  iptables + `ss -K` del socket de encuentro; solo con root, no en CI): la PC ve el corte en ~9 s, el anfitrión
+  también, y al sacar el modo avión vuelven en ~2 s con el mismo código; con el código anterior ninguno se enteraba y
+  la partida no seguía. Sin cambios del servidor propio. Sigue pendiente lo de PUBLICACION.md etapa 0 (servidor de
+  encuentro propio + TURN).
+  Revisión aparte (subagente, 18/12/2026): APRUEBO con menores, aplicados: "ocupado" después de abrir espera 3 s
+  (hasta 60 veces); connect() cancela el reintento en camino y no rehace una conexión abierta; un peer nuevo sin
+  'open' en 15 s se reemplaza (START_MS); el invitado arma peers con espera creciente (3, 6, 12, 15 s; `gen` evita
+  peers duplicados) y 'online'/volver a la app lo apuran; serverTries vuelve a 0 con cada conexión (el servidor no
+  manda OPEN al volver con el mismo token); token con crypto.getRandomValues y guardado en la instancia; HINT_DIRECT
+  también después de 3 intentos fallidos; esperas con 20% de azar; volver después de 20 s oculta rehace la conexión
+  con el servidor de encuentro (iOS congela la página y el WebSocket puede estar muerto sin aviso). De antes: el
+  invitado marcado cerrado por "chau"/rechazo no soltaba el peer (close() salía sin destruirlo): arreglado. 2ª pasada:
+  APRUEBO; sus menores aplicados: el invitado arma su propio id ('truco-libre-g-<hex>', sin GET /id: un peer
+  reemplazado antes de abrir no deja una conexión sin dueño), HINT_DIRECT recién a los 6 intentos (~1 min) si ya
+  anduvo, 60 reintentos de "ocupado" solo si la sala ya abrió o se retoma. Ojo: si el ANFITRIÓN tiene la 50 o la web
+  lanzada, lo de la sala que cambia de código sigue hasta que actualice.
 - Política de privacidad: public/privacidad.html (completa desde 11/12/2026), link en
   Personalizar (.legal-link). Textos de la ficha de Play y respuestas de Seguridad de los datos: PUBLICACION.md.
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs
