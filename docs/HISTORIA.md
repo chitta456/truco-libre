@@ -331,6 +331,29 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
   (rowid menor que el nuevo: si la misma cuenta reta dos veces a la vez, queda el último). Revisión aparte
   (subagente, 17/12/2026): APRUEBO; sus menores ya aplicados. worker.js de dev con esto: sha256 1e5f35b6…b1e7
   (incluye la fase A; ninguno de los dos subido todavía a trucardo-prueba).
+  "El reto vuelve a tardar 10–20 s" (18/12/2026, Adriano con trucardo-prueba ya con BUZON, iPhone 11 web del ícono ↔
+  web en la PC, en los dos sentidos). Revisado con la API de Cloudflare (solo lectura): el worker de trucardo-prueba
+  es el de dev (sha 1e5f35b6…b1e7, bindings BUZON + DB). Métricas (GraphQL httpRequestsAdaptiveGroups, host
+  api-prueba): la PC abrió el WebSocket (101) y el iPhone NUNCA pidió /cuenta/amigos/avisos; iPhone → PC llegó en ~1
+  s, PC → iPhone en 11 s; el iPhone preguntaba cada 15–18 s = código de ANTES del 17/12 16 h (345c5a5). Causa: la web
+  desde el ícono del iPhone retoma la página en memoria y no se vuelve a cargar (corría la versión de un día antes).
+  Arreglo en dev: la web se pone al día sola (src/webUpdate.ts + app/useWebUpdate.ts; vite.config.ts escribe
+  version.json {build, version} con el mismo BUILD_ID): pregunta al abrir, al volver a la app, al volver internet y
+  al volver al inicio (cada 30 s como mucho, tiempo límite 8 s) y recarga solo en el inicio sin nada a medio hacer
+  (sin partida, sala ni invitación, lección, reto en pantalla, pedido de amigos, login ni link de amigo); una vez por
+  versión publicada y pestaña (sessionStorage 'trucardo/recargada'); la recarga sola cuenta como abrir la app
+  ('trucardo/recarga-sola' → boot.ts: la partida contra la compu se ofrece, no se retoma). En Android no hace nada (el
+  juego va en el APK). Para ver qué corre: "Versión X · commit" al pie de Personalizar y ⚡ al lado de "Amigos" con el
+  WebSocket abierto. La revisión aparte encontró otra demora: con la pantalla apagada iOS congela los temporizadores,
+  el cierre de los 30 s no corre y el WebSocket queda muerto sin aviso (el buzón lo da por vivo 90 s; el ping lo
+  descubre a los 10 s): ahora, si estuvo oculta 30 s o más, al volver abre otro (useFriends, hiddenAt). accept deja
+  busy hasta entrar a la sala. Pruebas: webUpdate.test.ts, amigos.cjs (⚡ y pantalla apagada), script de navegador
+  (no recarga en partida, recarga al volver al inicio, sigue ofreciendo la partida guardada). Revisión aparte
+  (subagente): 1ª NO APRUEBO (invitación de ?sala= y partida guardada) → arreglado; 2ª APRUEBO (su menor: busy
+  mientras va el "cancelar" del reto, aplicado). Sin cambios de servidor.
+  Escala: version.json es estático (Pages), 5–20 pedidos por jugador por hora, sin Worker ni D1; cada publicación
+  recarga a cada jugador web una vez (~3–4 pedidos al Worker y 2 escrituras D1 por jugador). Ojo: deploy.yml publica
+  en cada push a main, también los de solo documentos (pendiente en LANZAMIENTO.md).
 - Servidor de prueba (15/12/2026, Adriano: "Servidor de prueba"; lo publicado no se toca hasta lanzar): Worker aparte
   `trucardo-prueba` con su propia base D1 `trucardo-prueba`, en https://api-prueba.trucardo.com.ar (route + DNS AAAA
   `api-prueba` → 100:: con proxy, como api). Pasos en server/README.md. La web de prueba (pages-prueba.yml, en main)

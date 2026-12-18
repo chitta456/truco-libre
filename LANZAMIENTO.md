@@ -157,6 +157,16 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
         hoja, su reto). El servidor también lo frena (409) por si los dos retan a la vez.
       Probar en el iPhone: tirar cartas con dos toques rápidos, y que en los campos de texto (nombre, búsqueda)
       se pueda seguir eligiendo una palabra con doble toque.
+- [x] "El reto vuelve a tardar 10–20 s" (Adriano, 18/12/2026, iPhone 11 web del ícono ↔ PC; hecho en dev): el
+      iPhone corría la web de un día antes (iOS no recarga la web del ícono) y nunca abrió el WebSocket. Ahora la web
+      se actualiza sola en el inicio cuando se publica otra versión, y al volver con la pantalla apagada más de 30 s
+      abre otra conexión. Al pie de Personalizar dice "Versión X · commit"; ⚡ al lado de "Amigos" = avisos al
+      instante. Sin cambios de servidor. Probar en el iPhone: cerrar la web del ícono del todo UNA vez (deslizarla
+      en el selector de apps), abrirla, ver el commit y el ⚡, y retar en los dos sentidos (también con la pantalla
+      apagada un rato).
+      Antes de lanzarla: decidir que deploy.yml no publique trucardo.com.ar con commits de solo documentos (hoy
+      cada push a main publica y, con esto, cada publicación recarga a todos los jugadores web una vez: ~3–4 pedidos
+      al Worker por jugador). Ojo: REGLAS.md se usa en el juego (no ignorar todos los .md).
 
 ## Versiones lanzadas
 

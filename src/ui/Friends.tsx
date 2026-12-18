@@ -35,7 +35,15 @@ export function FriendsPanel({
 
   return (
     <section className="setup-felt friends">
-      <h2 className="field-label">Amigos</h2>
+      <h2 className="field-label">
+        Amigos
+        {f.pushOn && (
+          <span className="push-on" title="Los retos y pedidos llegan al instante" aria-label="avisos al instante">
+            {' '}
+            ⚡
+          </span>
+        )}
+      </h2>
       {!account.account ? (
         <>
           <p className="account-pitch">Entrá con Google para agregar amigos y retarlos a una partida.</p>

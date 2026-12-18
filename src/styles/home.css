@@ -319,6 +319,13 @@
   color: rgba(253, 246, 227, 0.7);
 }
 
+.build-tag {
+  margin: 6px 0 0;
+  text-align: center;
+  font-size: 0.75rem;
+  color: rgba(253, 246, 227, 0.45);
+}
+
 /* "Seguir la partida" (la que quedó sin terminar al cerrar la app): arriba de todo, con borde dorado. */
 .mode-card.resume-card {
   border-color: rgba(243, 217, 139, 0.75);

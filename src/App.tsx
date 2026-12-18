@@ -10,6 +10,7 @@ import { usePlay } from './app/usePlay';
 import { useAccount } from './app/useAccount';
 import { useFriends } from './app/useFriends';
 import { useUpdate } from './app/useUpdate';
+import { useWebUpdate } from './app/useWebUpdate';
 import { useRewards, type FactsSink } from './app/useRewards';
 import { useReactions } from './app/useReactions';
 import { useError, useSettings } from './app/useSettings';
@@ -130,6 +131,10 @@ export function App() {
 
   const toggleMute = () => setSound({ ...sound, muted: !sound.muted });
   const inGame = ((!!game || !!team) && !lobby) || lesson !== null;
+  // La web se pone al día sola si se publicó otra versión, solo en el inicio sin nada a medio hacer: sin partida, sala
+  // (tampoco la de un link de invitación), lección, reto en pantalla, pedido de amigos en curso, login ni link de amigo.
+  const signing = account.status === 'signing' || account.status === 'syncing';
+  useWebUpdate(!game && !team && !net && !lobby && lesson === null && !friends.incoming && !friends.busy && !friends.link && !signing);
   const current = team ?? game;
   /** En red: quiénes miran (y si vos solo mirás). */
   const watch: WatchProps | undefined = net

@@ -108,6 +108,9 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
   // preguntan (cada 60 s; antes cada 4 s con un amigo conectado = ~9 pedidos en 12 s).
   const opened = (await stats(true))['/cuenta/amigos/avisos'] ?? 0;
   if (!NO_PUSH) check('avisos: los tres abren el WebSocket', opened >= 3, `${opened} conexiones`);
+  // El ⚡ al lado de "Amigos" dice si los avisos al instante andan (18/12/2026: para ver en el celular si hay WebSocket).
+  const bolts = await Promise.all([ana, beto, caro].map((p) => p.locator('.friends .push-on').count()));
+  check(NO_PUSH ? 'avisos: sin avisos no aparece el ⚡' : 'avisos: los tres ven el ⚡', bolts.every((n) => n === (NO_PUSH ? 0 : 1)), bolts.join(','));
   await sleep(12000);
   const asked = (await stats())['/cuenta/amigos'] ?? 0;
   if (NO_PUSH) console.log(`     (sin avisos: ${asked} pedidos de estado en 12 s con 3 personas)`);
@@ -119,6 +122,31 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
     await sleep(6000);
     const again = (await stats())['/cuenta/amigos/avisos'] ?? 0;
     check('avisos: si se corta, se reconecta solo', cut === 3 && again >= 3, `cortados ${cut}, reconectados ${again}`);
+    // Pantalla apagada (revisión aparte 18/12/2026): iOS congela los temporizadores y el cierre de los 30 s no corre;
+    // al volver, si estuvo oculta 30 s o más, abre otro WebSocket (el viejo puede estar muerto); si fue un ratito, no.
+    const hideFor = (p, ms) =>
+      p.evaluate((ms) => {
+        const real = Date.now;
+        const show = (v) => {
+          Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v });
+          document.dispatchEvent(new Event('visibilitychange'));
+        };
+        show('hidden');
+        Date.now = () => real() + ms;
+        show('visible');
+        Date.now = real;
+        delete document.visibilityState;
+      }, ms);
+    await sleep(1000);
+    await stats(true);
+    await hideFor(beto, 2000);
+    await sleep(1500);
+    const short = (await stats())['/cuenta/amigos/avisos'] ?? 0;
+    await hideFor(beto, 40000);
+    await sleep(2500);
+    const long = (await stats())['/cuenta/amigos/avisos'] ?? 0;
+    const bolt = await beto.locator('.friends .push-on').count();
+    check('avisos: oculta un ratito sigue con la misma conexión; 30 s o más (pantalla apagada) abre otra', short === 0 && long === 1 && bolt === 1, `ratito ${short}, larga ${long}, ⚡ ${bolt}`);
   }
 
   // Retar, aceptar y jugar hasta el final.

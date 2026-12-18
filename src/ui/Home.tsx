@@ -758,6 +758,10 @@ function Customize({
       <a className="legal-link" href="./privacidad.html">
         Política de privacidad
       </a>
+      {/* Para saber qué versión corre (18/12/2026: el iPhone seguía con la web de un día antes). */}
+      <p className="build-tag">
+        Versión {__APP_VERSION__} · {__BUILD_ID__}
+      </p>
     </div>
   );
 }

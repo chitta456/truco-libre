@@ -270,9 +270,27 @@ export function useFriends(opts: {
       };
       sock.onclose = () => dropped(sock);
     };
+    /** Cierra la conexión a propósito (sin contar como corte: no reintenta ni pregunta). */
+    const shut = (reason: string) => {
+      const sock = ws;
+      if (!sock) return;
+      ws = null;
+      stopTimers();
+      sock.onopen = sock.onmessage = sock.onclose = null;
+      sock.close(1000, reason);
+      setPushOn(false);
+      live.current.pushOn = false;
+    };
+    /** Cuándo se ocultó la app (0 = a la vista). */
+    let hiddenAt = 0;
     const onVisibility = () => {
       if (visible()) {
         clearTimeout(hide);
+        // Con la pantalla apagada iOS congela los temporizadores: el cierre de los 30 s no corre y la conexión puede
+        // estar muerta sin que nadie lo sepa (el buzón la da por viva hasta 90 s y un aviso se pierde; el ping lo
+        // descubre recién a los 10 s). Si estuvo oculta ese tiempo, se abre otra, como si el cierre hubiera corrido.
+        if (ws && hiddenAt && Date.now() - hiddenAt >= HIDDEN_CLOSE_MS) shut('oculta');
+        hiddenAt = 0;
         if (ws) {
           if (missed) kick.current(true);
           missed = false;
@@ -287,19 +305,11 @@ export function useFriends(opts: {
           }, 5_000);
         }
       } else {
+        if (!hiddenAt) hiddenAt = Date.now();
         clearTimeout(retry);
         clearTimeout(hide);
         clearTimeout(slow);
-        hide = setTimeout(() => {
-          const sock = ws;
-          if (!sock) return;
-          ws = null;
-          stopTimers();
-          sock.onopen = sock.onmessage = sock.onclose = null;
-          sock.close(1000, 'oculta');
-          setPushOn(false);
-          live.current.pushOn = false;
-        }, HIDDEN_CLOSE_MS);
+        hide = setTimeout(() => shut('oculta'), HIDDEN_CLOSE_MS);
       }
     };
     // Volvió internet: la conexión vieja puede estar muerta (el ping lo descubre) o hay que abrir una.
@@ -373,7 +383,11 @@ export function useFriends(opts: {
   const pending = useRef<string | null>(null);
   useEffect(() => {
     const id = waiting && reto?.id ? reto.id : null;
-    if (pending.current && pending.current !== id && !m.game) void api.act(pending.current, 'cancelar');
+    // busy mientras va: la web no se recarga sola (useWebUpdate) con el pedido en el aire y el reto vivo 2 min.
+    if (pending.current && pending.current !== id && !m.game) {
+      setBusy(true);
+      void api.act(pending.current, 'cancelar').finally(() => setBusy(false));
+    }
     pending.current = id;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, reto?.id]);
@@ -390,6 +404,12 @@ export function useFriends(opts: {
     void api.result(reto.id, played, w === m.me);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.game]);
+
+  // Un link de amigo que ya no sirve (es tu código o ya son amigos) no queda pendiente: mientras hay uno, la web no se
+  // recarga sola (useWebUpdate) para no perderlo.
+  useEffect(() => {
+    if (link && state && (link === state.me.code || state.friends.some((x) => x.code === link))) setLink(null);
+  }, [link, state]);
 
   async function act<T>(p: Promise<{ ok: true; data: T } | { ok: false; message?: string; offline: boolean }>, fail: string) {
     setBusy(true);
@@ -437,8 +457,14 @@ export function useFriends(opts: {
   async function accept(c: IncomingChallenge) {
     if (!name || !opts.canGoOnline()) return;
     setAnswered((a) => [...a, c.id]);
-    const r = await act(api.act(c.id, 'aceptar'), 'No se pudo aceptar el reto.');
-    if (r?.room) netApi.joinRoom(r.room, name, { id: c.id, code: c.code, name: c.name, played: 0 });
+    // busy hasta entrar a la sala (y no hasta que vuelve la lista): entre aceptar y entrar no hay un momento "libre"
+    // en que la web se recargue sola (useWebUpdate) y el reto quede aceptado sin nadie.
+    setBusy(true);
+    const r = await api.act(c.id, 'aceptar');
+    if (r.ok && r.data.room) netApi.joinRoom(r.data.room, name, { id: c.id, code: c.code, name: c.name, played: 0 });
+    setBusy(false);
+    if (!r.ok) setError(r.message ?? (r.offline ? 'Sin conexión con el servidor. Probá de nuevo.' : 'No se pudo aceptar el reto.'));
+    await refresh();
   }
 
   /** Mirar la partida de un amigo (si su sala deja). */

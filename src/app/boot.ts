@@ -1,5 +1,6 @@
 import type { GameConfig, GameState, TeamConfig, TeamState } from '../engine';
 import { read } from '../storage';
+import { AUTO_RELOAD } from '../webUpdate';
 import { takeFriendLink, takeInvite, type SavedNet } from './net';
 
 /** Con qué arranca la app: lo guardado y la invitación del link, si hay. */
@@ -41,6 +42,17 @@ function reloaded(): boolean {
   }
 }
 
+/** ¿La recargó sola useWebUpdate (versión nueva)? Cuenta como abrir la app. Se borra al leerla. */
+function autoReloaded(): boolean {
+  try {
+    const was = sessionStorage.getItem(AUTO_RELOAD) !== null;
+    sessionStorage.removeItem(AUTO_RELOAD);
+    return was;
+  } catch {
+    return false;
+  }
+}
+
 /** Se calcula una sola vez (saca la invitación de la dirección). */
 export function getBoot(): Boot {
   if (boot) return boot;
@@ -52,8 +64,9 @@ export function getBoot(): Boot {
   let game = savedNet ? savedNet.game : read<GameState>('game');
   let team = savedNet ? (savedNet.team ?? null) : read<TeamState>('team');
   let parked: Parked | null = null;
-  // Las partidas en red se retoman siempre (el otro sigue esperando); las de la compu, solo al recargar.
-  if (!savedNet && (game || team) && !reloaded()) {
+  const opened = autoReloaded() || !reloaded();
+  // Las partidas en red se retoman siempre (el otro sigue esperando); las de la compu, solo al recargar (a mano).
+  if (!savedNet && (game || team) && opened) {
     if ((game && game.winner === null) || (team && team.winner === null)) parked = { game, team };
     game = null;
     team = null;

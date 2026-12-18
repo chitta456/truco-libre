@@ -10,22 +10,25 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = acd067b en código, después solo documentos (0.1.1: doble toque en iPhone + no retar al que ya te retó, ver "Doble toque" y Amigos).
+- Ramas: `dev` = último commit "La web se actualiza sola…" (18/12/2026: retos lentos en el iPhone = web vieja en
+  memoria; ver HISTORIA "El reto vuelve a tardar"). Antes: acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
-  - Subir el worker.js de dev a **trucardo-prueba** (NO a producción): sha256 1e5f35b6…b1e7 (`sha256sum
-    server/worker.js`), bindings D1 `DB` + `{"type":"durable_object_namespace","name":"BUZON","class_name":"Buzon"}`,
-    migración `{"new_tag":"v1","new_sqlite_classes":["Buzon"]}` si no se aplicó, compat date la que tiene o
-    2026-12-01. Datos ya entregados (17/12, 22 h). Después probar ahí la fase A: 101 + subprotocolo, pong, modo
-    avión 3 min, salir y volver, GB-s del DO en métricas.
+  - trucardo-prueba YA tiene el worker.js de dev (sha256 1e5f35b6…b1e7, BUZON + DB; verificado 18/12 por la API).
+    Falta que Adriano cierre del todo la web del ícono del iPhone UNA vez, vea "Versión 0.1.0 · <commit>" al pie de
+    Personalizar y el ⚡ en "Amigos", y pruebe retos en los dos sentidos (también con la pantalla apagada). Después,
+    lo que queda de la fase A: pong, modo avión 3 min, salir y volver, GB-s del DO en métricas. Para ver qué pasó en
+    una prueba: GraphQL de la zona trucardo.com.ar, httpRequestsAdaptiveGroups con clientRequestHTTPHost
+    api-prueba.trucardo.com.ar (por segundo, ruta, estado y userAgentOS).
   - Que confirme en su iPhone 11 el doble toque y que en los campos de texto se pueda elegir una palabra.
   - Si quiere que la compu mate con el 3 "más humana" (reporte 61f80a8; hoy se lo guarda porque gana más).
 - Antes del próximo lanzamiento (además de LANZAMIENTO.md completa + revisión aparte): subir la versión de
   package.json en dev antes del AAB; actualizar Seguridad de los datos en Play (amigos, nombre); probar amigos y
   "Mirar" en dos celulares reales; agregar en Firebase el SHA-1 de la clave de firma de Play; Publicación
   administrada; pegar worker.js en producción el día del lanzamiento con BUZON + migración; apagar workers.dev;
-  decidir el plan pago de Workers ($5/mes, ESCALA.md) antes de promocionar.
+  decidir el plan pago de Workers ($5/mes, ESCALA.md) antes de promocionar; que deploy.yml no publique con commits
+  de solo documentos (cada publicación recarga una vez a todos los jugadores web; REGLAS.md sí va en el juego).
 - Mejoras sugeridas, sin pedir todavía: mandar /cuenta/hechos por partida y no por mano (ESCALA.md); el GROUP BY de
   partidas_amigos crece sin tope.
 - Forma de trabajo: rioplatense, conciso; al terminar explicarle a Adriano en 1–2 líneas qué cambió y dónde verlo
@@ -156,7 +159,8 @@ Pruebas y herramientas
   Friends, Lesson…). `src/styles/`: CSS por pantalla. `src/audio/`: sonido sintetizado y voz.
 - `src/account/`: login con Google (Firebase; handoff.ts para el ícono del iPhone), API de cuentas y amigos.
 - `src/storage.ts`, `src/shop.ts`, `src/rewards.ts`, `src/pass.ts` + `src/seasons/`, `src/looks.ts`,
-  `src/friends.ts`, `src/reactions.ts`, `src/compat.ts` + `src/update.ts` (cartel de versión nueva), `src/feedback.ts`.
+  `src/friends.ts`, `src/reactions.ts`, `src/compat.ts` + `src/update.ts` (cartel de versión nueva), `src/webUpdate.ts` + `app/useWebUpdate.ts` (la web se
+  recarga sola con version.json nuevo, solo en el inicio), `src/feedback.ts`.
 - `server/`: Worker de Cloudflare (server/src/ → server/worker.js generado): reportes, cuentas, amigos, avisos
   (Durable Object Buzon), traspaso de login, /version. Pasos de subida: server/README.md.
 - `android/`, `capacitor.config.ts`, `.github/workflows/` (deploy.yml, pages-prueba.yml, android.yml, e2e.yml),
