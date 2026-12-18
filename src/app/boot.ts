@@ -1,5 +1,6 @@
 import type { GameConfig, GameState, TeamConfig, TeamState } from '../engine';
-import { read } from '../storage';
+import { pendingNovedades, type Novedad, type NovedadesSeen } from '../novedades';
+import { read, type StoreKey } from '../storage';
 import { AUTO_RELOAD } from '../webUpdate';
 import { takeFriendLink, takeInvite, type SavedNet } from './net';
 
@@ -16,7 +17,12 @@ export interface Boot {
   team: TeamState | null;
   lastConfig: GameConfig | null;
   lastTeam: TeamConfig | null;
+  /** Novedades de la versión nueva que todavía no vio (vacío = no sale la ventana). */
+  novedades: Novedad[];
 }
+
+/** Si hay algo de esto guardado, ya había usado la app (no es una instalación nueva). */
+const PLAYED: StoreKey[] = ['prefs', 'progress', 'inventory', 'home', 'learn', 'anotador', 'game', 'team', 'config', 'teamconfig', 'sound', 'account'];
 
 /** Partida contra la compu (o en el mismo celular) guardada, para ofrecer "Seguir la partida" en el inicio. */
 export interface Parked {
@@ -80,6 +86,8 @@ export function getBoot(): Boot {
     team,
     lastConfig: read<GameConfig>('config'),
     lastTeam: read<TeamConfig>('teamconfig'),
+    // Antes de que la app guarde nada (después ya no se distingue una instalación nueva).
+    novedades: pendingNovedades(read<NovedadesSeen>('novedades') ?? undefined, PLAYED.some((k) => read(k) !== null)),
   };
   return boot;
 }

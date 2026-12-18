@@ -15,6 +15,8 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
+  - Ventana "¿Qué hay de nuevo?" hecha en dev (18/12/2026): que Adriano apruebe los textos del borrador 0.2.0 de
+    src/novedades.ts (Personalizar > "¿Qué hay de nuevo?" en la web de prueba) y el número de la próxima versión.
   - trucardo-prueba YA tiene el worker.js de dev (sha256 1e5f35b6…b1e7, BUZON + DB; verificado 18/12 por la API).
     Falta que Adriano cierre del todo la web del ícono del iPhone UNA vez, vea "Versión 0.1.0 · <commit>" al pie de
     Personalizar y el ⚡ en "Amigos", y pruebe retos en los dos sentidos (también con la pantalla apagada). Después,
@@ -159,7 +161,8 @@ Pruebas y herramientas
   Friends, Lesson…). `src/styles/`: CSS por pantalla. `src/audio/`: sonido sintetizado y voz.
 - `src/account/`: login con Google (Firebase; handoff.ts para el ícono del iPhone), API de cuentas y amigos.
 - `src/storage.ts`, `src/shop.ts`, `src/rewards.ts`, `src/pass.ts` + `src/seasons/`, `src/looks.ts`,
-  `src/friends.ts`, `src/reactions.ts`, `src/compat.ts` + `src/update.ts` (cartel de versión nueva), `src/webUpdate.ts` + `app/useWebUpdate.ts` (la web se
+  `src/friends.ts`, `src/reactions.ts`, `src/compat.ts` + `src/update.ts` (cartel de versión nueva), `src/novedades.ts` + `app/useNovedades.ts` +
+  `ui/Novedades.tsx` ("¿Qué hay de nuevo?" una vez por versión; textos en novedades.ts con la versión de package.json), `src/webUpdate.ts` + `app/useWebUpdate.ts` (la web se
   recarga sola con version.json nuevo, solo en el inicio), `src/feedback.ts`.
 - `server/`: Worker de Cloudflare (server/src/ → server/worker.js generado): reportes, cuentas, amigos, avisos
   (Durable Object Buzon), traspaso de login, /version. Pasos de subida: server/README.md.

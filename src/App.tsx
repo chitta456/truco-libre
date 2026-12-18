@@ -10,6 +10,7 @@ import { usePlay } from './app/usePlay';
 import { useAccount } from './app/useAccount';
 import { useFriends } from './app/useFriends';
 import { useUpdate } from './app/useUpdate';
+import { useNovedades } from './app/useNovedades';
 import { useWebUpdate } from './app/useWebUpdate';
 import { useRewards, type FactsSink } from './app/useRewards';
 import { useReactions } from './app/useReactions';
@@ -34,6 +35,7 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import { TeamView, teamConfigLabel } from './ui/TeamView';
 import { TopBar } from './ui/TopBar';
 import { UpdateBanner, UpdateNotice } from './ui/UpdateNotice';
+import { NovedadesModal } from './ui/Novedades';
 import { ChallengeModal } from './ui/Friends';
 import { ReactSheet, type WatchProps } from './ui/Reactions';
 
@@ -62,6 +64,7 @@ export function App() {
 
   const m = useMatch(boot);
   const update = useUpdate();
+  const novedades = useNovedades(boot.novedades);
   const netApi = useNet(m, boot, setError, () => update.force('red'));
   const play = usePlay(m, netApi, setError);
   const thinking = useComputer(m, play.dispatch, play.dispatchTeam, setError);
@@ -231,6 +234,7 @@ export function App() {
             friends={friends}
             parked={m.parked}
             onResume={m.resume}
+            onNovedades={novedades.open}
           />
         )}
         {!inGame && !lobby && friends.incoming && !update.notice && (
@@ -299,6 +303,10 @@ export function App() {
             }
             onClose={() => setShowFeedback(false)}
           />
+        )}
+        {/* Solo en el inicio, y después del cartel de actualizar y de un reto que llega. */}
+        {novedades.shown && !inGame && !lobby && !update.notice && !friends.incoming && !friends.link && (
+          <NovedadesModal list={novedades.shown} onClose={novedades.close} />
         )}
         {update.notice && <UpdateNotice why={update.notice} onClose={update.close} />}
       </div>

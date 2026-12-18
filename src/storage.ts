@@ -35,7 +35,9 @@ export type StoreKey =
   /** Entrada con Google esperando la vuelta (iPhone desde el ícono: account/handoff.ts). */
   | 'login'
   /** Versión nueva que el jugador dejó para después (el cartelito no vuelve a salir por esa). */
-  | 'update';
+  | 'update'
+  /** Última versión cuyas novedades ya se vieron (novedades.ts: la ventana sale una vez por versión). */
+  | 'novedades';
 
 const PREFIX = 'truco-libre/v1/';
 const VERSION_KEY = 'truco-libre/version';

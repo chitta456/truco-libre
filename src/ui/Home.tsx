@@ -147,6 +147,8 @@ interface Props {
   /** Partida sin terminar de antes de cerrar la app. */
   parked: Parked | null;
   onResume: () => void;
+  /** Volver a ver "¿Qué hay de nuevo?" (null = no hay novedades). */
+  onNovedades: (() => void) | null;
 }
 
 export function Home(props: Props) {
@@ -251,7 +253,7 @@ export function Home(props: Props) {
         {tab === 'anotador' && <Anotador />}
         {tab === 'aprender' && <Learn prefs={prefs} onPrefs={onPrefs} onRules={props.onRules} onLesson={props.onLesson} />}
         {tab === 'personalizar' && (
-          <Customize prefs={prefs} onPrefs={onPrefs} inventory={props.inventory} onBuy={props.onBuy} account={props.account} />
+          <Customize prefs={prefs} onPrefs={onPrefs} inventory={props.inventory} onBuy={props.onBuy} account={props.account} onNovedades={props.onNovedades} />
         )}
       </div>
 
@@ -732,12 +734,14 @@ function Customize({
   inventory,
   onBuy,
   account,
+  onNovedades,
 }: {
   prefs: UiPrefs;
   onPrefs: (p: UiPrefs) => void;
   inventory: Inventory;
   onBuy: (item: ShopItem) => Promise<BuyResult>;
   account: AccountApi;
+  onNovedades: (() => void) | null;
 }) {
   return (
     <div className="customize">
@@ -758,6 +762,11 @@ function Customize({
       <a className="legal-link" href="./privacidad.html">
         Política de privacidad
       </a>
+      {onNovedades && (
+        <button type="button" className="legal-link novedades-link" onClick={onNovedades}>
+          ¿Qué hay de nuevo?
+        </button>
+      )}
       {/* Para saber qué versión corre (18/12/2026: el iPhone seguía con la web de un día antes). */}
       <p className="build-tag">
         Versión {__APP_VERSION__} · {__BUILD_ID__}

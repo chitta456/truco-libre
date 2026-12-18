@@ -339,3 +339,11 @@
   font-size: 1.3rem;
   color: #f3d98b;
 }
+
+.novedades-link {
+  margin-top: 8px;
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}

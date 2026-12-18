@@ -50,6 +50,9 @@ lanzamiento; el resultado se anota en "Versiones lanzadas"):
       Antes se prueba en el servidor de prueba (api-prueba.trucardo.com.ar, desde el 15/12/2026; ver
       server/README.md): la web y el APK de prueba lo usan para cuentas y amigos, con el worker.js de dev pegado.
 - [ ] Guardado: abrir la versión nueva con lo guardado por la anterior (web y app): no se pierde nada.
+- [ ] Novedades: la entrada de `src/novedades.ts` tiene la versión de `package.json` y los textos aprobados por
+      Adriano (sacar el comentario BORRADOR). Abriendo la versión nueva encima de la anterior (web y APK) sale
+      "¿Qué hay de nuevo?" UNA vez; al volver a abrir, no; en una instalación nueva, no.
 
 **A mano, en celulares de verdad**:
 - [ ] Android (APK de prueba de ese commit): entrar con Google, partida contra la compu, en red, lecciones, anotador,
@@ -84,7 +87,8 @@ Adriano: "me parece bien, sería como una web / app de desarrollador, para hacer
 - **`main`** = lo lanzado. trucardo.com.ar se publica solo desde `main` ("Web y pruebas"). A `main` solo se pasa el
   día del lanzamiento, y siempre un commit que ya está en `dev` (avance directo, sin cambios propios).
 - Lanzar una versión:
-  1. En `dev`, subir la versión de `package.json` (por ejemplo 0.1.0 → 0.2.0) y armar `server/worker.js`
+  1. En `dev`, subir la versión de `package.json` (por ejemplo 0.1.0 → 0.2.0), poner esa MISMA versión en la entrada
+     de `src/novedades.ts` (con los textos aprobados por Adriano) y armar `server/worker.js`
      (`npm run build:server`). Elegir ese commit y correr la lista de pruebas con la web de prueba y su APK.
   2. Bajar el AAB de la corrida de "App de Android" de ese commit y subirlo a Play. Esperar la aprobación.
   3. El día del lanzamiento (orden de arriba): `git push origin <commit>:main` publica la web; en Play, Publicar.
@@ -110,6 +114,22 @@ lo que la app habla con el servidor), la app vieja muestra un cartel pidiendo ac
 cuenta; lo que es sin conexión sigue andando. La app pregunta las versiones vigentes al servidor (GET /version de
 api.trucardo.com.ar, sale del worker.js), así que el cartel aparece en las apps viejas cuando se pega el worker.js de
 la versión nueva: el día del lanzamiento, DESPUÉS de publicar en Play (si no, el botón Actualizar no encuentra nada).
+
+## Ventana "¿Qué hay de nuevo?" (pedido de Adriano, 18/12/2026; aprobada "Sí, así")
+
+> "Cuando se actualiza, quiero que salte una ventana emergente con los cambios nuevos, para que sepan qué se añadió."
+
+- Los textos van en `src/novedades.ts` (una entrada por versión, la más nueva primero, misma versión que
+  `package.json`). Viajan dentro del código: la web y la app del mismo commit muestran lo mismo. Sin servidor: cero
+  pedidos, nada en D1 ni en el worker.js.
+- Sale sola en el inicio (nunca en una partida, lección o sala; después del cartel de actualizar y de un reto) una vez
+  por versión: se guarda la última vista en `novedades`. Si se saltó versiones, junta hasta 3. Instalación nueva: no
+  sale. El que viene de la 50 (que no la tiene) la ve al pasar a la primera versión que la trae.
+- Se vuelve a ver desde Personalizar ("¿Qué hay de nuevo?", al pie). En la web y el APK de prueba ese link también
+  muestra el borrador de la próxima versión (para que Adriano revise los textos); la ventana sola sale recién cuando
+  sube `package.json`.
+- La v50 no la tiene ni se le puede agregar (el juego va adentro de la app). Para los de la 50: el texto de
+  "Novedades" de la ficha de Play.
 
 ## Próxima versión (en `dev`)
 
@@ -149,6 +169,9 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       Antes de lanzarla: subir el worker.js nuevo (perfiles.sala) también a trucardo-prueba para probar "Mirar"
       desde amigos; privacidad.html de dev ya lo explica.
       NO hacer: chat de voz ni sección de curiosidades/historia del truco.
+- [x] Ventana "¿Qué hay de nuevo?" (hecho en dev el 18/12/2026; ver arriba; revisión aparte con eficiencia: APROBADA, cero pedidos al servidor). Antes de lanzar: que Adriano apruebe los
+      textos del borrador 0.2.0 de `src/novedades.ts` (se leen en Personalizar de la web de prueba) y confirmar el
+      número de versión.
 - [x] Lo que Adriano vio probando la de prueba en su iPhone 11 (17/12/2026; hecho en dev):
       - "al tocar 2 veces en la carta para tirarla, lo sentía lento": sin el "doble toque = zoom" de iOS
         (touch-action en toda la app) y la carta elegida crece sin correrse, así el segundo toque cae adentro.
