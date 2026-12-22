@@ -17,7 +17,7 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
   - 0.2.0 PREPARADA en dev (22/12/2026; LANZAMIENTO.md "Versión 0.2.0"): revisión aparte aprobada con condiciones
-    (BUZON en producción + plan pago antes de promocionar). Falta: pruebas a mano en celulares, que Adriano elija el
+    (BUZON en producción + plan pago antes de promocionar). Pruebas a mano: hechas (Adriano). Falta: que elija el
     servidor de la prueba cerrada, subir el AAB a Play. Adriano pidió planificar las próximas actualizaciones e
     implementarlas de a una, cada una en una sesión nueva.
   - trucardo-prueba YA tiene el worker.js de dev (sha256 1e5f35b6…b1e7, BUZON + DB; verificado 18/12 por la API).

@@ -224,6 +224,8 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
   Pendiente sin urgencia (no frena): ganadas/perdidas entre amigos falsificables; sin tope por minuto en pedir/
   borrar amigo; `buscar` con LIKE recorre todos los perfiles; tabla `retos` y GROUP BY de partidas_amigos sin
   limpieza; /version sin caché; bajar el respaldo HTTP a 30–60 s tras varios reintentos; hechos por partida.
+- Pruebas a mano en celulares (novedades, amigos en dos celulares, red web ↔ APK y 50 ↔ 0.2.0, iPhone): Adriano
+  dijo "ya está probado" (22/12/2026).
 - Pruebas corridas (22/12/2026): tsc; `npm test` completo (30 archivos, 272 tests); e2e regress.cjs (TODO OK, con
   "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
   celulares de verdad, iPhone, AAB/APK (se arman en Actions).
