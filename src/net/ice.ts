@@ -11,8 +11,9 @@ const PUBLIC: RTCIceServer[] = [
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
 ];
 const TIMEOUT_MS = 5000;
-/** Si no se pudieron conseguir, no se vuelve a preguntar antes de esto. */
-const RETRY_MS = 5 * 60_000;
+/** Cuándo volver a preguntar: el servidor no tiene TURN, o falló (sin internet, muchos pedidos). */
+const NONE_MS = 30 * 60_000;
+const ERROR_MS = 20_000;
 
 let own: { servers: RTCIceServer[]; renewAt: number; expiresAt: number } | null = null;
 let nextTry = 0;
@@ -31,15 +32,16 @@ export function loadIce(base = SERVER_URL): Promise<void> {
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
       const r = await fetch(new URL('/red/ice', base), { signal: ctrl.signal });
-      const d = r.ok ? ((await r.json()) as { iceServers?: RTCIceServer[]; ttl?: number }) : null;
+      if (!r.ok) throw new Error(String(r.status));
+      const d = (await r.json()) as { iceServers?: RTCIceServer[]; ttl?: number } | null;
       const ttl = typeof d?.ttl === 'number' && d.ttl > 0 ? d.ttl * 1000 : 0;
       // Sin TURN (falta la clave en el servidor) conviene lo público.
       if (ttl && Array.isArray(d?.iceServers) && d.iceServers.some((s) => s?.credential))
         own = { servers: d.iceServers, renewAt: now + ttl / 2, expiresAt: now + ttl };
-      else nextTry = now + RETRY_MS;
+      else nextTry = now + NONE_MS;
     } catch {
       // Sin internet o servidor caído: se prueba de nuevo en la próxima conexión, con un respiro.
-      nextTry = Date.now() + 10_000;
+      nextTry = Date.now() + ERROR_MS;
     } finally {
       clearTimeout(timer);
       loading = null;

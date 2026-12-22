@@ -16,8 +16,8 @@ Requisitos verificados en dic 2026 (pueden cambiar: revisarlos de nuevo antes de
 - [ ] **Juego en red confiable.** Hoy usa el servidor gratis de PeerJS (0.peerjs.com): es comunitario y sin
       garantías, y solo sirve para conectar. Con datos móviles muchas conexiones directas fallan y hace falta un
       servidor TURN que pase los datos. Antes de lanzar:
-  - [ ] PeerServer propio (el paquete `peer`; el código ya lee VITE_PEER_HOST/PORT/SECURE).
-  - [ ] TURN: coturn en un VPS chico (~USD 5/mes) o un servicio con plan gratis.
+  - [ ] Servidor de encuentro propio: hecho en la rama de la 0.3.0 (Durable Object del Worker), falta activarlo y probarlo.
+  - [ ] TURN de Cloudflare (1.000 GB/mes gratis): ídem; falta crear la clave (server/README.md "Sala y TURN").
   - [x] Aviso claro si no conecta (dic 2026): sin servidor, "Fijate tu internet"; si la conexión directa no se abre
         en 12 s, "si alguno usa datos móviles, prueben los dos con wifi" (el TURN propio lo resolvería de verdad).
 - [x] Política de privacidad (la piden las tiendas aunque no se junten datos). Casi todo queda en el celular; en
@@ -127,7 +127,9 @@ relativas (`base: './'`), así que anda tal cual.
     server/src/reportes.js (formatEmail), `npm run build:server` y volver a pegar server/worker.js en Cloudflare.
 - ¿Cifrados en tránsito? Sí (HTTPS). ¿Se pueden borrar a pedido? Sí (por "¿Algo que debamos mejorar?" o el correo).
 - Juego en red: la IP que ven el servidor de conexión y STUN/TURN es para conectar y no se guarda (procesamiento
-  efímero); según la guía de Google eso no se declara, pero confirmarlo.
+  efímero); según la guía de Google eso no se declara, pero confirmarlo. Desde la 0.3.0 esos servidores son nuestros
+  (Cloudflare, en nombre del desarrollador), con los públicos de respaldo; el reporte suma cómo conectó la última partida en
+  red (servidor propio o de respaldo; directa o TURN), dentro de Diagnóstico, sin IP.
 - AMIGOS (desde la versión que siga a la 50; actualizar el formulario el día que se mande esa versión a revisión):
   con cuenta, el servidor guarda el NOMBRE que el jugador elige en Personalizar (lo ven sus amigos y quien lo busque
   por nombre), su lista de amigos, pedidos, bloqueos, retos, quién ganó cada partida de un reto y la última vez que

@@ -92,11 +92,15 @@ export class Sala {
       send(ws, { type: 'ID-TAKEN', payload: { msg: 'ID is taken' } });
       return close(ws, 1008, 'ocupado');
     }
-    if (here.length - mine.length >= MAX_SOCKETS) return close(ws, 1013, 'sala llena');
+    // El que creó la sala entra siempre (si no, llenándola de invitados lo dejarían afuera).
+    if (!isHost(id) && here.length - mine.length >= MAX_SOCKETS) return close(ws, 1013, 'sala llena');
     // El mismo que vuelve (modo avión, app dormida): la conexión nueva reemplaza a la vieja. No se la cierra: si es
     // otra pestaña con la misma sala, volvería a entrar y se sacarían una a la otra sin parar.
     for (const x of mine) x.serializeAttachment({ ...attached(x)!, out: true } satisfies Attachment);
     ws.serializeAttachment({ id, token, since: now } satisfies Attachment);
+    // Las reemplazadas no se acumulan sin límite.
+    const open = this.ctx.getWebSockets().filter(isOpen);
+    if (open.length > 2 * MAX_SOCKETS) for (const x of open) if (attached(x)?.out) close(x, 1013, 'demasiadas');
     send(ws, { type: 'OPEN' });
   }
 

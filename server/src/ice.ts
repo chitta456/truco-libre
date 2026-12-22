@@ -3,11 +3,12 @@
  * móviles), el TURN de Cloudflare que les pasa los datos. Las credenciales vencen; la clave no sale del servidor:
  *   TURN_KEY_ID         (texto)   id de la clave TURN
  *   TURN_KEY_API_TOKEN  (secreto) la clave
- * Sin la clave, o si Cloudflare no contesta: lista vacía, y la app usa los servidores públicos de siempre.
- * Opcional: ICE_LIMITER (Rate Limiting de Workers), por IP. Holgado: con datos móviles muchos salen por la misma IP.
+ * Sin la clave: lista vacía, y la app usa los servidores públicos de siempre. Si Cloudflare no contesta: 503 (ídem, y la
+ * app vuelve a pedir enseguida).
+ * ICE_LIMITER (Rate Limiting de Workers), por IP. Holgado: con datos móviles muchos salen por la misma IP.
  */
 /** Cuánto valen (s). La app pide otras a la mitad (src/net/ice.ts). */
-export const ICE_TTL = 6 * 3600;
+export const ICE_TTL = 2 * 3600;
 
 export interface IceEnv {
   TURN_KEY_ID?: string;
@@ -41,7 +42,7 @@ export function pickServers(data: unknown): IceServer[] {
   });
 }
 
-async function turnServers(env: IceEnv, fetcher: typeof fetch): Promise<IceServer[]> {
+async function turnServers(env: IceEnv, fetcher: typeof fetch): Promise<IceServer[] | null> {
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return [];
   try {
     const r = await fetcher(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID.trim())}/credentials/generate-ice-servers`, {
@@ -50,12 +51,13 @@ async function turnServers(env: IceEnv, fetcher: typeof fetch): Promise<IceServe
       body: JSON.stringify({ ttl: ICE_TTL }),
       signal: AbortSignal.timeout(4000),
     });
-    if (r.ok) return pickServers(await r.json());
+    const list = r.ok ? pickServers(await r.json()) : [];
+    if (list.length) return list;
     console.error('turn', r.status);
   } catch (e) {
     console.error('turn', e);
   }
-  return [];
+  return null;
 }
 
 export async function handleIce(request: Request, env: IceEnv, origins: string[], fetcher: typeof fetch = fetch): Promise<Response> {
@@ -68,5 +70,7 @@ export async function handleIce(request: Request, env: IceEnv, origins: string[]
     const { success } = await env.ICE_LIMITER.limit({ key: `ice:${request.headers.get('CF-Connecting-IP') ?? ''}` });
     if (!success) return new Response('{"error":"muchos pedidos"}', { status: 429, headers });
   }
-  return new Response(JSON.stringify({ iceServers: await turnServers(env, fetcher), ttl: ICE_TTL }), { status: 200, headers });
+  const iceServers = await turnServers(env, fetcher);
+  if (!iceServers) return new Response('{"error":"turn"}', { status: 503, headers });
+  return new Response(JSON.stringify({ iceServers, ttl: ICE_TTL }), { status: 200, headers });
 }

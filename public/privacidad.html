@@ -107,13 +107,13 @@
       <p>Solo si jugás en red:</p>
       <ul>
         <li>
-          Para que los dispositivos se encuentren se usa un servidor de conexión, que ve la dirección IP de cada uno y el
-          código de la sala mientras dura la conexión.
+          Para que los dispositivos se encuentren se usan un servidor de conexión nuestro (en Cloudflare) y uno público de
+          respaldo (PeerJS). Ven la dirección IP de cada uno y el código de la sala mientras dura la conexión.
         </li>
         <li>
-          Después la partida va directo entre los dispositivos (WebRTC). Para armar esa conexión se usan servidores
-          públicos de tipo STUN/TURN, que también ven la dirección IP y, en el caso de TURN, retransmiten los datos de la
-          partida.
+          Después la partida va directo entre los dispositivos (WebRTC). Para armar esa conexión se usan servidores de tipo
+          STUN/TURN (de Cloudflare, Google y PeerJS), que también ven la dirección IP y, en el caso de TURN, retransmiten los
+          datos cifrados de la partida cuando no se puede ir directo (pasa seguido con datos móviles).
         </li>
         <li>Los demás jugadores de la sala ven el nombre que elegiste.</li>
         <li>
@@ -152,7 +152,8 @@
           dispositivo), tamaño de pantalla, idioma, modo de juego, número de mano y las últimas jugadas de la partida;
           y para saber si el juego anda lento o la voz no suena: cuánto tardan los toques, el desplazamiento y la
           computadora en responder, la cantidad de núcleos y memoria, el nombre de la placa gráfica, y el estado de la
-          voz del dispositivo (si arrancó, qué idiomas de español tiene y si hubo errores);
+          voz del dispositivo (si arrancó, qué idiomas de español tiene y si hubo errores),
+          y cómo conectó tu última partida en red (por qué servidor, y si fue directa o por TURN; sin direcciones IP);
         </li>
         <li>el país desde el que se envió, según la dirección IP.</li>
       </ul>

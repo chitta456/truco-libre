@@ -250,6 +250,37 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
   "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
   celulares de verdad, iPhone, AAB/APK (se arman en Actions).
 
+## Versión 0.3.0 (en su rama, sin mezclar en dev ni lanzar)
+
+Rama `claude/focused-mendel-bm8550`, 22/12/2026. Servidor de encuentro propio y TURN (docs/PLAN-0.3.0.md). Sale después de
+la 0.2.0 y solo cuando Adriano diga de mezclarla.
+- `NET_VERSION` 7: no juega en red con la 0.1.0 ni la 0.2.0. La 0.2.0 ve el cartel de actualizar; la 0.1.0 no tiene cartel y
+  muestra "Los dos tienen que tener la misma versión del juego: recarguen la página". Decirlo en el anuncio.
+- worker.js nuevo con binding `SALAS` + migración y clave TURN: server/README.md "Sala y TURN". Orden: publicar en Play, web,
+  y recién ahí el worker.js (desde ese momento la 0.2.0 no juega en red hasta actualizar).
+- Si la 0.2.0 no se lanzó todavía en producción, va también su condición (BUZON) y el plan pago antes de promocionar.
+- Textos de novedades 0.3.0: BORRADOR, los aprueba Adriano.
+- A mano, en celulares, con el servidor de prueba activado (nada de esto se pudo probar acá):
+  - [ ] Uno con wifi y otro con datos móviles, en los dos sentidos; y los dos con datos (de distinta empresa si se puede).
+  - [ ] iPhone (web e ícono) ↔ Android (APK) ↔ PC.
+  - [ ] Pasar de wifi a datos en medio de la partida; modo avión 20 s; pantalla apagada 2 minutos.
+  - [ ] Equipos 2 contra 2 y alguien mirando.
+  - [ ] La 0.2.0 contra esta: cartel de actualizar, y contra la compu sigue andando.
+  - [ ] Reporte con `conexion`: "servidor propio" y, con datos, si fue directa o por TURN.
+  - [ ] Métricas en Cloudflare: que la sala dormida no cobre tiempo, y los GB del TURN.
+- Revisión aparte (22/12/2026, subagente, contra origin/dev, con compatibilidad y eficiencia): APRUEBA CON CONDICIONES.
+  Arreglado tras la revisión, con su prueba: el que se reconectaba podía quedar atrapado buscando en el de respaldo (no se
+  veía porque el de prueba contestaba al instante; ahora tarda 5 s como el de verdad); el aviso "no se puede conectar
+  directo" parpadeaba y podía salir después de cerrar; pestañas olvidadas y salas con un servidor caído insistían sin
+  espaciarse; una sala llena dejaba afuera al que la creó; si fallan las credenciales TURN se piden de nuevo a los 20 s.
+  @@SEGUNDA@@
+  Condiciones para activar en PRODUCCIÓN (server/README.md "Sala y TURN"):
+  1. OK de Adriano a que el TURN cobra pasados los 1.000 GB sin tope automático; alerta de facturación ANTES de la clave.
+  2. `ICE_LIMITER` puesto.
+  3. Apagar "Invocation logs" del Worker (guardan el código y el token de las salas).
+  4. Medir en la prueba los GB del TURN por partida y que la sala dormida no cobre tiempo.
+  5. Plan pago de Workers antes de promocionar (el de siempre).
+
 ## Versiones lanzadas
 
 | Versión | Play (versionCode) | Commit | Fecha | Notas |

@@ -2,6 +2,8 @@
 const http = require('http');
 const crypto = require('crypto');
 const PORT = Number(process.env.PORT || 9000);
+/** 0.peerjs.com no contesta al instante que la sala no está: tarda unos 5 s. */
+const EXPIRE_MS = Number(process.env.EXPIRE_MS || 5000);
 const clients = new Map(); // id -> { socket, token }
 
 function send(socket, obj) {
@@ -17,10 +19,10 @@ function onMessage(id, msg) {
   if (!msg || !msg.type || msg.type === 'HEARTBEAT') return;
   const dst = clients.get(msg.dst);
   if (dst) send(dst.socket, { type: msg.type, src: id, dst: msg.dst, payload: msg.payload });
-  else if (msg.type === 'OFFER') {
+  else if (msg.type === 'OFFER') setTimeout(() => {
     const me = clients.get(id);
     if (me) send(me.socket, { type: 'EXPIRE', src: msg.dst, dst: id });
-  }
+  }, EXPIRE_MS);
 }
 
 const server = http.createServer((req, res) => {

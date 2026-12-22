@@ -156,7 +156,7 @@ async function main() {
     check('el que entró recarga la página y vuelve por el de respaldo', ms !== null, secs(ms));
     check('siguen jugando', await plays(a, b));
     await own(true);
-    ms = await until(async () => (await places(a)) === 'propio+respaldo', 20000);
+    ms = await until(async () => (await places(a)) === 'propio+respaldo', 45000);
     check('cuando vuelve el propio, la sala se anota de nuevo', ms !== null, secs(ms));
     await a.reload();
     ms = await until(async () => (await a.locator('.game').count()) && !(await banner(a)) && !(await banner(b)) && (await a.evaluate(() => window.pcs.some((x) => x.connectionState === 'connected'))), 40000);

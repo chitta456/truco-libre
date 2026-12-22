@@ -88,6 +88,15 @@ de estado se demora 0–10 s al azar.
 - Falta probar en el servidor de prueba (solo con Cloudflare de verdad): que conecte, los "pong", modo avión 3 min,
   salir y volver a la app, y que el buzón dormido no cobre tiempo (métricas del Durable Object).
 
+## Fase B (22/12/2026)
+
+**Hecha en la rama `claude/focused-mendel-bm8550`, sin mezclar en `dev`, sin activar y sin lanzar** (versión 0.3.0).
+Plan, costos y qué ve cada versión: docs/PLAN-0.3.0.md. Activación: server/README.md "Sala y TURN".
+- `server/src/sala.ts` (un Durable Object por sala, duerme entre mensajes, 0 D1) y `server/src/ice.ts` (credenciales TURN).
+- 0.peerjs.com queda de respaldo: el que crea la sala se anota en los dos. Así una caída nuestra no corta el juego en red, y
+  las versiones viejas encuentran la sala y se enteran de que hay que actualizar.
+- Lo que sale del cálculo de siempre: el TURN se cobra por GB pasados los 1.000 y no tiene tope automático.
+
 ## Decisiones para Adriano
 
 1. **Plan pago de Workers ($5/mes)**: con lo de hoy, el gratis aguanta ~100 horas-jugador por día y al pasarse se cae todo el servidor.

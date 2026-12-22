@@ -111,8 +111,14 @@ describe('sala de encuentro', () => {
     expect(flood.closed).toBe(1008);
     for (let i = 0; i < MAX_SOCKETS - 1; i++) expect((await enter(guestId(100 + i))).closed).toBeNull();
     expect((await enter(guestId(999))).closed).toBe(1013);
-    // El que creó la sala puede volver igual.
+    // El que creó la sala puede volver igual, también si se había ido.
+    host.close();
     expect(types(await enter(HOST))).toEqual(['OPEN']);
+    // Volver a entrar mil veces no acumula conexiones.
+    const mine = [];
+    for (let i = 0; i < 300; i++) mine.push(await enter(HOST));
+    expect(mine.filter((x) => x.closed === null).length).toBeLessThanOrEqual(2 * MAX_SOCKETS);
+    expect(mine.at(-1)!.closed).toBeNull();
   });
 
   it('revisa el pedido antes de despertar una sala', async () => {

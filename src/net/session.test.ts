@@ -84,7 +84,7 @@ vi.mock('peerjs', () => ({ Peer: fake.FakePeer }));
 const net = vi.hoisted(() => ({ kinds: ['respaldo'] }));
 vi.mock('./servers', () => ({ places: () => net.kinds.map((kind) => ({ kind, options: () => ({ host: kind }) })) }));
 
-import { GuestSession, HostSession, type GuestCallbacks, type HostCallbacks } from './session';
+import { GuestSession, HINT_DIRECT, HostSession, type GuestCallbacks, type HostCallbacks } from './session';
 import { NET_VERSION, peerId } from './protocol';
 
 type Listeners = Map<string, Set<() => void>>;
@@ -580,6 +580,91 @@ describe('dos servidores de encuentro: el propio y el de respaldo', () => {
     expect(seen.fail).toEqual([]);
     expect(seen.status.at(-1)).toBe('reconnecting');
   });
+
+  /** Una hora buscando una sala que no aparece; el de respaldo tarda en contestar (el de PeerJS, ~5 s). */
+  const search = async (slow: number, minutes: number) => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok', true);
+    const tries = { propio: 0, respaldo: 0 };
+    const known = new Map<InstanceType<typeof fake.FakePeer>, number>();
+    await settle();
+    for (let t = 0; t < minutes * 60; t++) {
+      const p = lastPeer();
+      if (!p.destroyed && !p.open) p.serverOpen();
+      const kind = p.options!.host as 'propio' | 'respaldo';
+      while ((known.get(p) ?? 0) < p.conns.length) {
+        known.set(p, (known.get(p) ?? 0) + 1);
+        tries[kind]++;
+        setTimeout(() => !p.destroyed && p.emit('error', { type: 'peer-unavailable' }), kind === 'respaldo' ? slow : 0);
+      }
+      await pass(1000);
+    }
+    return { tries, seen };
+  };
+
+  it.each([[5500], [0]])('buscando mucho tiempo alterna entre los dos (respaldo a los %i ms) y se va espaciando', async (slow) => {
+    const { tries, seen } = await search(slow, 60);
+    expect(tries.propio).toBeGreaterThan(40);
+    expect(tries.respaldo).toBeGreaterThan(40);
+    expect(tries.propio + tries.respaldo).toBeLessThan(180);
+    expect(seen.fail).toEqual([]);
+  }, 60_000);
+
+  it('dos servidores que aceptan y cortan enseguida no arman un bucle rápido', async () => {
+    new GuestSession(guestCb().cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    for (let t = 0; t < 100; t++) {
+      const p = lastPeer();
+      if (!p.destroyed) {
+        p.serverOpen();
+        p.lose();
+      }
+      await pass(100);
+    }
+    expect(all().length).toBeLessThanOrEqual(5);
+  });
+
+  it('"no se puede conectar directo" queda fijo aunque cambie de servidor, y no sale después de cerrar', async () => {
+    const { cb, seen } = guestCb();
+    const g = new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    for (let t = 0; t < 90; t++) {
+      if (!lastPeer().destroyed && !lastPeer().open) lastPeer().serverOpen();
+      await pass(1000);
+    }
+    expect(new Set(hosts()).size).toBe(2);
+    expect(new Set(seen.hint)).toEqual(new Set([HINT_DIRECT]));
+    const n = seen.hint.length;
+    g.close();
+    await pass(30_000);
+    expect(seen.hint).toHaveLength(n);
+  });
+
+  it('la sala abierta en uno insiste en el otro sin apuro, y enseguida al volver internet', async () => {
+    new HostSession(hostCb());
+    await settle();
+    all()[0].emit('error', { type: 'network' });
+    await settle();
+    all()[1].serverOpen();
+    for (let t = 0; t < 3600; t++) {
+      if (!lastPeer().open && !lastPeer().destroyed) lastPeer().emit('error', { type: 'network' });
+      await pass(1000);
+    }
+    const n = all().length;
+    expect(n).toBeGreaterThan(50);
+    expect(n).toBeLessThan(75);
+    fire(winL, 'online');
+    await settle();
+    expect(all()).toHaveLength(n + 1);
+    lastPeer().serverOpen();
+    // Ya anotada y con el otro andando, tampoco apura si se corta.
+    const own = lastPeer();
+    for (let t = 0; t < 3600; t++) {
+      if (!own.disconnected) own.lose();
+      await pass(1000);
+    }
+    expect(own.reconnects).toBeLessThan(75);
+  }, 60_000);
 
   it('después de cerrar no queda nada andando', async () => {
     const { cb } = guestCb();

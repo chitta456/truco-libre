@@ -50,13 +50,13 @@ describe('/red/ice', () => {
     expect(r.headers.get('Cache-Control')).toBe('no-store');
   });
 
-  it('sin la clave, o si Cloudflare falla, contesta una lista vacía (la app usa lo público)', async () => {
+  it('sin la clave contesta una lista vacía, y si Cloudflare falla, 503 (la app usa lo público)', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const never = vi.fn();
     expect(await (await handleIce(ask(), {}, [ORIGIN], never as never)).json()).toEqual({ iceServers: [], ttl: ICE_TTL });
     expect(never).not.toHaveBeenCalled();
     for (const bad of [async () => new Response('no', { status: 401 }), async () => new Response('<html>'), async () => Promise.reject(new Error('red')), async () => Response.json({ iceServers: [null, {}, { urls: 5 }] })])
-      expect(await (await handleIce(ask(), env, [ORIGIN], bad as never)).json()).toEqual({ iceServers: [], ttl: ICE_TTL });
+      expect((await handleIce(ask(), env, [ORIGIN], bad as never)).status).toBe(503);
   });
 
   it('solo desde la app, solo GET, y con tope por IP si está configurado', async () => {

@@ -1,6 +1,6 @@
 # Servidor (Cloudflare Worker `truco-libre-reportes`)
 
-Un solo Worker atiende dos cosas:
+Un solo Worker atiende todo esto:
 
 - **Reportes** ("¿Algo que debamos mejorar?"): la app manda el mensaje y el Worker lo reenvía por mail con
   [Resend](https://resend.com). El mail de destino y la clave de Resend son secretos del Worker: no están en el repo
@@ -13,6 +13,9 @@ Un solo Worker atiende dos cosas:
   tiene un WebSocket con su **buzón**, un Durable Object (clase `Buzon`, `src/buzon.ts`). Cuando alguien lo reta o le
   pide amistad, el Worker le avisa al buzón y el buzón a la app, al instante. Sin el buzón todo anda igual: la app
   pregunta cada pocos segundos.
+- **Juego en red** (0.3.0, fase B de ESCALA.md): `/sala/<CÓDIGO>/peerjs`, el servidor de encuentro (un Durable Object
+  por sala, clase `Sala`, `src/sala.ts`), y `/red/ice`, las credenciales TURN (`src/ice.ts`). Las jugadas no pasan por
+  acá. Sin configurar, la app usa el servidor público de PeerJS como antes. Pasos: "Sala y TURN".
 
 ## Archivos
 
@@ -97,6 +100,59 @@ Se suma al Worker (el mismo `worker.js`, que exporta la clase `Buzon`). Configur
 - No guarda nada propio: lo que escribe es `perfiles.ws` (conectado) en la base D1 del Worker.
 - Probar: con la web de prueba abierta y sesión iniciada, en las herramientas del navegador → Red → WS tiene que
   aparecer `avisos` conectado (101), y un reto de otro celular tiene que llegar al instante.
+
+## Sala y TURN (0.3.0; sin activar en ningún lado todavía)
+
+**Antes:** este `worker.js` anuncia `red: 7` en `/version`, y con eso la 0.2.0 frena lo online y pide actualizar. No
+pegarlo en `trucardo-prueba` hasta terminar de probar la 0.2.0; en producción, el día del lanzamiento de la 0.3.0.
+
+1. **Salas** (gratis dentro de los límites de abajo). Necesita `BUZON` ya puesto (migración `v1`). Al binding de siempre se
+   suma otro de tipo Durable Object namespace: variable `SALAS`, clase `Sala`. Y una migración, una sola vez:
+   ```toml
+   [[durable_objects.bindings]]
+   name = "SALAS"
+   class_name = "Sala"
+
+   [[migrations]]
+   tag = "v2"
+   new_sqlite_classes = ["Sala"]
+   ```
+   Por la API, en la metadata: `{"type": "durable_object_namespace", "name": "SALAS", "class_name": "Sala"}` sumado a
+   TODOS los bindings que ya tiene, y `"migrations": {"old_tag": "v1", "new_tag": "v2", "new_sqlite_classes": ["Sala"]}`.
+   Si ese Worker nunca tuvo `BUZON` (producción hoy): las dos clases juntas, `{"new_tag": "v2", "new_sqlite_classes":
+   ["Buzon", "Sala"]}`, sin `old_tag`. Las subidas siguientes, sin migración. `deploy.sh` NO incluye los Durable Objects.
+2. **Clave TURN** (1.000 GB por mes gratis; después USD 0,05 por GB y Cloudflare NO corta solo: hace falta el OK de Adriano
+   a ese riesgo, y hacer ANTES los pasos 4 y 5): panel de Cloudflare →
+   Realtime → TURN Server → crear una clave, una para prueba (`trucardo-prueba`) y otra para producción (`trucardo`).
+   Muestra un id y un token; el token se ve una sola vez.
+3. En el Worker → Settings → Variables and Secrets: `TURN_KEY_ID` (Text) = el id; `TURN_KEY_API_TOKEN` (**Secret**) =
+   el token. Nunca en el repo ni en un chat.
+4. Panel → Notifications → alerta de uso/facturación de Realtime (o de la cuenta).
+5. `ICE_LIMITER` (obligatorio en producción), binding de Rate Limiting de Workers, para topear los pedidos de credenciales por IP. Holgado (60 por
+   minuto): con datos móviles mucha gente sale por la misma IP. Va con `wrangler` (en el
+   panel ni se ve):
+   ```toml
+   [[ratelimits]]
+   name = "ICE_LIMITER"
+   namespace_id = "1001"
+     [ratelimits.simple]
+     limit = 60
+     period = 60
+   ```
+6. **Registros**: `truco-libre-reportes` guarda cada pedido con su dirección (visto el 22/12/2026; `trucardo-prueba`, no).
+   Ahí irían el código de la sala y su token, y la política de privacidad dice que no se guardan. Antes de activar las
+   salas: Settings → Observability → apagar "Invocation logs" (los errores del código se siguen viendo).
+
+Probar:
+- La web de prueba → crear una sala → herramientas del navegador → Red → WS: tiene que aparecer
+  `peerjs?key=…` a `api-prueba.trucardo.com.ar/sala/…` conectado (101), y otro a `0.peerjs.com`.
+- `/red/ice` (en Red, al crear la sala): `iceServers` con `username`; vacío = falta la clave; 503 = está mal (en
+  los registros del Worker sale `turn 401`).
+- Dos celulares, uno con wifi y otro con datos: tienen que entrar. En un reporte de "¿Algo que debamos mejorar?", la
+  línea `conexion` dice `servidor propio · TURN` (o `directa`).
+
+Para apagarlo sin subir nada: borrar la clave TURN (la app usa el TURN público) o sacar `SALAS` (contesta 503 y usa
+0.peerjs.com). Una partida en curso por conexión directa no se corta.
 
 ## Límites (plan gratis)
 

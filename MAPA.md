@@ -19,7 +19,8 @@ algo en internet o mandar un mail, habla con **un servidor propio** en Cloudflar
            └──── jugadores ─────────┘          │      ├─► D1: base de datos (cuentas, monedas, compras, pase)
                      │                         │      └─► Resend: manda por mail los reportes
                      ├─ "Continuar con Google" ─► FIREBASE (Google confirma quién sos)
-                     └─ "Con amigos" ──────────► PeerJS (solo presenta a los celulares; después juegan directo)
+                     └─ "Con amigos" ──────────► PeerJS (solo presenta a los celulares; después juegan directo).
+                                                Desde la 0.3.0: el WORKER, con PeerJS de respaldo
 ```
 
 - **La app** es lo que ves: menús, mesa, cartas, la compu que juega (la IA corre adentro del celular, no en internet).
@@ -29,7 +30,8 @@ algo en internet o mandar un mail, habla con **un servidor propio** en Cloudflar
 - **D1** es la base de datos del servidor: una planilla gigante donde queda guardado lo de cada cuenta.
 - **Firebase** es de Google: solo se usa para el botón "Continuar con Google". No guarda partidas ni monedas.
 - **Juego en red**: el celular que crea la sala hace de árbitro. PeerJS solo sirve para que los celulares se
-  encuentren con el código de 5 letras.
+  encuentren con el código de 5 letras. Desde la 0.3.0 eso lo hace nuestro servidor (PeerJS queda de respaldo), y si los
+  celulares no se pueden hablar directo (pasa con datos móviles) los datos pasan por un **TURN** de Cloudflare.
 
 ## Dónde vive cada cosa (las cuentas que tenés)
 
@@ -104,6 +106,7 @@ Los archivos que terminan en `.test.ts` son **pruebas**: juegan miles de situaci
   (api.trucardo.com.ar).
 - **DNS**: la "guía telefónica" de internet; traduce nombres a máquinas. La de trucardo.com.ar la maneja Cloudflare.
 - **API**: la "ventanilla" del servidor donde la app hace pedidos (por eso se llama api.trucardo.com.ar).
+- **TURN**: un servidor que pasa los datos entre dos celulares que no se pueden conectar directo.
 - **APK / AAB**: el archivo instalable de Android. El APK se instala a mano (pruebas); el AAB es el que se sube a
   Google Play.
 - **appId**: el nombre único de la app en Android (com.trucardo.app). Una vez en Play, no se cambia más.

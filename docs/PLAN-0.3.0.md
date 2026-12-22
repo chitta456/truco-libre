@@ -15,7 +15,7 @@ que lo diga Adriano**: la 0.2.0 tiene que poder corregirse y salir sin esto.
 - `GET /sala/<CÓDIGO>/peerjs` (WebSocket): un Durable Object por sala (clase `Sala`, binding `SALAS`). Habla el mismo
   idioma que el servidor de PeerJS, así la app sigue usando la librería `peerjs`. Solo pasa los mensajes para armar la
   conexión; las jugadas siguen yendo de un celular al otro. No guarda nada y no usa D1. Duerme entre mensajes.
-- `GET /red/ice`: credenciales TURN de Cloudflare que vencen a las 6 h. La clave queda en el servidor
+- `GET /red/ice`: credenciales TURN de Cloudflare que vencen a las 2 h. La clave queda en el servidor
   (`TURN_KEY_ID`, `TURN_KEY_API_TOKEN`). Sin la clave contesta una lista vacía y la app usa lo de hoy.
 
 **App** (`src/net/`):
@@ -57,12 +57,17 @@ las partidas por TURN, 6 h por día.
 | D1 | 0 | 0 | 0 |
 | TURN (1.000 GB/mes gratis, después USD 0,05/GB) | ~0,3 MB | ~50 GB: USD 0 | ~500 GB: USD 0; si TODAS pasaran por TURN, ~2.700 GB: ~USD 85 |
 
+- El TURN también lleva los controles que WebRTC manda cada pocos segundos: puede ser hasta el doble de lo de la tabla
+  (estimado en la revisión, sin medir; se mide con `egressBytes` en la prueba).
+- Una pestaña olvidada buscando una sala que no existe más: ~50 conexiones por hora a nuestro servidor (y se va
+  espaciando); con nuestro servidor caído, cada sala abierta prueba una vez por minuto.
 - No agrega sondeo: el latido va cada 30 s y lo contesta Cloudflare sin despertar la sala.
 - Plan gratis: 100.000 pedidos por día **entre todo** el Worker. Esto suma poco, pero sigue valiendo lo de ESCALA.md:
   plan pago (USD 5/mes) antes de promocionar.
 - Ojo con el TURN: Cloudflare no corta solo al pasar los 1.000 GB, cobra. Las credenciales vencen y se piden solo desde
-  la app, pero alguien decidido las puede sacar. Recomendado: alerta de facturación, y si algo raro pasa, borrar la clave
-  (el juego sigue con lo de respaldo).
+  la app, pero alguien decidido las puede sacar y usar como quiera: a 100 Mbps, los 1.000 GB se van en un día y después son
+  ~USD 54 por día. Por eso, antes de cargar la clave: alerta de facturación, `ICE_LIMITER` y el OK de Adriano al riesgo.
+  Si algo raro pasa, borrar la clave (el juego sigue con lo de respaldo).
 
 ## Lo que hay que activar a mano (no se activó nada)
 

@@ -42,7 +42,10 @@ const REOPEN_MS = 7000;
 const ICE_GRACE_MS = 3000;
 /** Volver al servidor de encuentro: 1, 2, 4, 8 s y después cada 10 s (al volver internet o la app, enseguida); con
  *  algo de azar, para que no vuelvan todos juntos si se cae el servidor. */
-const serverDelay = (n: number) => Math.min(10_000, 1000 * 2 ** n) * (1 + Math.random() * 0.2);
+const serverDelay = (n: number, max: number) => Math.min(max, 1000 * 2 ** n) * (1 + Math.random() * 0.2);
+const SERVER_MAX_MS = 10_000;
+/** Lo mismo cuando no apura (ya hay partida, o la sala está abierta en el otro servidor). */
+const CALM_MAX_MS = 60_000;
 /** Oculta más que esto (iOS congela la página): la conexión con el servidor de encuentro puede estar muerta sin aviso. */
 const LONG_HIDDEN_MS = 20_000;
 /** Un peer nuevo que no recibe 'open' en este tiempo (red colgada) se reemplaza; si hay otro servidor para probar, antes. */
@@ -51,10 +54,13 @@ const START_HOP_MS = 6000;
 /** Lo que el que entra espera, como mucho, las credenciales TURN. */
 const ICE_WAIT_MS = 2500;
 /** Cada cuánto el que creó la sala se fija si tiene que renovar las suyas (casi siempre no pide nada). */
-const ICE_CHECK_MS = 30 * 60_000;
+const ICE_CHECK_MS = 5 * 60_000;
 /** Al volver a buscar una sala que no aparece: seguido al principio y después más espaciado. */
 const RETRY_SLOW_MS = 10_000;
 const FAST_RETRIES = 40;
+/** Después de unos 10 minutos (una pestaña olvidada), cada tanto; volver a la app o a internet lo despierta. */
+const SLOW_RETRIES = 85;
+const RETRY_IDLE_MS = 60_000;
 
 /**
  * Token fijo de una sala ante el servidor de encuentro, también si se recarga la página (sessionStorage es de esta
@@ -132,6 +138,11 @@ abstract class Session {
     this.wake();
   }
 
+  /** ¿Puede esperar este servidor de encuentro? (hace falta poco: ver CALM_MAX_MS). */
+  protected calm(_peer: Peer): boolean {
+    return false;
+  }
+
   /** Lo que hay que hacer al volver: lo redefine el invitado para reconectarse. */
   protected wake(): void {}
 
@@ -158,7 +169,7 @@ abstract class Session {
       if (!this.links.has(peer)) return;
       link.timer = window.setTimeout(() => {
         if (!this.closed && !peer.destroyed && peer.disconnected) peer.reconnect();
-      }, serverDelay(link.tries++));
+      }, serverDelay(link.tries++, this.calm(peer) ? CALM_MAX_MS : SERVER_MAX_MS));
     });
     peer.on('open', () => {
       link.tries = 0;
@@ -253,7 +264,7 @@ interface Door {
   retries: number;
   /** Ese servidor ya aceptó a este peer alguna vez: de ahí en más vuelve solo (keepAlive). */
   opened: boolean;
-  /** Se cansó de intentar. */
+  /** Se cansó (sigue probando, espaciado); si les pasa a todos, la sala no abre. */
   dead: boolean;
   timer: number;
 }
@@ -300,6 +311,16 @@ export class HostSession extends Session {
 
   protected override wake(): void {
     void this.renewIce();
+    for (const d of this.doors) {
+      if (d.peer || !d.timer) continue;
+      clearTimeout(d.timer);
+      d.retries = 0;
+      void this.open(d);
+    }
+  }
+
+  protected override calm(peer: Peer): boolean {
+    return this.doors.some((d) => d.peer !== peer && d.peer?.open);
   }
 
   /** Se anota con el código de ahora (de cero: si estaba anotada con otro, lo suelta). */
@@ -327,6 +348,7 @@ export class HostSession extends Session {
   }
 
   private async open(door: Door) {
+    door.timer = 0;
     let peer: Peer;
     const code = this.code;
     try {
@@ -347,6 +369,7 @@ export class HostSession extends Session {
       if (peer !== door.peer) return;
       door.retries = 0;
       door.opened = true;
+      door.dead = false;
       this.cb.onHint?.(null);
       if (!this.opened) {
         this.opened = true;
@@ -381,12 +404,12 @@ export class HostSession extends Session {
         if (!up && this.doors.length === this.places.length && door.retries >= 1) this.cb.onHint?.(HINT_SERVER);
         // Con el código fijo, hasta que el servidor suelte la registración vieja (90 s) y un poco más. Si la sala ya
         // está abierta en el otro servidor, sin apuro.
-        if (door.retries++ < (this.opened || this.resuming ? 60 : 30))
-          door.timer = window.setTimeout(() => !this.closed && void this.open(door), up ? 15_000 : 3000);
-        else {
-          door.dead = true;
-          if (this.doors.every((d) => d.dead)) this.cb.onFail('No se pudo abrir la sala. Fijate la conexión a internet.');
-        }
+        const tired = !up && door.retries >= (this.opened || this.resuming ? 60 : 30);
+        const wait = up ? (door.retries < 4 ? 15_000 : CALM_MAX_MS) : tired ? CALM_MAX_MS : 3000;
+        door.retries++;
+        if (tired) door.dead = true;
+        if (this.doors.every((d) => d.dead)) return this.cb.onFail('No se pudo abrir la sala. Fijate la conexión a internet.');
+        door.timer = window.setTimeout(() => !this.closed && void this.open(door), wait);
       } else if (type === 'browser-incompatible') {
         this.cb.onFail('Este navegador no permite jugar en red');
       }
@@ -554,6 +577,7 @@ export class GuestSession extends Session {
   private lost = 0;
   private attempts = 0;
   private serverFails = 0;
+  private hint: string | null = null;
   private openTimer = 0;
   private startTimer = 0;
   /** El peer está anotado en el servidor de encuentro (llegó 'open' y no se cortó). */
@@ -615,8 +639,7 @@ export class GuestSession extends Session {
       clearTimeout(this.startTimer);
       this.starting = false;
       this.ready = true;
-      this.serverFails = 0;
-      this.cb.onHint?.(null);
+      if (this.hint === HINT_SERVER) this.setHint(null);
       // Si volvió el servidor con la partida andando, la conexión directa sigue: no se rehace.
       if (!this.connected) this.connect();
     });
@@ -639,6 +662,15 @@ export class GuestSession extends Session {
     });
   }
 
+  private setHint(hint: string | null) {
+    this.hint = hint;
+    this.cb.onHint?.(hint);
+  }
+
+  protected override calm(): boolean {
+    return this.connected;
+  }
+
   /** Pasa a buscar en el otro servidor de encuentro (si no hay otro, en el mismo). */
   private hop(ms = 0) {
     this.at = (this.at + 1) % this.places.length;
@@ -650,7 +682,7 @@ export class GuestSession extends Session {
   private serverFailed(waited = false) {
     const n = ++this.serverFails;
     const others = this.places.length - 1;
-    if (n >= 2) this.cb.onHint?.(HINT_SERVER);
+    if (n >= 2) this.setHint(HINT_SERVER);
     this.hop(waited || n <= others ? 0 : Math.min(15_000, 3000 * 2 ** (n - others - 1)));
   }
 
@@ -660,6 +692,7 @@ export class GuestSession extends Session {
    * cada tanto se mira en el otro servidor, por si el que creó la sala perdió este.
    */
   private roomMissing() {
+    this.serverFails = 0;
     const n = ++this.misses[this.at];
     if (!this.everConnected && n >= 2) return this.cb.onFail(`No se encontró la sala ${this.code}. Fijate el código.`);
     if (this.places.length === 1 || (this.everConnected && n % 3 !== 0)) return this.retry();
@@ -668,7 +701,8 @@ export class GuestSession extends Session {
   }
 
   private retryDelay(): number {
-    return (this.lost++ < FAST_RETRIES ? RETRY_MS : RETRY_SLOW_MS) + Math.random() * 1000;
+    const n = this.lost++;
+    return (n < FAST_RETRIES ? RETRY_MS : n < SLOW_RETRIES ? RETRY_SLOW_MS : RETRY_IDLE_MS) + Math.random() * 1000;
   }
 
   /**
@@ -683,6 +717,9 @@ export class GuestSession extends Session {
     this.starting = true;
     this.drop(old);
     this.cancelLater();
+    // El vencimiento de la conexión del peer que se suelta haría otro salto (el de respaldo tarda ~5 s en decir que la
+    // sala no está): quedaba siempre en el mismo servidor.
+    clearTimeout(this.openTimer);
     clearTimeout(this.startTimer);
     this.startTimer = window.setTimeout(() => {
       if (!this.closed) void this.start();
@@ -700,6 +737,7 @@ export class GuestSession extends Session {
     }
     this.attempts++;
     const old = this.conn;
+    void loadIce();
     freshIce(this.peer);
     const c = this.peer.connect(peerId(this.code), { reliable: true });
     this.conn = c;
@@ -710,14 +748,14 @@ export class GuestSession extends Session {
     // Si la conexión directa no se abre en un rato, se prueba de nuevo (al volver, más seguido: el otro puede estar
     // volviendo de un corte y el pedido anterior se perdió).
     this.openTimer = window.setTimeout(() => {
-      if (c !== this.conn || c.open) return;
+      if (this.closed || c !== this.conn || c.open) return;
       // Sin TURN, con datos móviles muchas veces no hay forma de conectarse directo (también si alguno pasó de wifi a
       // datos en medio de la partida: después de ~1 min de intentos, para no confundirlo con el otro sin internet).
-      if (!this.everConnected || this.attempts >= 6) this.cb.onHint?.(HINT_DIRECT);
+      if (!this.everConnected || this.attempts >= 6) this.setHint(HINT_DIRECT);
       // Este servidor puede tener anotado al otro de antes de un corte: cada tanto se busca en el otro.
       if (this.places.length > 1 && this.attempts % 3 === 0) {
         if (this.everConnected) this.cb.onStatus('reconnecting');
-        this.hop();
+        this.hop(this.retryDelay());
       } else this.retry();
     }, this.everConnected ? REOPEN_MS : OPEN_MS);
     c.on('open', () => {
@@ -741,7 +779,7 @@ export class GuestSession extends Session {
         case 'state':
           if (!this.everConnected || this.attempts > 0) {
             this.cb.onStatus('connected');
-            this.cb.onHint?.(null);
+            this.setHint(null);
           }
           this.connectedOk();
           this.cb.onState(m.state, m.ready, m.seat, m.away, m.watchers ?? null);
@@ -749,7 +787,7 @@ export class GuestSession extends Session {
         case 'lobby':
           if (!this.everConnected || this.attempts > 0) {
             this.cb.onStatus('connected');
-            this.cb.onHint?.(null);
+            this.setHint(null);
           }
           this.connectedOk();
           this.cb.onLobby(m.lobby);
@@ -789,6 +827,7 @@ export class GuestSession extends Session {
     this.everConnected = true;
     this.attempts = 0;
     this.lost = 0;
+    this.serverFails = 0;
     this.misses.fill(0);
   }
 

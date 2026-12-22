@@ -46,9 +46,12 @@ describe('credenciales TURN', () => {
     fetcher.mockRejectedValue(new Error('red'));
     await expect(loadIce(BASE)).resolves.toBeUndefined();
     await expect(loadIce('')).resolves.toBeUndefined();
-    vi.advanceTimersByTime(10_001);
+    vi.advanceTimersByTime(20_001);
+    fetcher.mockImplementation(async () => new Response('no', { status: 429 }));
     await loadIce(BASE);
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(20_001);
+    await loadIce(BASE);
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 });
 

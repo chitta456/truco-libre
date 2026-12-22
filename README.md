@@ -17,7 +17,8 @@ Reglas completas: [REGLAS.md](REGLAS.md) (también se ven dentro del juego, bot�
   (estilo *calculadora*, que no miente, o *pícara*, que a veces miente). La IA corre en el navegador, sin servidor.
 - Truco normal: contra la computadora o **en red** (cada uno en su celular o compu: uno crea la sala y le pasa el
   código o el link al otro; anda en la misma WiFi y por internet). Conexión directa entre los dos (WebRTC con
-  [PeerJS](https://peerjs.com/); su servidor público solo se usa para que se encuentren).
+  [PeerJS](https://peerjs.com/); para encontrarse usan nuestro servidor, con el público
+  de PeerJS de respaldo).
 - Elección libre, variantes para probar: **Original**, **A · Fichas** (fijas o con recarga), **C · Mazo que se gasta** y **A + C**.
 - **Equipos**: 2 contra 2 o 3 contra 3 en el truco normal, contra la computadora o **en red** (cada uno en su celular
   con el código de sala; la computadora juega en los lugares que queden libres); en 3 contra 3, pica-pica opcional;
