@@ -169,9 +169,8 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       Antes de lanzarla: subir el worker.js nuevo (perfiles.sala) también a trucardo-prueba para probar "Mirar"
       desde amigos; privacidad.html de dev ya lo explica.
       NO hacer: chat de voz ni sección de curiosidades/historia del truco.
-- [x] Ventana "¿Qué hay de nuevo?" (hecho en dev el 18/12/2026; ver arriba; revisión aparte con eficiencia: APROBADA, cero pedidos al servidor). Antes de lanzar: que Adriano apruebe los
-      textos del borrador 0.2.0 de `src/novedades.ts` (se leen en Personalizar de la web de prueba) y confirmar el
-      número de versión.
+- [x] Ventana "¿Qué hay de nuevo?" (hecho en dev el 18/12/2026; ver arriba; revisión aparte con eficiencia: APROBADA, cero pedidos al servidor). Textos y
+      número 0.2.0 aprobados por Adriano el 18/12/2026 ("confirmo ambas").
 - [x] Lo que Adriano vio probando la de prueba en su iPhone 11 (17/12/2026; hecho en dev):
       - "al tocar 2 veces en la carta para tirarla, lo sentía lento": sin el "doble toque = zoom" de iOS
         (touch-action en toda la app) y la carta elegida crece sin correrse, así el segundo toque cae adentro.
@@ -187,15 +186,47 @@ Play)". La 50 queda para la prueba cerrada; en la próxima van:
       instante. Sin cambios de servidor. Probar en el iPhone: cerrar la web del ícono del todo UNA vez (deslizarla
       en el selector de apps), abrirla, ver el commit y el ⚡, y retar en los dos sentidos (también con la pantalla
       apagada un rato).
-      Antes de lanzarla: decidir que deploy.yml no publique trucardo.com.ar con commits de solo documentos (hoy
-      cada push a main publica y, con esto, cada publicación recarga a todos los jugadores web una vez: ~3–4 pedidos
-      al Worker por jugador). Ojo: REGLAS.md se usa en el juego (no ignorar todos los .md).
+      Hecho (22/12/2026): deploy.yml ya no publica trucardo.com.ar si, desde lo PUBLICADO (version.json de
+      trucardo.com.ar), solo cambiaron documentos (.md, docs/, propuestas/, tienda/); REGLAS.md sí cuenta (va en el
+      juego). Si no puede leer lo publicado o no conoce ese commit, publica.
 - [x] Modo avión en una partida en red (Adriano, 18/12/2026, iPhone que creó la sala contra la PC; hecho en dev):
       al sacarlo, la partida no volvía nunca (la sala se mudaba a otro código) y la PC no se enteraba del corte.
       Ahora el que se queda esperando ve "Se cortó la conexión con X" a los ~9 s y, al volver internet, siguen solos
       en segundos con el mismo código. Sin mensajes nuevos: con la 50 del otro lado también se ve el corte.
       Probar en el iPhone: partida contra la PC, modo avión 20 s y sacarlo, en los dos sentidos (el iPhone creando
       la sala y entrando a la de la PC).
+
+## Versión 0.2.0 (preparada en dev el 22/12/2026, sin lanzar)
+
+Adriano (22/12/2026): "Quiero que planifiques las futuras actualizaciones y empieces a implementarlas 1 a 1". Esta es
+la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible web y app y aprobado en Play.
+- package.json 0.2.0 (también versionName del AAB: android.yml lo toma de package.json; antes quedaba "0.1.0").
+- Novedades 0.2.0 aprobadas. server/worker.js regenerado (lleva `ultima` 0.2.0).
+- AAB (artifact `trucardo-aab-play` de "App de Android" del commit de dev): habla con el servidor de SIEMPRE
+  (api.trucardo.com.ar, paso "Web para Play"); el APK de prueba, con api-prueba. Servidor de la prueba cerrada: lo
+  decide Adriano (si es el de siempre, ahí todavía no hay amigos hasta pegar el worker.js nuevo, que es tocar
+  producción).
+- Reporte del 16/12 (web, commit 6e20cf1: "Podía matar mi ancho de basto con el ancho de espada y no lo mató"):
+  NO es un error. La compu tenía ancho de espada, 12 de espada y 6 de copa contra el ancho de basto. Matarlo en la
+  primera gana 22 de 34 manos (pierde si la otra carta del jugador le gana al 12: 7 de espada u oro, un 3, un 2 o
+  un ancho falso); dejarlo pasar con el 6 y ganar la segunda y la tercera con el 12 y el ancho de espada gana las
+  34 (100 %). La IA elige el 6 de copa siempre (20 de 20, con distintas cartas del jugador), y así ganó esa mano.
+- Revisión aparte (22/12/2026, subagente, de TODO lo cambiado desde 5d509db, con compatibilidad y eficiencia):
+  APRUEBA CON CONDICIONES (y aprobó los arreglos posteriores). Compatible con la 50 (NET_VERSION 6 igual; mensajes nuevos que la 50 ignora; servidor
+  solo agrega; guardado sin migraciones). Arreglado tras la revisión: deploy.yml compara con lo publicado (antes un
+  push de documentos después de uno cancelado del juego dejaba la web vieja); al reiniciarse los buzones la app no
+  vuelve en el mismo segundo (primer reintento 1–15 s, pedido de estado 0–10 s al azar); ensureSchema reintenta si
+  D1 falla; versionName. Condiciones para el día del lanzamiento:
+  1. worker.js de producción CON el binding BUZON + migración, y verificar `push: true` en POST /cuenta/amigos (sin
+     eso, el respaldo pregunta cada 3–15 s: 400–900 pedidos por hora por jugador).
+  2. Plan pago de Workers antes de promocionar (con 1.000 a la vez el gratis no alcanza y se cae también la 50).
+  3. El día del lanzamiento, mirar que https://trucardo.com.ar/version.json tenga el commit lanzado.
+  Pendiente sin urgencia (no frena): ganadas/perdidas entre amigos falsificables; sin tope por minuto en pedir/
+  borrar amigo; `buscar` con LIKE recorre todos los perfiles; tabla `retos` y GROUP BY de partidas_amigos sin
+  limpieza; /version sin caché; bajar el respaldo HTTP a 30–60 s tras varios reintentos; hechos por partida.
+- Pruebas corridas (22/12/2026): tsc; `npm test` completo (30 archivos, 272 tests); e2e regress.cjs (TODO OK, con
+  "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
+  celulares de verdad, iPhone, AAB/APK (se arman en Actions).
 
 ## Versiones lanzadas
 

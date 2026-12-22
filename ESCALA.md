@@ -58,7 +58,15 @@ cada 2–3 min en vez de por mano.
 ### Compatibilidad con la 50
 
 Amigos no existe en la 50: no hay nada que mantener. Las cuentas de la 50 (`/cuenta`, hechos, compras, `/version`) siguen por HTTP igual.
-El HTTP de Amigos queda como respaldo lento (60 s) por si el WebSocket no conecta (redes que lo bloquean).
+El HTTP de Amigos queda como respaldo por si el WebSocket no conecta (redes que lo bloquean). OJO (revisión aparte de
+la 0.2.0, 22/12/2026): ese respaldo NO es lento: pregunta como antes (cada 15 s, 4 s con un amigo libre, 3 s esperando
+un reto; 400–900 pedidos por hora por jugador). Por eso el worker.js de producción tiene que ir con el binding BUZON y
+su migración (server/README.md) y después verificar que POST /cuenta/amigos devuelva `push: true`; si no, el plan
+gratis se termina enseguida. Pendiente: bajar a 30–60 s después de varios reintentos fallidos.
+Revisión aparte 0.2.0: con todo (hechos por mano, verificar el token) da ~USD 45–55/mes con 10.000 a la vez 6 h por
+día y D1 cerca de su techo (~1.000 consultas/s) en el pico; antes de llegar ahí, mandar los hechos por partida. Al
+reiniciarse los buzones (Worker nuevo) ya no vuelven todos juntos: el primer reintento va entre 1 y 15 s y el pedido
+de estado se demora 0–10 s al azar.
 
 ### Fases
 

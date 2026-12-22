@@ -23,6 +23,8 @@ async function fresh(browser, name, opts = { viewport: { width: 393, height: 780
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('truco-libre/v1/prefs', JSON.stringify({ confirmPlay: false }));
+    // "¿Qué hay de nuevo?" ya visto (se prueba aparte, en "novedades").
+    localStorage.setItem('truco-libre/v1/novedades', JSON.stringify({ visto: '99.0.0' }));
     localStorage.setItem('truco-libre/v1/sound', JSON.stringify({ muted: true, music: false, musicVolume: 0, sfx: false, sfxVolume: 0, voice: false }));
   });
   await page.reload();
@@ -372,6 +374,25 @@ async function leaveGame(p) {
     check('red 2v2: sincronizados', hn === bn, `host ${hn} beto ${bn}`);
     errors.push(...host.errors, ...beto.errors);
     await host.context().close(); await beto.context().close();
+  }
+
+  // --- "¿Qué hay de nuevo?": sale una vez al que viene de una versión anterior, nunca en una instalación nueva ---
+  {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 780 }, deviceScaleFactor: 1 });
+    const p = await ctx.newPage();
+    await p.goto(BASE);
+    await sleep(800);
+    check('novedades: no sale en una instalación nueva', !(await p.locator('#novedades-title').isVisible()));
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('truco-libre/v1/prefs', JSON.stringify({ name: 'Viejo' })); });
+    await p.reload();
+    await sleep(800);
+    // La entrada más nueva de src/novedades.ts es la de package.json (LANZAMIENTO.md): tiene que salir.
+    check('novedades: sale al que viene de antes', await p.locator('#novedades-title').isVisible());
+    await p.getByRole('button', { name: '¡A jugar!' }).click();
+    await p.reload();
+    await sleep(800);
+    check('novedades: sale una vez y no vuelve', !(await p.locator('#novedades-title').isVisible()));
+    await ctx.close();
   }
 
   check('sin errores en la consola', errors.length === 0, errors.slice(0, 5).join(' | '));

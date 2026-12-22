@@ -203,6 +203,8 @@ export function useFriends(opts: {
     let stable: ReturnType<typeof setTimeout> | undefined;
     let hide: ReturnType<typeof setTimeout> | undefined;
     let slow: ReturnType<typeof setTimeout> | undefined;
+    /** El pedido de estado después de un corte (con demora al azar). */
+    let late: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
     /** Llegó un aviso con la app oculta: se pregunta al volver. */
     let missed = false;
@@ -210,8 +212,11 @@ export function useFriends(opts: {
     const schedule = () => {
       clearTimeout(retry);
       if (closed) return;
+      const first = tries === 0;
       const base = RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)];
-      retry = setTimeout(() => void connect(), base + Math.random() * Math.min(base, 10_000));
+      // El primer reintento, repartido entre 1 y 15 s: si se reinician todos los buzones a la vez (Worker nuevo), no
+      // vuelven todos juntos (revisión aparte de la 0.2.0, 22/12/2026).
+      retry = setTimeout(() => void connect(), base + Math.random() * (first ? 14_000 : Math.min(base, 10_000)));
     };
     const stopTimers = () => {
       clearInterval(ping);
@@ -231,7 +236,9 @@ export function useFriends(opts: {
       }
       setPushOn(false);
       live.current.pushOn = false;
-      kick.current();
+      // Preguntar el estado, pero no todos en el mismo segundo si se cortaron todos juntos (0–10 s al azar).
+      clearTimeout(late);
+      late = setTimeout(() => kick.current(), Math.random() * 10_000);
       if (visible()) schedule();
     };
     const sendPing = (sock: WebSocket) => {
@@ -259,7 +266,8 @@ export function useFriends(opts: {
         missed = false;
         setPushOn(true);
         live.current.pushOn = true;
-        // Lo que pasó mientras no había conexión.
+        // Lo que pasó mientras no había conexión (ya no hace falta el pedido demorado del corte).
+        clearTimeout(late);
         kick.current(true);
       };
       sock.onmessage = (e) => {
@@ -329,6 +337,7 @@ export function useFriends(opts: {
       clearTimeout(retry);
       clearTimeout(hide);
       clearTimeout(slow);
+      clearTimeout(late);
       stopTimers();
       const sock = ws;
       ws = null;

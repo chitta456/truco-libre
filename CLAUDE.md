@@ -16,8 +16,10 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
-  - Ventana "¿Qué hay de nuevo?" hecha en dev (18/12/2026): que Adriano apruebe los textos del borrador 0.2.0 de
-    src/novedades.ts (Personalizar > "¿Qué hay de nuevo?" en la web de prueba) y el número de la próxima versión.
+  - 0.2.0 PREPARADA en dev (22/12/2026; LANZAMIENTO.md "Versión 0.2.0"): revisión aparte aprobada con condiciones
+    (BUZON en producción + plan pago antes de promocionar). Falta: pruebas a mano en celulares, que Adriano elija el
+    servidor de la prueba cerrada, subir el AAB a Play. Adriano pidió planificar las próximas actualizaciones e
+    implementarlas de a una, cada una en una sesión nueva.
   - trucardo-prueba YA tiene el worker.js de dev (sha256 1e5f35b6…b1e7, BUZON + DB; verificado 18/12 por la API).
     Falta que Adriano cierre del todo la web del ícono del iPhone UNA vez, vea "Versión 0.1.0 · <commit>" al pie de
     Personalizar y el ⚡ en "Amigos", y pruebe retos en los dos sentidos (también con la pantalla apagada). Después,
@@ -28,12 +30,11 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
     entrando): el otro tiene que ver "Se cortó la conexión con X" y al sacarlo seguir solos.
   - Que confirme en su iPhone 11 el doble toque y que en los campos de texto se pueda elegir una palabra.
   - Si quiere que la compu mate con el 3 "más humana" (reporte 61f80a8; hoy se lo guarda porque gana más).
-- Antes del próximo lanzamiento (además de LANZAMIENTO.md completa + revisión aparte): subir la versión de
-  package.json en dev antes del AAB; actualizar Seguridad de los datos en Play (amigos, nombre); probar amigos y
+- Antes del próximo lanzamiento (además de LANZAMIENTO.md completa + revisión aparte): actualizar Seguridad de los datos en Play (amigos, nombre); probar amigos y
   "Mirar" en dos celulares reales; agregar en Firebase el SHA-1 de la clave de firma de Play; Publicación
   administrada; pegar worker.js en producción el día del lanzamiento con BUZON + migración; apagar workers.dev;
-  decidir el plan pago de Workers ($5/mes, ESCALA.md) antes de promocionar; que deploy.yml no publique con commits
-  de solo documentos (cada publicación recarga una vez a todos los jugadores web; REGLAS.md sí va en el juego).
+  decidir el plan pago de Workers ($5/mes, ESCALA.md) antes de promocionar; verificar version.json de
+  trucardo.com.ar después de pasar a main (deploy.yml no publica si desde lo publicado solo cambiaron documentos).
 - Mejoras sugeridas, sin pedir todavía: mandar /cuenta/hechos por partida y no por mano (ESCALA.md); el GROUP BY de
   partidas_amigos crece sin tope.
 - Forma de trabajo: rioplatense, conciso; al terminar explicarle a Adriano en 1–2 líneas qué cambió y dónde verlo
@@ -147,6 +148,7 @@ Código
 Pruebas y herramientas
 - `npm test` completo ~3,5 min (en contenedores lentos 8 min; los tests de partidas libres pueden pasarse del tiempo:
   es la máquina). ui/lessons.test.ts: correrlo si se cambia un guion de lección. ai/coach.test.ts lleva timeout 60 s.
+- e2e: los que siembran localStorage ponen 'novedades' {visto:'99.0.0'} (si no, la ventana tapa todo).
 - e2e/regress.cjs antes y después de cambios grandes; e2e/amigos.cjs (+ amigos-server.ts, build VITE_TEST_AUTH=1);
   red local: e2e/mini-peer.cjs o `npx peer --port 9000 --host 127.0.0.1` con VITE_PEER_HOST=localhost
   VITE_PEER_PORT=9000 (0.peerjs.com no se alcanza desde el contenedor). CI: e2e.yml en cada push.

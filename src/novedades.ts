@@ -14,7 +14,7 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
-    // BORRADOR (18/12/2026): falta que Adriano apruebe los textos y confirmar el número de la próxima versión.
+    // Aprobados por Adriano el 18/12/2026 ("confirmo ambas": textos y número 0.2.0).
     version: '0.2.0',
     items: [
       '👥 Amigos: agregalos con tu código o buscándolos por nombre, y retalos a una partida.',

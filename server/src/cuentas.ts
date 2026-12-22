@@ -119,6 +119,8 @@ function ensureSchema(db: D1) {
         // Si la columna ya está, D1 contesta "duplicate column": se sigue.
         for (const sql of FRIENDS_ALTER) await db.prepare(sql).run().catch(() => {});
       });
+    // Si falla (error pasajero de D1), el próximo pedido vuelve a intentar: no queda roto hasta que se recicle el isolate.
+    p.catch(() => ready.delete(db));
     ready.set(db, p);
   }
   return p;

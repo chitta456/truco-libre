@@ -35,6 +35,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci
+      # Lo que Play muestra como versión (versionName) = la de package.json (si no, quedaba "0.1.0" fijo).
+      - run: echo "VERSION_NAME=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
       - run: npm run build
         env:
           # Dirección del servidor de reportes (secret del repo; vacío = sin botón de reportes).

@@ -5,7 +5,7 @@
 * publica la última lanzada; si es más nueva que esta, se sugiere actualizar con un cartelito que se puede cerrar
 * (sin bloquear nada: el bloqueo es solo por NET_VERSION/API_VERSION).
 */
-var APP_VERSION = "0.1.0";
+var APP_VERSION = "0.2.0";
 /** XP por partida terminada: ganar da el doble. A 30 vale el doble que a 15; a 6 exacto, menos (es corta). */
 function matchXp(f) {
 	const base = f.exact ? 6 : f.target >= 30 ? 30 : 15;
@@ -1627,6 +1627,7 @@ function ensureSchema(db) {
 			for (const sql of FRIENDS_SCHEMA) await db.prepare(sql).run();
 			for (const sql of FRIENDS_ALTER) await db.prepare(sql).run().catch(() => {});
 		});
+		p.catch(() => ready.delete(db));
 		ready.set(db, p);
 	}
 	return p;

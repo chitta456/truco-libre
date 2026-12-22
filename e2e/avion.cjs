@@ -36,6 +36,7 @@ async function fresh(browser) {
   await page.evaluate(() => {
     localStorage.clear();
     localStorage.setItem('truco-libre/v1/prefs', JSON.stringify({ confirmPlay: false }));
+    localStorage.setItem('truco-libre/v1/novedades', JSON.stringify({ visto: '99.0.0' }));
     localStorage.setItem('truco-libre/v1/sound', JSON.stringify({ muted: true, music: false, musicVolume: 0, sfx: false, sfxVolume: 0, voice: false }));
   });
   await page.reload();

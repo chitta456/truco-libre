@@ -32,6 +32,7 @@ async function person(browser, uid, name, url = BASE) {
   await p.evaluate(({ uid, name, token, K }) => {
     localStorage.clear();
     localStorage.setItem(K + 'prefs', JSON.stringify({ confirmPlay: false, name }));
+    localStorage.setItem(K + 'novedades', JSON.stringify({ visto: '99.0.0' }));
     localStorage.setItem(K + 'sound', JSON.stringify({ muted: true, music: false, musicVolume: 0, sfx: false, sfxVolume: 0, voice: false }));
     localStorage.setItem(K + 'account', JSON.stringify({ uid, name, synced: false, pending: [] }));
     localStorage.setItem('prueba/token', token);
@@ -119,8 +120,12 @@ const net = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null
     // Se corta la señal de todos: la app se reconecta sola en pocos segundos.
     await stats(true);
     const cut = (await (await fetch(`${SERVER}/cortar`)).json()).cortados;
-    await sleep(6000);
-    const again = (await stats())['/cuenta/amigos/avisos'] ?? 0;
+    // El primer reintento va entre 1 y 15 s al azar (para que no vuelvan todos juntos si se reinician los buzones).
+    let again = 0;
+    for (let t = 0; t < 17 && again < 3; t++) {
+      await sleep(1000);
+      again = (await stats())['/cuenta/amigos/avisos'] ?? 0;
+    }
     check('avisos: si se corta, se reconecta solo', cut === 3 && again >= 3, `cortados ${cut}, reconectados ${again}`);
     // Pantalla apagada (revisión aparte 18/12/2026): iOS congela los temporizadores y el cierre de los 30 s no corre;
     // al volver, si estuvo oculta 30 s o más, abre otro WebSocket (el viejo puede estar muerto); si fue un ratito, no.
