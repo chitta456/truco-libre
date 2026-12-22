@@ -1,6 +1,6 @@
 // Juego en red con el servidor de encuentro propio y TURN (0.3.0, docs/PLAN-0.3.0.md), de punta a punta: por el propio,
 // con el propio caído (antes y en medio de la partida), con el de respaldo caído, por TURN de verdad (coturn) y contra
-// versiones anteriores, que tienen que ver que hay que actualizar. Levanta y corta sola todos los servidores.
+// versiones anteriores, que tienen que poder jugar con esta. Levanta y corta sola todos los servidores.
 // Uso (necesita playwright; para el TURN, turnserver: apt-get install coturn):
 //   npx vite build -c e2e/amigos-server.config.ts
 //   VITE_FEEDBACK_URL=http://localhost:8798 VITE_PEER_HOST=localhost VITE_PEER_PORT=9100 npx vite build --outDir /tmp/e2e-encuentro
@@ -37,7 +37,6 @@ const own = (on) => fetch(`${SERVER}/encuentro?on=${on ? 1 : 0}`);
 const page = (dir, port) => run('node', [__dirname + '/../node_modules/vite/bin/vite.js', 'preview', '--bypass-lock', '--outDir', dir, '--port', String(port), '--strictPort']);
 
 const K = 'truco-libre/v1/';
-const OLD_MSG = /actualiz|misma versión del juego/i;
 /** Un jugador. relay: solo puede conectarse por TURN (como dos celulares con datos móviles). */
 async function person(browser, name, { base = 'http://localhost:4180/', relay = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 780 }, deviceScaleFactor: 1 });
@@ -212,6 +211,12 @@ async function main() {
     await bye(a, b);
 
   }
+  if (OLD.length) {
+    await stop(srv);
+    srv = server(hasTurn);
+    await up(SERVER + '/version');
+  }
+  // Las versiones anteriores solo conocen el servidor de PeerJS (el de respaldo): ahí se encuentran con esta.
   for (const [i, [version]] of OLD.entries()) {
     const old = { base: `http://localhost:${4181 + i}/` };
     console.log(`\n— Contra la versión ${version} —`);
@@ -219,25 +224,63 @@ async function main() {
     b = await person(browser, 'Beto', old);
     code = await create(a);
     await until(async () => (await places(a)) === 'propio+respaldo', 5000);
-    // La 0.2.0 pregunta /version y muestra el cartel; la 0.1.0 no: entra, la rechazan y muestra el texto que ya traía.
-    await join(b, code).catch(() => {});
-    ms = await until(async () => OLD_MSG.test(await b.locator('body').innerText()), 20000);
-    const text = (await b.locator('body').innerText()).split('\n').find((x) => OLD_MSG.test(x)) ?? '';
-    check('la vieja quiere entrar a una sala nueva: avisa que hay que actualizar y no entra', ms !== null && !(await b.locator('.game').count()), `"${text}"`);
+    await join(b, code);
+    ms = await inGame(a, b);
+    check('la vieja entra a una sala nueva y juegan', ms !== null && (await plays(a, b)), secs(ms));
+    await b.reload();
+    ms = await until(async () => (await b.locator('.game').count()) && !(await banner(b)) && !(await banner(a)), 30000);
+    check('la vieja recarga la página, vuelve y siguen', ms !== null && (await plays(a, b)), secs(ms));
+    await a.reload();
+    ms = await until(async () => (await a.locator('.game').count()) && !(await banner(a)) && !(await banner(b)) && (await a.evaluate(() => window.pcs.some((x) => x.connectionState === 'connected'))), 40000);
+    check('la nueva (que creó la sala) recarga y se vuelven a encontrar', ms !== null && (await plays(a, b)), secs(ms));
     await bye(a, b);
 
-    // Sin poder saber del servidor que hay una nueva (así es la que nunca preguntaba): crea la sala igual.
     a = await person(browser, 'Ana');
     b = await person(browser, 'Beto', old);
-    await b.route('**/version*', (r) => r.abort());
-    await b.reload();
-    await sleep(500);
     code = await create(b);
     await join(a, code);
-    ms = await until(async () => /versión vieja|versiones distintas/.test(await a.locator('body').innerText()), 25000);
-    check('la nueva entra a una sala vieja: avisa que las versiones no son iguales', ms !== null, secs(ms));
-    check('y la vieja no arranca la partida', !(await b.locator('.game').count()));
+    ms = await inGame(a, b);
+    check('la nueva entra a una sala vieja y juegan', ms !== null && (await plays(b, a)), `${secs(ms)}, por el ${await places(a)}`);
+    await a.reload();
+    ms = await until(async () => (await a.locator('.game').count()) && !(await banner(a)) && !(await banner(b)), 40000);
+    check('la nueva recarga la página, vuelve y siguen', ms !== null && (await plays(b, a)), secs(ms));
     await bye(a, b);
+
+    // Equipos 2 contra 2 (los otros dos, la compu), con la sala creada por cada una.
+    for (const host of ['nueva', 'vieja']) {
+      a = await person(browser, 'Ana', host === 'nueva' ? {} : old);
+      b = await person(browser, 'Beto', host === 'nueva' ? old : {});
+      await a.getByRole('button', { name: /Con amigos/ }).click();
+      await a.getByRole('radio', { name: '2 contra 2' }).or(a.getByRole('button', { name: '2 contra 2' })).first().click();
+      await a.getByRole('button', { name: 'Crear sala' }).click();
+      await a.locator('.room-code').waitFor({ timeout: 25000 });
+      code = (await a.locator('.room-code').textContent()).trim();
+      if (host === 'nueva') await until(async () => (await places(a)) === 'propio+respaldo', 5000);
+      await join(b, code);
+      await b.locator('.lobby-teams').waitFor({ timeout: 25000 });
+      await a.getByRole('button', { name: 'Empezar' }).click();
+      const team = async (p) => JSON.stringify((await net(p))?.team?.hand ?? null);
+      await b.locator('.team-mesa').waitFor({ timeout: 10000 });
+      const before = await team(a);
+      for (let k = 0; k < 40 && (await team(a)) === before; k++) { await step(a); await step(b); await sleep(250); }
+      const num = async (p) => (await net(p))?.team?.hand.number;
+      check(`equipos 2 contra 2, sala de la ${host}: juegan`, (await team(a)) !== before && (await until(async () => (await num(b)) !== undefined && (await num(a)) === (await num(b)), 5000)) !== null);
+      await bye(a, b);
+    }
+
+    // Con datos móviles del lado de la nueva: alcanza con que una de las dos tenga nuestro TURN.
+    if (hasTurn)
+      for (const host of ['nueva', 'vieja']) {
+        a = await person(browser, 'Ana', { relay: true });
+        b = await person(browser, 'Beto', old);
+        const [h, g] = host === 'nueva' ? [a, b] : [b, a];
+        code = await create(h);
+        if (h === a) await until(async () => (await places(a)) === 'propio+respaldo', 5000);
+        await join(g, code);
+        ms = await inGame(a, b);
+        check(`la nueva solo por TURN, sala de la ${host}: juegan`, ms !== null && /relay/.test(await route(a)) && (await plays(h, g)), `${secs(ms)}, ${await route(a)}`);
+        await bye(a, b);
+      }
 
     b = await person(browser, 'Beto', old);
     await b.context().setOffline(true);

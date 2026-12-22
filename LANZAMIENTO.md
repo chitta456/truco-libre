@@ -254,18 +254,19 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
 
 Rama `claude/focused-mendel-bm8550`, 22/12/2026. Servidor de encuentro propio y TURN (docs/PLAN-0.3.0.md). Sale después de
 la 0.2.0 y solo cuando Adriano diga de mezclarla.
-- `NET_VERSION` 7: no juega en red con la 0.1.0 ni la 0.2.0. La 0.2.0 ve el cartel de actualizar; la 0.1.0 no tiene cartel y
-  muestra "Los dos tienen que tener la misma versión del juego: recarguen la página". Decirlo en el anuncio.
+- `NET_VERSION` sigue en 6: juega en red con la 0.1.0 y la 0.2.0 (Adriano, 22/12/2026: "Dejarlas jugar"). Se encuentran por
+  0.peerjs.com: no sacar el respaldo mientras haya versiones viejas. Qué ve cada una y límites: docs/PLAN-0.3.0.md.
 - worker.js nuevo con binding `SALAS` + migración y clave TURN: server/README.md "Sala y TURN". Orden: publicar en Play, web,
-  y recién ahí el worker.js (desde ese momento la 0.2.0 no juega en red hasta actualizar).
+  y recién ahí el worker.js (a la 0.2.0 le sugiere actualizar, sin frenarla).
 - Si la 0.2.0 no se lanzó todavía en producción, va también su condición (BUZON) y el plan pago antes de promocionar.
-- Textos de novedades 0.3.0: BORRADOR, los aprueba Adriano.
+- Textos de novedades 0.3.0: BORRADOR, los aprueba Adriano. El de datos móviles ("los conectamos nosotros") vale solo con la
+  clave TURN activa: si no se activa, sacarlo.
 - A mano, en celulares, con el servidor de prueba activado (nada de esto se pudo probar acá):
   - [ ] Uno con wifi y otro con datos móviles, en los dos sentidos; y los dos con datos (de distinta empresa si se puede).
   - [ ] iPhone (web e ícono) ↔ Android (APK) ↔ PC.
   - [ ] Pasar de wifi a datos en medio de la partida; modo avión 20 s; pantalla apagada 2 minutos.
   - [ ] Equipos 2 contra 2 y alguien mirando.
-  - [ ] La 0.2.0 contra esta: cartel de actualizar, y contra la compu sigue andando.
+  - [ ] La 0.1.0 de Play y la 0.2.0 contra esta, creando la sala cada una, con wifi y con datos.
   - [ ] Reporte con `conexion`: "servidor propio" y, con datos, si fue directa o por TURN.
   - [ ] Métricas en Cloudflare: que la sala dormida no cobre tiempo, y los GB del TURN.
 - Revisión aparte (22/12/2026, subagente, contra origin/dev, con compatibilidad y eficiencia): APRUEBA CON CONDICIONES.
@@ -274,6 +275,8 @@ la 0.2.0 y solo cuando Adriano diga de mezclarla.
   directo" parpadeaba y podía salir después de cerrar; pestañas olvidadas y salas con un servidor caído insistían sin
   espaciarse; una sala llena dejaba afuera al que la creó; si fallan las credenciales TURN se piden de nuevo a los 20 s.
   Segunda pasada: APRUEBA para mezclar en dev cuando lo diga Adriano (lo último que marcó, también arreglado).
+  Tercera, al volver NET_VERSION a 6: compatible con la 0.1.0 y la 0.2.0; marcó que la 0.3.0 entrando a una sala vieja con mala
+  conexión terminaba en "Fijate el código". Arreglado con su prueba, más tres menores.
   Pruebas (22/12/2026): tsc; `npm test` (321); encuentro.cjs con TURN (coturn) y contra 0.1.0 y 0.2.0; avion.cjs con los dos
   servidores; regress.cjs; amigos.cjs con y sin avisos: todo OK. No corrido acá: Cloudflare de verdad, celulares, iPhone, APK.
   Condiciones para activar en PRODUCCIÓN (server/README.md "Sala y TURN"):

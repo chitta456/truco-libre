@@ -2289,7 +2289,7 @@ function versionReply(request) {
 	});
 	return new Response(JSON.stringify({
 		ultima: APP_VERSION,
-		red: 7,
+		red: 6,
 		api: 1
 	}), {
 		status: 200,

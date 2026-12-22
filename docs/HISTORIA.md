@@ -437,8 +437,8 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
     (EXPIRE_MS): con respuesta instantánea se había escapado que el invitado quedaba atrapado en el de respaldo.
   - VITE_PEER_* cambia ahora el servidor de RESPALDO; el propio sale de VITE_SERVER_URL / VITE_FEEDBACK_URL. Sin esas, solo
     hay respaldo (así compila regress.cjs).
-  - NET_VERSION 7 fue un pedido. El formato de los mensajes no cambió: con el respaldo, la 0.3.0 podría jugar con la 0.1.0 y
-    la 0.2.0 dejando NET_VERSION en 6 (una línea en src/compat.ts). Lo decide Adriano antes de lanzar.
+  - NET_VERSION se subió a 7 y se volvió a 6 el mismo día: el formato de los mensajes no cambió y Adriano eligió "Dejarlas
+    jugar". encuentro.cjs con OLD= prueba 1 contra 1, equipos, recargas y TURN contra la 0.1.0 y la 0.2.0 compiladas.
   - TURN probado con coturn en el contenedor (los dos obligados a ir por TURN); el de Cloudflare, sin probar.
 - Galaxy A06: lento y sin voz en la app (22/12/2026, Adriano con la 0.2.0 878822f en un SM-A065M, gama baja, Android
   15, WebView 159, 384×853 @1.875x, es-US: "todo va lento" y "el sonido cuando cantas algo… no se escucha"; en su

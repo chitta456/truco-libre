@@ -103,8 +103,9 @@ Se suma al Worker (el mismo `worker.js`, que exporta la clase `Buzon`). Configur
 
 ## Sala y TURN (0.3.0; sin activar en ningún lado todavía)
 
-**Antes:** este `worker.js` anuncia `red: 7` en `/version`, y con eso la 0.2.0 frena lo online y pide actualizar. No
-pegarlo en `trucardo-prueba` hasta terminar de probar la 0.2.0; en producción, el día del lanzamiento de la 0.3.0.
+**Cuándo:** este `worker.js` anuncia `red: 6` en `/version`: las versiones viejas siguen jugando en red; a la 0.2.0 solo le
+sale un cartelito que sugiere actualizar. En `trucardo-prueba`, mejor al terminar de probar la 0.2.0 (para no cambiar dos cosas
+a la vez); en producción, el día del lanzamiento de la 0.3.0.
 
 1. **Salas** (gratis dentro de los límites de abajo). Necesita `BUZON` ya puesto (migración `v1`). Al binding de siempre se
    suma otro de tipo Durable Object namespace: variable `SALAS`, clase `Sala`. Y una migración, una sola vez:

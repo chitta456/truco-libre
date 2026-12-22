@@ -6,7 +6,7 @@ import { HEARTBEAT_MS } from './heartbeat';
  * Los servidores de encuentro, en el orden en que se prueban (0.3.0, docs/PLAN-0.3.0.md):
  * - propio: nuestro Worker (server/src/sala.ts), una sala por código. Falta si la app se compila sin servidor.
  * - respaldo: el público de PeerJS (0.peerjs.com). El que crea la sala se anota también ahí: sirve si el nuestro se cae
- *   y para que las versiones anteriores, que solo conocen ese, encuentren la sala y vean que tienen que actualizar.
+ *   y para que las versiones anteriores, que solo conocen ese, puedan jugar con esta (no sacarlo mientras haya).
  * Para pruebas locales: VITE_PEER_HOST / VITE_PEER_PORT / VITE_PEER_PATH / VITE_PEER_SECURE cambian el de respaldo.
  */
 export interface Place {

@@ -74,8 +74,8 @@ de estado se demora 0–10 s al azar.
 |---|---|---|---|
 | 0 | Abaratar lo de hoy sin cambiar cómo se sube el servidor: cada 3–4 s solo "¿hay novedades?" (1 fila por índice) y el estado completo cuando hay novedades o cada 60 s; las consultas en un solo lote. Baja ~5 veces las consultas a D1, **no** los pedidos al Worker. | unas horas | sin problema |
 | A | Buzón por usuario + WebSocket. Retos y solicitudes al instante. Incluye adaptar la prueba automática de Amigos. | 2–3 días | sin problema (Amigos es nuevo) |
-| B | Servidor de encuentro propio (en un Durable Object) en vez de 0.peerjs.com, y TURN de Cloudflare (1.000 GB/mes gratis, después $0.05/GB; una partida de truco son unos KB). Arregla "no se puede conectar con datos móviles" y deja de depender de un servidor ajeno. | 2–3 días | rompe salas con la 50: subir NET_VERSION; la 50 muestra el cartel de actualizar |
-| C | La partida corre en el servidor (un Durable Object por sala; el motor ya es TypeScript puro). Nadie puede ver las cartas del rival, se puede reconectar, anda en cualquier red. Necesario para ranking. Extra estimado: del orden de $10/mes con 10.000 jugando. | 1–2 semanas | igual que B |
+| B | Servidor de encuentro propio (en un Durable Object) en vez de 0.peerjs.com, y TURN de Cloudflare (1.000 GB/mes gratis, después $0.05/GB; una partida de truco son unos KB). Arregla "no se puede conectar con datos móviles" y deja de depender de un servidor ajeno. | 2–3 días | juega con la 50 y la 0.2.0 por 0.peerjs.com, que queda de respaldo |
+| C | La partida corre en el servidor (un Durable Object por sala; el motor ya es TypeScript puro). Nadie puede ver las cartas del rival, se puede reconectar, anda en cualquier red. Necesario para ranking. Extra estimado: del orden de $10/mes con 10.000 jugando. | 1–2 semanas | rompe salas con las anteriores: subir NET_VERSION |
 
 ## Estado (17/12/2026)
 
@@ -94,7 +94,7 @@ de estado se demora 0–10 s al azar.
 Plan, costos y qué ve cada versión: docs/PLAN-0.3.0.md. Activación: server/README.md "Sala y TURN".
 - `server/src/sala.ts` (un Durable Object por sala, duerme entre mensajes, 0 D1) y `server/src/ice.ts` (credenciales TURN).
 - 0.peerjs.com queda de respaldo: el que crea la sala se anota en los dos. Así una caída nuestra no corta el juego en red, y
-  las versiones viejas encuentran la sala y se enteran de que hay que actualizar.
+  las versiones viejas siguen jugando en red con la nueva (`NET_VERSION` no cambia).
 - Lo que sale del cálculo de siempre: el TURN se cobra por GB pasados los 1.000 y no tiene tope automático.
 
 ## Decisiones para Adriano

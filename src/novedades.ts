@@ -19,7 +19,7 @@ export const NOVEDADES: Novedad[] = [
     items: [
       '📶 Con amigos anda mejor con datos móviles: si los celulares no se pueden conectar directo, los conectamos nosotros.',
       '🛰️ Las salas usan un servidor propio, con otro de respaldo por si falla.',
-      '🔄 Para jugar en red, los dos tienen que tener esta versión.',
+      '🤝 Podés seguir jugando en red con quien todavía no actualizó.',
     ],
   },
   {

@@ -5,8 +5,9 @@
  * El servidor publica las de la última versión lanzada en GET /version; si son más altas que las de la app, la app
  * muestra el cartel "Hay una versión nueva" y no deja usar eso hasta actualizar (update.ts).
  */
-// 7 (0.3.0): servidor de encuentro propio y TURN.
-export const NET_VERSION = 7;
+// Sigue en 6 con el servidor de encuentro propio (0.3.0): los mensajes no cambiaron y las salas se anotan también en el de
+// PeerJS, donde las encuentran las versiones anteriores (Adriano, 22/12/2026: "Dejarlas jugar").
+export const NET_VERSION = 6;
 export const API_VERSION = 1;
 
 /**

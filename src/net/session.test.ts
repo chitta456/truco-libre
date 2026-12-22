@@ -495,7 +495,23 @@ describe('dos servidores de encuentro: el propio y el de respaldo', () => {
     expect(cb.away).toEqual([]);
   });
 
-  it('el que creó la sala con una versión nueva rechaza por versión al que llega por el de respaldo', async () => {
+  it('un invitado de una versión anterior (la misma versión de red) entra por el de respaldo', async () => {
+    const guests: string[] = [];
+    new HostSession({ ...hostCb(), onGuest: (n) => !!guests.push(n) });
+    await settle();
+    all()[0].serverOpen();
+    await settle();
+    all()[1].serverOpen();
+    const c = new fake.FakeConn('viejo');
+    all()[1].emit('connection', c);
+    c.up();
+    // Lo que mandan la 0.1.0 (la 50 de Play) y la 0.2.0. Si esto falla, dejaron de poder jugar en red con esta.
+    c.emit('data', JSON.stringify({ t: 'hello', v: 6, name: 'Beto', token: 'viejo' }));
+    expect(c.sent).toEqual([]);
+    expect(guests).toEqual(['Beto']);
+  });
+
+  it('el que creó la sala rechaza por versión a uno de otra versión de red', async () => {
     const clash: number[] = [];
     new HostSession({ ...hostCb(), onVersionClash: (_n, v) => clash.push(v) });
     await settle();
@@ -505,9 +521,9 @@ describe('dos servidores de encuentro: el propio y el de respaldo', () => {
     const c = new fake.FakeConn('viejo');
     all()[1].emit('connection', c);
     c.up();
-    c.emit('data', JSON.stringify({ t: 'hello', v: 6, name: 'Beto', token: 'viejo' }));
+    c.emit('data', JSON.stringify({ t: 'hello', v: 5, name: 'Beto', token: 'viejo' }));
     expect(JSON.parse(c.sent[0])).toEqual({ t: 'reject', reason: 'version', v: NET_VERSION });
-    expect(clash).toEqual([6]);
+    expect(clash).toEqual([5]);
   });
 
   it('el que entra busca primero en el propio; si la sala no está, enseguida en el de respaldo', async () => {
@@ -538,6 +554,55 @@ describe('dos servidores de encuentro: el propio y el de respaldo', () => {
     }
     expect(hosts()).toEqual(['propio', 'respaldo', 'propio']);
     expect(seen.fail).toHaveLength(1);
+  });
+
+  /** La sala es de una versión anterior: está solo en el de respaldo, y ahí pasa lo que diga `there`. */
+  const oldRoom = async (seconds: number, there: (p: InstanceType<typeof fake.FakePeer>) => void) => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    for (let t = 0; t < seconds && !seen.fail.length; t++) {
+      const p = lastPeer();
+      if (!p.destroyed) {
+        if (p.options!.host === 'respaldo') there(p);
+        else {
+          if (!p.open) p.serverOpen();
+          p.emit('error', { type: 'peer-unavailable' });
+        }
+      }
+      await pass(1000);
+    }
+    return seen;
+  };
+
+  it('una sala vieja que tarda en conectar directo no se confunde con un código equivocado', async () => {
+    const seen = await oldRoom(300, (p) => void (!p.open && p.serverOpen()));
+    expect(seen.fail).toEqual([]);
+    expect(seen.hint.at(-1)).toBe(HINT_DIRECT);
+  });
+
+  it('si el de respaldo falla un momento, insiste antes de culpar al código', async () => {
+    let fails = 2;
+    const { length } = all();
+    const seen = await oldRoom(20, (p) => void (fails-- > 0 ? p.emit('error', { type: 'network' }) : !p.open && p.serverOpen()));
+    expect(all().length).toBeGreaterThan(length + 3);
+    expect(seen.fail).toEqual([]);
+    const down = await oldRoom(60, (p) => p.emit('error', { type: 'network' }));
+    expect(down.fail).toEqual([expect.stringContaining('No se pudo buscar bien')]);
+  });
+
+  it('con la sala abierta en el propio, vuelve al de respaldo seguido: por ahí entran las versiones anteriores', async () => {
+    new HostSession(hostCb());
+    await settle();
+    all()[0].serverOpen();
+    await settle();
+    const back = all()[1];
+    back.serverOpen();
+    for (let t = 0; t < 600; t++) {
+      if (!back.disconnected) back.lose();
+      await pass(1000);
+    }
+    expect(back.reconnects).toBeGreaterThan(45);
   });
 
   it.each([['caído', 0], ['colgado', 6001]])('con el propio %s entra por el de respaldo, sin molestar con avisos', async (how, ms) => {

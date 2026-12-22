@@ -17,8 +17,9 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - 0.3.0 (servidor de encuentro propio + TURN, 22/12/2026): HECHA en la rama `claude/focused-mendel-bm8550`, sin mezclar en
   dev hasta que lo diga Adriano, sin activar nada en Cloudflare. Plan: docs/PLAN-0.3.0.md. Qué falta y cómo probar:
-  LANZAMIENTO.md "Versión 0.3.0". Activación: server/README.md "Sala y TURN". NO pegar ese worker.js en trucardo-prueba
-  mientras se prueba la 0.2.0 (anuncia red 7 y le frena lo online).
+  LANZAMIENTO.md "Versión 0.3.0". Activación: server/README.md "Sala y TURN". Juega en red con la 0.1.0 y la 0.2.0
+  (NET_VERSION sigue en 6; Adriano: "Dejarlas jugar") por 0.peerjs.com: no sacar ese respaldo. Su worker.js no frena a la
+  0.2.0; igual, pegarlo en trucardo-prueba recién al terminar de probarla.
 - Esperando a Adriano / al canal de Trucardo:
   - Galaxy A06 (22/12/2026, HISTORIA "Galaxy A06"): en dev, desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
     compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de

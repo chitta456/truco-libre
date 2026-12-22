@@ -321,7 +321,8 @@ export class HostSession extends Session {
   }
 
   protected override calm(peer: Peer): boolean {
-    return this.doors.some((d) => d.peer !== peer && d.peer?.open);
+    // La del respaldo apura siempre: es la única por la que entran las versiones anteriores a la 0.3.0.
+    return this.doors.some((d) => d.peer !== peer && d.peer?.open) && this.doors.some((d) => d.peer === peer && d.place.kind === 'propio');
   }
 
   /** Se anota con el código de ahora (de cero: si estaba anotada con otro, lo suelta). */
@@ -406,7 +407,7 @@ export class HostSession extends Session {
         // Con el código fijo, hasta que el servidor suelte la registración vieja (90 s) y un poco más. Si la sala ya
         // está abierta en el otro servidor, sin apuro.
         const tired = !up && door.retries >= (this.opened || this.resuming ? 60 : 30);
-        const wait = up ? (door.retries < 4 ? 15_000 : CALM_MAX_MS) : tired ? CALM_MAX_MS : 3000;
+        const wait = up ? (door.retries < 4 || door.place.kind === 'respaldo' ? 15_000 : CALM_MAX_MS) : tired ? CALM_MAX_MS : 3000;
         door.retries++;
         if (tired) door.dead = true;
         if (this.doors.every((d) => d.dead)) return this.cb.onFail('No se pudo abrir la sala. Fijate la conexión a internet.');
@@ -574,6 +575,8 @@ export class GuestSession extends Session {
   private at = 0;
   /** Cuántas veces contestó cada servidor que la sala no está. */
   private misses = this.places.map(() => 0);
+  /** La sala está en alguno: se la buscó y el servidor no dijo que falta (lo que no abre es la conexión directa). */
+  private there = false;
   /** Intentos seguidos sin encontrarla (después de un rato, más espaciados). */
   private lost = 0;
   private attempts = 0;
@@ -689,15 +692,19 @@ export class GuestSession extends Session {
 
   /**
    * El servidor contestó que la sala no está. Entrando por primera vez se mira en los dos y una vez más en el primero:
-   * si no, es un código equivocado. Si ya estábamos jugando se insiste (el otro puede estar volviendo de un corte), y
+   * si no, es un código equivocado (si el otro no llegó a contestar, unas vueltas más: las salas de versiones anteriores
+   * están solo en el de respaldo). Con la sala encontrada, que falte en uno no dice nada del código. Si ya estábamos jugando se insiste (el otro puede estar volviendo de un corte), y
    * cada tanto se mira en el otro servidor, por si el que creó la sala perdió este.
    */
   private roomMissing() {
     this.serverFails = 0;
     const n = ++this.misses[this.at];
-    if (!this.everConnected && n >= 2) return this.cb.onFail(`No se encontró la sala ${this.code}. Fijate el código.`);
+    if (!this.everConnected && !this.there && n >= 2) {
+      if (this.misses.every((m) => m > 0)) return this.cb.onFail(`No se encontró la sala ${this.code}. Fijate el código.`);
+      if (n >= 4) return this.cb.onFail(`No se pudo buscar bien la sala ${this.code}. Fijate el código y probá de nuevo.`);
+    }
     if (this.places.length === 1 || (this.everConnected && n % 3 !== 0)) return this.retry();
-    this.hop(!this.everConnected && this.at === 0 ? 0 : this.retryDelay());
+    this.hop(!this.everConnected && this.at === 0 && n === 1 ? 0 : this.retryDelay());
     if (this.everConnected) this.cb.onStatus('reconnecting');
   }
 
@@ -750,6 +757,7 @@ export class GuestSession extends Session {
     // volviendo de un corte y el pedido anterior se perdió).
     this.openTimer = window.setTimeout(() => {
       if (this.closed || c !== this.conn || c.open) return;
+      this.there = true;
       // Sin TURN, con datos móviles muchas veces no hay forma de conectarse directo (también si alguno pasó de wifi a
       // datos en medio de la partida: después de ~1 min de intentos, para no confundirlo con el otro sin internet).
       if (!this.everConnected || this.attempts >= 6) this.setHint(HINT_DIRECT);

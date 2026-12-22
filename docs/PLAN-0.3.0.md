@@ -23,19 +23,21 @@ que lo diga Adriano**: la 0.2.0 tiene que poder corregirse y salir sin esto.
 - El que entra prueba primero en el nuestro; si no contesta o la sala no está ahí, prueba en el de respaldo.
 - Usa el TURN propio cuando el servidor le da credenciales.
 - El reporte ("¿Algo que debamos mejorar?") dice cómo conectó: servidor propio o respaldo, directa o por TURN.
-- `NET_VERSION` 6 → 7. Lo que es sin conexión no se toca.
+- `NET_VERSION` sigue en 6: las versiones anteriores juegan en red con esta (Adriano, 22/12/2026: "Dejarlas jugar"; al
+  principio se había subido a 7 para cortarlas). Lo que es sin conexión no se toca.
 
 ## Qué ve un jugador con una versión anterior
 
 | Situación | Qué pasa |
 |---|---|
-| 0.2.0 con el worker.js nuevo ya publicado | El cartel "Hay una versión nueva" (GET /version dice `red: 7`): lo online se frena, lo sin conexión sigue. |
-| 0.2.0 entra a una sala 0.3.0 | La encuentra por el respaldo, la sala la rechaza por versión y ve el cartel de actualizar. |
-| 0.3.0 entra a una sala 0.2.0 | "El que creó la sala tiene una versión vieja…"; al de la 0.2.0 le sale el cartel de actualizar. |
-| 0.1.0 (la 50 de Play) entra a una sala 0.3.0, o al revés | Aviso de versiones distintas (el texto que trae la 50: "recarguen la página"). La 50 no tiene el cartel. |
-| Dos con la misma versión vieja | Siguen jugando entre ellos hasta que se publique el worker.js nuevo (la 0.2.0) o siempre (la 50). |
+| 0.1.0 (la 50 de Play) o 0.2.0 con la 0.3.0, cree la sala quien la cree | Juegan. Se encuentran por el respaldo, que es el único servidor que conocen las viejas. |
+| Lo mismo, con datos móviles | Si no pueden ir directo, alcanza con que la 0.3.0 use nuestro TURN. |
+| 0.2.0 con el worker.js nuevo ya publicado | Un cartelito que sugiere actualizar y se puede cerrar. No frena nada. |
+| Dos con versiones viejas | Igual que hoy, sin las mejoras. |
 
-Sin el respaldo, una versión vieja solo vería "No se encontró la sala": por eso el que crea la sala se anota en los dos.
+Límites con una versión vieja: si se cae 0.peerjs.com no se encuentran (entre dos 0.3.0, sí), y la 0.3.0 tarda unos segundos
+más en reconectarse a una sala vieja. Entre dos viejas con datos móviles puede no conectar, como hoy. Sin el respaldo no se
+encontrarían nunca: por eso el que crea la sala se anota en los dos, y no hay que sacarlo mientras haya versiones viejas.
 
 ## Qué pasa si nuestro servidor se cae (o todavía no tiene lo nuevo)
 
@@ -72,7 +74,8 @@ las partidas por TURN, 6 h por día.
 ## Lo que hay que activar a mano (no se activó nada)
 
 Los pasos exactos están en server/README.md, "Sala y TURN": binding `SALAS` + migración `v2`, y la clave TURN.
-**No pegar este `worker.js` en `trucardo-prueba` mientras se prueba la 0.2.0**: anuncia `red: 7` y le frenaría lo online.
+Este `worker.js` anuncia `red: 6`: no le frena el juego en red a la 0.2.0, solo le sugiere actualizar. Igual conviene pegarlo en
+`trucardo-prueba` recién al terminar la prueba de la 0.2.0, para no cambiar dos cosas a la vez.
 
 ## Pruebas
 
