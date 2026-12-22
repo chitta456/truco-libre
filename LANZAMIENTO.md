@@ -276,7 +276,7 @@ la 0.2.0 y solo cuando Adriano diga de mezclarla.
   espaciarse; una sala llena dejaba afuera al que la creó; si fallan las credenciales TURN se piden de nuevo a los 20 s.
   Segunda pasada: APRUEBA para mezclar en dev cuando lo diga Adriano (lo último que marcó, también arreglado).
   Tercera, al volver NET_VERSION a 6: compatible con la 0.1.0 y la 0.2.0; marcó que la 0.3.0 entrando a una sala vieja con mala
-  conexión terminaba en "Fijate el código". Arreglado con su prueba, más tres menores.
+  conexión terminaba en "Fijate el código". Arreglado con su prueba, más cuatro menores. APRUEBA para mezclar en dev cuando lo diga Adriano.
   Pruebas (22/12/2026): tsc; `npm test` (321); encuentro.cjs con TURN (coturn) y contra 0.1.0 y 0.2.0; avion.cjs con los dos
   servidores; regress.cjs; amigos.cjs con y sin avisos: todo OK. No corrido acá: Cloudflare de verdad, celulares, iPhone, APK.
   Condiciones para activar en PRODUCCIÓN (server/README.md "Sala y TURN"):

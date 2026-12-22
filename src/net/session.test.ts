@@ -581,6 +581,15 @@ describe('dos servidores de encuentro: el propio y el de respaldo', () => {
     expect(seen.hint.at(-1)).toBe(HINT_DIRECT);
   });
 
+  it('si cierran la sala mientras no conecta, avisa que no está', async () => {
+    let t = 0;
+    const seen = await oldRoom(120, (p) => {
+      if (!p.open) p.serverOpen();
+      if (++t > 30) p.emit('error', { type: 'peer-unavailable' });
+    });
+    expect(seen.fail).toEqual([expect.stringContaining('No se encontró la sala')]);
+  });
+
   it('si el de respaldo falla un momento, insiste antes de culpar al código', async () => {
     let fails = 2;
     const { length } = all();
