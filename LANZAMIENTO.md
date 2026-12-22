@@ -273,10 +273,11 @@ la 0.2.0 y solo cuando Adriano diga de mezclarla.
   veía porque el de prueba contestaba al instante; ahora tarda 5 s como el de verdad); el aviso "no se puede conectar
   directo" parpadeaba y podía salir después de cerrar; pestañas olvidadas y salas con un servidor caído insistían sin
   espaciarse; una sala llena dejaba afuera al que la creó; si fallan las credenciales TURN se piden de nuevo a los 20 s.
-  @@SEGUNDA@@
+  Segunda pasada: APRUEBA para mezclar en dev cuando lo diga Adriano (lo último que marcó, también arreglado).
   Condiciones para activar en PRODUCCIÓN (server/README.md "Sala y TURN"):
   1. OK de Adriano a que el TURN cobra pasados los 1.000 GB sin tope automático; alerta de facturación ANTES de la clave.
-  2. `ICE_LIMITER` puesto.
+  2. `ICE_LIMITER` puesto. Si se usa `wrangler`: `keep_vars = true` y TODOS los bindings (si no, borra variables como
+     REGALO_FUNDADOR).
   3. Apagar "Invocation logs" del Worker (guardan el código y el token de las salas).
   4. Medir en la prueba los GB del TURN por partida y que la sala dormida no cobre tiempo.
   5. Plan pago de Workers antes de promocionar (el de siempre).

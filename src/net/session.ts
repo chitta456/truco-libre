@@ -315,6 +315,7 @@ export class HostSession extends Session {
       if (d.peer || !d.timer) continue;
       clearTimeout(d.timer);
       d.retries = 0;
+      d.dead = false;
       void this.open(d);
     }
   }

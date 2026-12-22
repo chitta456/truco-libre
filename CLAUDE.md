@@ -15,6 +15,10 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
+- 0.3.0 (servidor de encuentro propio + TURN, 22/12/2026): HECHA en la rama `claude/focused-mendel-bm8550`, sin mezclar en
+  dev hasta que lo diga Adriano, sin activar nada en Cloudflare. Plan: docs/PLAN-0.3.0.md. Qué falta y cómo probar:
+  LANZAMIENTO.md "Versión 0.3.0". Activación: server/README.md "Sala y TURN". NO pegar ese worker.js en trucardo-prueba
+  mientras se prueba la 0.2.0 (anuncia red 7 y le frena lo online).
 - Esperando a Adriano / al canal de Trucardo:
   - Galaxy A06 (22/12/2026, HISTORIA "Galaxy A06"): en dev, desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
     compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de
@@ -50,7 +54,7 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   mini-peer, amigos-server) por pid.
 - Pruebas: `npx tsc --noEmit -p .`; `npx vitest run src/app src/ui src/net src/friends.test.ts server/src` (~2 s;
   `npm test` completo tarda minutos por la IA); e2e: regress.cjs y amigos.cjs (pasos en la cabecera de cada uno;
-  amigos también con NO_PUSH=1); si se toca la red (src/net/session.ts), también e2e/avion.cjs (modo avión real con
+  amigos también con NO_PUSH=1); si se toca la red (src/net/session.ts), también e2e/encuentro.cjs (servidor propio, caídas, TURN con coturn y versiones viejas con OLD=) y e2e/avion.cjs (modo avión real con
   iptables; solo con root, no en CI; `apt-get install -y iproute2` si falta `ss`). Si cambia el servidor: `npm run build:server` y pasar sha + bindings para
   trucardo-prueba. Medir latencia de toques: Playwright con hasTouch/isMobile (no hay WebKit de iPhone acá).
 
@@ -107,7 +111,7 @@ cerrada de 12 personas × 14 días por ser cuenta personal, API 36), después iO
 cuando haya algo que vender). Arranca 100% gratis; monetizar más adelante sin tocar la jugabilidad.
 
 ## Stack
-TypeScript; motor de reglas puro compartido (cliente/servidor/IA) con tests (Vitest); React + Vite; fase 2 resuelta P2P (WebRTC/PeerJS), sin servidor propio.
+TypeScript; motor de reglas puro compartido (cliente/servidor/IA) con tests (Vitest); React + Vite; fase 2 resuelta P2P (WebRTC/PeerJS; desde la 0.3.0 con encuentro propio).
 Diseño de cartas básico al principio.
 
 ## Reglas vigentes de trabajo (detalle de cada una en docs/HISTORIA.md)
@@ -167,6 +171,7 @@ Pruebas y herramientas
 - `src/ai/`: IA local en Web Worker (normal.ts Monte Carlo + minimax, search.ts, decide.ts, team.ts, equity.ts,
   coach.ts para Consejos).
 - `src/net/`: red P2P con PeerJS (protocol.ts, session.ts; anfitrión = árbitro); salas, equipos, mirar, reacciones.
+  servers.ts (encuentro propio y de respaldo), ice.ts (credenciales TURN), route.ts (cómo conectó, para el reporte).
 - `src/app/`: hooks de App (useMatch, useNet, usePlay, useComputer, useFriends, useAccount, useRewards, useUpdate…).
 - `src/ui/`: React (Home con pestañas Jugar/Anotador/Aprender/Personalizar, GameView, TeamView, Lobby, Shop, Pass,
   Friends, Lesson…). `src/styles/`: CSS por pantalla. `src/audio/`: sonido sintetizado y voz.
@@ -177,7 +182,7 @@ Pruebas y herramientas
   recarga sola con version.json nuevo, solo en el inicio), `src/feedback.ts` + `src/perf.ts` (el reporte lleva `voz` y
   `rendimiento` medidos en el dispositivo).
 - `server/`: Worker de Cloudflare (server/src/ → server/worker.js generado): reportes, cuentas, amigos, avisos
-  (Durable Object Buzon), traspaso de login, /version. Pasos de subida: server/README.md.
+  (Durable Object Buzon), salas en red (Durable Object Sala, /sala/…), TURN (/red/ice), traspaso de login, /version. Pasos de subida: server/README.md.
 - `android/`, `capacitor.config.ts`, `.github/workflows/` (deploy.yml, pages-prueba.yml, android.yml, e2e.yml),
   `public/privacidad.html`, `borrar-cuenta/`, `e2e/`.
 

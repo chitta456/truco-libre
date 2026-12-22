@@ -113,6 +113,8 @@ describe('sala de encuentro', () => {
     expect((await enter(guestId(999))).closed).toBe(1013);
     // El que creó la sala puede volver igual, también si se había ido.
     host.close();
+    expect((await enter(guestId(998))).closed).toBeNull();
+    expect((await enter(guestId(999))).closed).toBe(1013);
     expect(types(await enter(HOST))).toEqual(['OPEN']);
     // Volver a entrar mil veces no acumula conexiones.
     const mine = [];

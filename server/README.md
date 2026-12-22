@@ -121,14 +121,8 @@ pegarlo en `trucardo-prueba` hasta terminar de probar la 0.2.0; en producción, 
    TODOS los bindings que ya tiene, y `"migrations": {"old_tag": "v1", "new_tag": "v2", "new_sqlite_classes": ["Sala"]}`.
    Si ese Worker nunca tuvo `BUZON` (producción hoy): las dos clases juntas, `{"new_tag": "v2", "new_sqlite_classes":
    ["Buzon", "Sala"]}`, sin `old_tag`. Las subidas siguientes, sin migración. `deploy.sh` NO incluye los Durable Objects.
-2. **Clave TURN** (1.000 GB por mes gratis; después USD 0,05 por GB y Cloudflare NO corta solo: hace falta el OK de Adriano
-   a ese riesgo, y hacer ANTES los pasos 4 y 5): panel de Cloudflare →
-   Realtime → TURN Server → crear una clave, una para prueba (`trucardo-prueba`) y otra para producción (`trucardo`).
-   Muestra un id y un token; el token se ve una sola vez.
-3. En el Worker → Settings → Variables and Secrets: `TURN_KEY_ID` (Text) = el id; `TURN_KEY_API_TOKEN` (**Secret**) =
-   el token. Nunca en el repo ni en un chat.
-4. Panel → Notifications → alerta de uso/facturación de Realtime (o de la cuenta).
-5. `ICE_LIMITER` (obligatorio en producción), binding de Rate Limiting de Workers, para topear los pedidos de credenciales por IP. Holgado (60 por
+2. Panel → Notifications → alerta de uso/facturación de Realtime (o de la cuenta).
+3. `ICE_LIMITER` (obligatorio en producción), binding de Rate Limiting de Workers, para topear los pedidos de credenciales por IP. Holgado (60 por
    minuto): con datos móviles mucha gente sale por la misma IP. Va con `wrangler` (en el
    panel ni se ve):
    ```toml
@@ -139,9 +133,21 @@ pegarlo en `trucardo-prueba` hasta terminar de probar la 0.2.0; en producción, 
      limit = 60
      period = 60
    ```
-6. **Registros**: `truco-libre-reportes` guarda cada pedido con su dirección (visto el 22/12/2026; `trucardo-prueba`, no).
+4. **Registros**: `truco-libre-reportes` guarda cada pedido con su dirección (visto el 22/12/2026; `trucardo-prueba`, no).
    Ahí irían el código de la sala y su token, y la política de privacidad dice que no se guardan. Antes de activar las
-   salas: Settings → Observability → apagar "Invocation logs" (los errores del código se siguen viendo).
+   salas: Settings → Observability → apagar "Invocation logs" (los errores del código se siguen viendo)
+   y, si se sube con `wrangler`, `redact_query_string = true` en `[observability]`.
+5. **Clave TURN** (1.000 GB por mes gratis; después USD 0,05 por GB y Cloudflare NO corta solo: hace falta el OK de Adriano
+   a ese riesgo, y hacer ANTES los pasos 2 a 4): panel de Cloudflare →
+   Realtime → TURN Server → crear una clave, una para prueba (`trucardo-prueba`) y otra para producción (`trucardo`).
+   Muestra un id y un token; el token se ve una sola vez.
+6. En el Worker → Settings → Variables and Secrets: `TURN_KEY_ID` (Text) = el id; `TURN_KEY_API_TOKEN` (**Secret**) =
+   el token. Nunca en el repo ni en un chat.
+
+**Si se sube con `wrangler`**: lo de arriba son pedazos, no el archivo entero. Poner `keep_vars = true` (si no, borra las
+variables de texto del panel: `TURN_KEY_ID`, `REGALO_FUNDADOR`) y TODOS los bindings (`DB`, `BUZON`, `SALAS`, `ICE_LIMITER`; el
+que falte se pierde, y sin `DB` no hay cuentas). Leer las diferencias que muestra antes de aceptar, y después probar
+`/version` y entrar con una cuenta.
 
 Probar:
 - La web de prueba → crear una sala → herramientas del navegador → Red → WS: tiene que aparecer

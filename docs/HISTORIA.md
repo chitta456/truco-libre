@@ -427,6 +427,19 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
   reemplazado antes de abrir no deja una conexión sin dueño), HINT_DIRECT recién a los 6 intentos (~1 min) si ya
   anduvo, 60 reintentos de "ocupado" solo si la sala ya abrió o se retoma. Ojo: si el ANFITRIÓN tiene la 50 o la web
   lanzada, lo de la sala que cambia de código sigue hasta que actualice.
+- Encuentro propio y TURN, 0.3.0 (22/12/2026, fase B de ESCALA.md; docs/PLAN-0.3.0.md). Detalles que no se ven a simple vista:
+  - server/src/sala.ts habla el protocolo del servidor de PeerJS, así la app sigue con la librería. El latido lo contesta la
+    auto-respuesta de Cloudflare solo si coincide letra por letra con el de peerjs (src/net/heartbeat.ts;
+    heartbeat.test.ts lo compara con la versión instalada). Una conexión sin latido por 90 s se da por muerta.
+  - El mismo id con el mismo token reemplaza a la conexión vieja SIN cerrarla (marca `out`): cerrarla haría que dos
+    pestañas con la misma sala se echaran una a la otra sin parar.
+  - 0.peerjs.com tarda ~5 s en decir que la sala no está; nuestro servidor, nada. e2e/mini-peer.cjs imita los 5 s
+    (EXPIRE_MS): con respuesta instantánea se había escapado que el invitado quedaba atrapado en el de respaldo.
+  - VITE_PEER_* cambia ahora el servidor de RESPALDO; el propio sale de VITE_SERVER_URL / VITE_FEEDBACK_URL. Sin esas, solo
+    hay respaldo (así compila regress.cjs).
+  - NET_VERSION 7 fue un pedido. El formato de los mensajes no cambió: con el respaldo, la 0.3.0 podría jugar con la 0.1.0 y
+    la 0.2.0 dejando NET_VERSION en 6 (una línea en src/compat.ts). Lo decide Adriano antes de lanzar.
+  - TURN probado con coturn en el contenedor (los dos obligados a ir por TURN); el de Cloudflare, sin probar.
 - Galaxy A06: lento y sin voz en la app (22/12/2026, Adriano con la 0.2.0 878822f en un SM-A065M, gama baja, Android
   15, WebView 159, 384×853 @1.875x, es-US: "todo va lento" y "el sonido cuando cantas algo… no se escucha"; en su
   Chrome la web también va lenta y ahí la voz sí suena, con demora; en la PC todo bien). No se leyó el mail del
