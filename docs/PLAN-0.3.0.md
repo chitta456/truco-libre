@@ -1,0 +1,76 @@
+# Plan 0.3.0: servidor de encuentro propio y TURN (fase B de ESCALA.md)
+
+22/12/2026. Rama `claude/focused-mendel-bm8550`, salida de `dev` (20b54c2). **No se mezcla en `dev` ni se lanza hasta
+que lo diga Adriano**: la 0.2.0 tiene que poder corregirse y salir sin esto.
+
+## Qué se quiere arreglar
+
+- Para encontrarse, las salas usan 0.peerjs.com: es ajeno, gratis y sin garantía. Si se cae, no hay juego en red.
+- Con datos móviles muchas veces los celulares no se pueden conectar directo. Hace falta un TURN (un servidor que
+  pasa los datos); hoy se usa el público de PeerJS, también sin garantía.
+
+## Qué cambia
+
+**Servidor** (mismo Worker, mismo `worker.js`):
+- `GET /sala/<CÓDIGO>/peerjs` (WebSocket): un Durable Object por sala (clase `Sala`, binding `SALAS`). Habla el mismo
+  idioma que el servidor de PeerJS, así la app sigue usando la librería `peerjs`. Solo pasa los mensajes para armar la
+  conexión; las jugadas siguen yendo de un celular al otro. No guarda nada y no usa D1. Duerme entre mensajes.
+- `GET /red/ice`: credenciales TURN de Cloudflare que vencen a las 6 h. La clave queda en el servidor
+  (`TURN_KEY_ID`, `TURN_KEY_API_TOKEN`). Sin la clave contesta una lista vacía y la app usa lo de hoy.
+
+**App** (`src/net/`):
+- El que crea la sala se anota en nuestro servidor y, con el mismo código, también en el de PeerJS (**respaldo**).
+- El que entra prueba primero en el nuestro; si no contesta o la sala no está ahí, prueba en el de respaldo.
+- Usa el TURN propio cuando el servidor le da credenciales.
+- El reporte ("¿Algo que debamos mejorar?") dice cómo conectó: servidor propio o respaldo, directa o por TURN.
+- `NET_VERSION` 6 → 7. Lo que es sin conexión no se toca.
+
+## Qué ve un jugador con una versión anterior
+
+| Situación | Qué pasa |
+|---|---|
+| 0.2.0 con el worker.js nuevo ya publicado | El cartel "Hay una versión nueva" (GET /version dice `red: 7`): lo online se frena, lo sin conexión sigue. |
+| 0.2.0 entra a una sala 0.3.0 | La encuentra por el respaldo, la sala la rechaza por versión y ve el cartel de actualizar. |
+| 0.3.0 entra a una sala 0.2.0 | "El que creó la sala tiene una versión vieja…"; al de la 0.2.0 le sale el cartel de actualizar. |
+| 0.1.0 (la 50 de Play) entra a una sala 0.3.0, o al revés | Aviso de versiones distintas (el texto que trae la 50: "recarguen la página"). La 50 no tiene el cartel. |
+| Dos con la misma versión vieja | Siguen jugando entre ellos hasta que se publique el worker.js nuevo (la 0.2.0) o siempre (la 50). |
+
+Sin el respaldo, una versión vieja solo vería "No se encontró la sala": por eso el que crea la sala se anota en los dos.
+
+## Qué pasa si nuestro servidor se cae (o todavía no tiene lo nuevo)
+
+- Partida en curso: sigue, porque va de un celular al otro. Por TURN también (es otro servicio de Cloudflare).
+- Crear o entrar a una sala, o reconectarse: por el servidor de respaldo, solo, con unos segundos más de espera.
+- Sin credenciales TURN: STUN de Google y TURN de PeerJS, igual que hoy.
+- Si se caen los dos servidores: "No hay conexión con el servidor del juego…" y sigue intentando.
+
+## Costo estimado
+
+Precios de la documentación de Cloudflare (dic 2026). Medido: una partida 1 contra 1 a 30 manda ~0,7 MB del que crea la
+sala al otro (169 jugadas de ~4 KB); a 15, ~0,1 MB. Lo demás son suposiciones: 2–3 salas por hora por jugador, 20 % de
+las partidas por TURN, 6 h por día.
+
+| | Por jugador y por hora | 1.000 a la vez | 10.000 a la vez |
+|---|---|---|---|
+| Pedidos al Worker | ~3–8 | ~0,5–1,5 M/mes | ~5–14 M/mes: **~USD 2–4** |
+| Durable Object `Sala` | ~3–8 + mensajes (20 = 1) | incluido | ~USD 1–2 |
+| D1 | 0 | 0 | 0 |
+| TURN (1.000 GB/mes gratis, después USD 0,05/GB) | ~0,3 MB | ~50 GB: USD 0 | ~500 GB: USD 0; si TODAS pasaran por TURN, ~2.700 GB: ~USD 85 |
+
+- No agrega sondeo: el latido va cada 30 s y lo contesta Cloudflare sin despertar la sala.
+- Plan gratis: 100.000 pedidos por día **entre todo** el Worker. Esto suma poco, pero sigue valiendo lo de ESCALA.md:
+  plan pago (USD 5/mes) antes de promocionar.
+- Ojo con el TURN: Cloudflare no corta solo al pasar los 1.000 GB, cobra. Las credenciales vencen y se piden solo desde
+  la app, pero alguien decidido las puede sacar. Recomendado: alerta de facturación, y si algo raro pasa, borrar la clave
+  (el juego sigue con lo de respaldo).
+
+## Lo que hay que activar a mano (no se activó nada)
+
+Los pasos exactos están en server/README.md, "Sala y TURN": binding `SALAS` + migración `v2`, y la clave TURN.
+**No pegar este `worker.js` en `trucardo-prueba` mientras se prueba la 0.2.0**: anuncia `red: 7` y le frenaría lo online.
+
+## Pruebas
+
+Unitarias (sala, credenciales, los dos servidores en la app); punta a punta con el servidor propio, con el propio caído,
+con TURN de verdad (coturn local, sin conexión directa posible) y contra las versiones 0.1.0 y 0.2.0 compiladas; modo
+avión; revisión aparte con compatibilidad y eficiencia.
