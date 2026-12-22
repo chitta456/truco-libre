@@ -5,7 +5,7 @@
 * publica la última lanzada; si es más nueva que esta, se sugiere actualizar con un cartelito que se puede cerrar
 * (sin bloquear nada: el bloqueo es solo por NET_VERSION/API_VERSION).
 */
-var APP_VERSION = "0.2.0";
+var APP_VERSION = "0.3.0";
 /** XP por partida terminada: ganar da el doble. A 30 vale el doble que a 15; a 6 exacto, menos (es corta). */
 function matchXp(f) {
 	const base = f.exact ? 6 : f.target >= 30 ? 30 : 15;
@@ -967,6 +967,9 @@ function parseCode(input) {
 	if (code.length !== 5) return null;
 	return [...code].every((c) => ALPHABET.includes(c)) ? code : null;
 }
+function peerId(code) {
+	return `truco-libre-${code}`;
+}
 // server/src/amigos.ts
 /**
 * Amigos (14/12/2026): perfil público (nombre de Personalizar + código de amigo), pedidos de amistad, bloqueos, retos
@@ -1335,7 +1338,7 @@ function setPresence(db, uid, on, now) {
 	if (!db) return Promise.resolve();
 	return on ? db.prepare("UPDATE perfiles SET ws = 1, visto = ? WHERE uid = ?").bind(now, uid).run() : db.prepare("UPDATE perfiles SET ws = 0 WHERE uid = ?").bind(uid).run();
 }
-var isOpen = (ws) => ws.readyState === void 0 || ws.readyState === 1;
+var isOpen$1 = (ws) => ws.readyState === void 0 || ws.readyState === 1;
 var Buzon = class {
 	ctx;
 	env;
@@ -1386,7 +1389,7 @@ var Buzon = class {
 		}
 	}
 	/** Manda el mensaje a las conexiones (todas las abiertas si no se dice); devuelve a cuántas llegó. */
-	broadcast(message, to = this.ctx.getWebSockets().filter(isOpen)) {
+	broadcast(message, to = this.ctx.getWebSockets().filter(isOpen$1)) {
 		let sent = 0;
 		for (const ws of to) try {
 			ws.send(message);
@@ -1416,13 +1419,13 @@ var Buzon = class {
 	async gone(ws) {
 		const a = ws.deserializeAttachment();
 		if (!a) return;
-		if (this.ctx.getWebSockets().some((x) => x !== ws && isOpen(x))) return;
+		if (this.ctx.getWebSockets().some((x) => x !== ws && isOpen$1(x))) return;
 		await this.offline(a.uid);
 	}
 	async offline(uid) {
 		await setPresence(this.env.DB, uid, false, Date.now());
 		await this.ctx.storage.deleteAlarm?.();
-		if (this.ctx.getWebSockets().some(isOpen)) {
+		if (this.ctx.getWebSockets().some(isOpen$1)) {
 			const now = Date.now();
 			await setPresence(this.env.DB, uid, true, now);
 			await this.ctx.storage.setAlarm(now + CHECK_EVERY_MS);
@@ -1435,7 +1438,7 @@ var Buzon = class {
 		for (const ws of this.ctx.getWebSockets()) {
 			const a = ws.deserializeAttachment();
 			if (a) uid = a.uid;
-			if (!isOpen(ws)) continue;
+			if (!isOpen$1(ws)) continue;
 			const pong = this.ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime() ?? 0;
 			if (Math.max(pong, a?.since ?? 0, a?.ping ?? 0) >= now - 9e4) {
 				alive.push(ws);
@@ -1874,6 +1877,240 @@ async function purchase(db, uid, body, now, json) {
 	if (r instanceof Response) return r;
 	return json(200, { state: view(r) });
 }
+// src/net/heartbeat.ts
+/**
+* El latido de PeerJS, tal cual lo manda la librería. El servidor propio lo contesta sin despertar la sala solo si
+* coincide letra por letra (server/src/sala.ts); si una versión nueva de peerjs lo cambia, avisa heartbeat.test.ts.
+*/
+var HEARTBEAT = "{\"type\":\"HEARTBEAT\"}";
+var RELAYED = /* @__PURE__ */ new Set([
+	"OFFER",
+	"ANSWER",
+	"CANDIDATE"
+]);
+var isOpen = (ws) => ws.readyState === void 0 || ws.readyState === 1;
+var attached = (ws) => ws.deserializeAttachment();
+function close(ws, code, reason) {
+	try {
+		ws.close(code, reason);
+	} catch {}
+}
+function send(ws, message) {
+	try {
+		ws.send(JSON.stringify(message));
+	} catch {}
+}
+var Sala = class {
+	ctx;
+	burst = /* @__PURE__ */ new WeakMap();
+	constructor(ctx) {
+		this.ctx = ctx;
+		const Pair = globalThis.WebSocketRequestResponsePair;
+		if (Pair && ctx.setWebSocketAutoResponse) ctx.setWebSocketAutoResponse(new Pair(HEARTBEAT, HEARTBEAT));
+	}
+	async fetch(request) {
+		if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") return new Response("solo WebSocket", { status: 426 });
+		const id = request.headers.get("X-Id");
+		const token = request.headers.get("X-Token");
+		const code = request.headers.get("X-Sala");
+		if (!id || !token || !code) return new Response("faltan datos", { status: 400 });
+		const pair = new globalThis.WebSocketPair();
+		this.accept(pair[1], id, token, Date.now());
+		return new Response(null, {
+			status: 101,
+			webSocket: pair[0]
+		});
+	}
+	/** Recibe un WebSocket nuevo (separado de fetch para poder probarlo sin el runtime de Cloudflare). */
+	accept(ws, id, token, now) {
+		this.ctx.acceptWebSocket(ws);
+		const here = this.alive(now);
+		const mine = here.filter((x) => attached(x)?.id === id);
+		if (mine.some((x) => attached(x)?.token !== token)) {
+			send(ws, {
+				type: "ID-TAKEN",
+				payload: { msg: "ID is taken" }
+			});
+			return close(ws, 1008, "ocupado");
+		}
+		if (here.length - mine.length >= 30) return close(ws, 1013, "sala llena");
+		for (const x of mine) x.serializeAttachment({
+			...attached(x),
+			out: true
+		});
+		ws.serializeAttachment({
+			id,
+			token,
+			since: now
+		});
+		send(ws, { type: "OPEN" });
+	}
+	webSocketMessage(ws, message) {
+		const me = attached(ws);
+		if (!me || me.out || typeof message !== "string") return;
+		if (message === "{\"type\":\"HEARTBEAT\"}") {
+			ws.serializeAttachment({
+				...me,
+				ping: Date.now()
+			});
+			return;
+		}
+		const n = (this.burst.get(ws) ?? 0) + 1;
+		this.burst.set(ws, n);
+		if (message.length > 16e3 || n > 1e3) return close(ws, 1008, "demasiado");
+		let m;
+		try {
+			m = JSON.parse(message);
+		} catch {
+			return;
+		}
+		if (!m || typeof m.type !== "string" || !RELAYED.has(m.type) || typeof m.dst !== "string") return;
+		if (isHost(m.dst) === isHost(me.id)) return;
+		const dst = this.alive(Date.now()).find((x) => attached(x)?.id === m.dst);
+		if (dst) send(dst, {
+			type: m.type,
+			src: me.id,
+			dst: m.dst,
+			payload: m.payload
+		});
+		else if (m.type === "OFFER") send(ws, {
+			type: "EXPIRE",
+			src: m.dst,
+			dst: me.id
+		});
+	}
+	webSocketClose(ws, code) {
+		close(ws, code >= 1e3 && code < 1004 ? code : 1e3, "chau");
+	}
+	webSocketError() {}
+	/** Las conexiones abiertas que dieron señales de vida hace poco; a las otras las cierra. */
+	alive(now) {
+		return this.ctx.getWebSockets().filter((ws) => {
+			const a = attached(ws);
+			if (!a || !isOpen(ws)) return false;
+			const beat = this.ctx.getWebSocketAutoResponseTimestamp?.(ws)?.getTime() ?? 0;
+			if (Math.max(beat, a.since, a.ping ?? 0) >= now - 9e4) return !a.out;
+			close(ws, 1001, "sin respuesta");
+			return false;
+		});
+	}
+};
+var GUEST_ID = /^truco-libre-g-[0-9a-f]{32}$/;
+var isHost = (id) => !GUEST_ID.test(id);
+var ROUTE = new RegExp(`^/sala/([A-Z2-9]{5})/peerjs$`);
+/** Revisa el pedido y le pasa el WebSocket a la sala. */
+async function handleSala(request, env, origins) {
+	const url = new URL(request.url);
+	const raw = ROUTE.exec(url.pathname)?.[1];
+	const code = raw ? parseCode(raw) : null;
+	if (!code || request.method !== "GET") return new Response("no existe", { status: 404 });
+	if (!origins.includes(request.headers.get("Origin") ?? "")) return new Response("origen no permitido", { status: 403 });
+	if ((request.headers.get("Upgrade") ?? "").toLowerCase() !== "websocket") return new Response("solo WebSocket", { status: 426 });
+	if (!env.SALAS) return new Response("sin salas", { status: 503 });
+	const id = url.searchParams.get("id") ?? "";
+	const token = url.searchParams.get("token") ?? "";
+	if (id !== peerId(code) && !GUEST_ID.test(id)) return new Response("id inválido", { status: 400 });
+	if (!/^[\w-]{1,64}$/.test(token)) return new Response("token inválido", { status: 400 });
+	const headers = new Headers(request.headers);
+	headers.set("X-Sala", code);
+	headers.set("X-Id", id);
+	headers.set("X-Token", token);
+	try {
+		return await env.SALAS.get(env.SALAS.idFromName(code)).fetch(new Request("https://sala/entrar", {
+			method: "GET",
+			headers
+		}));
+	} catch (e) {
+		console.error("sala", e);
+		return new Response("error", { status: 503 });
+	}
+}
+// server/src/ice.ts
+/**
+* GET /red/ice -> { iceServers, ttl }: por dónde se conectan los celulares (STUN) y, si no pueden directo (datos
+* móviles), el TURN de Cloudflare que les pasa los datos. Las credenciales vencen; la clave no sale del servidor:
+*   TURN_KEY_ID         (texto)   id de la clave TURN
+*   TURN_KEY_API_TOKEN  (secreto) la clave
+* Sin la clave, o si Cloudflare no contesta: lista vacía, y la app usa los servidores públicos de siempre.
+* Opcional: ICE_LIMITER (Rate Limiting de Workers), por IP. Holgado: con datos móviles muchos salen por la misma IP.
+*/
+/** Cuánto valen (s). La app pide otras a la mitad (src/net/ice.ts). */
+var ICE_TTL = 21600;
+/** Con todas las direcciones el navegador tarda más: una por UDP y dos por TCP para redes que bloquean lo demás. */
+var KEEP = /* @__PURE__ */ new Set([
+	"stun:stun.cloudflare.com:3478",
+	"turn:turn.cloudflare.com:3478?transport=udp",
+	"turn:turn.cloudflare.com:80?transport=tcp",
+	"turns:turn.cloudflare.com:443?transport=tcp"
+]);
+/** Solo lo que sirve de la respuesta de Cloudflare (si cambian las direcciones, quedan todas). */
+function pickServers(data) {
+	const list = data?.iceServers;
+	if (!Array.isArray(list)) return [];
+	return list.flatMap((s) => {
+		const all = (Array.isArray(s?.urls) ? s.urls : [s?.urls]).filter((u) => typeof u === "string");
+		const urls = all.some((u) => KEEP.has(u)) ? all.filter((u) => KEEP.has(u)) : all;
+		if (!urls.length) return [];
+		return [{
+			urls,
+			...typeof s?.username === "string" && typeof s.credential === "string" ? {
+				username: s.username,
+				credential: s.credential
+			} : {}
+		}];
+	});
+}
+async function turnServers(env, fetcher) {
+	if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return [];
+	try {
+		const r = await fetcher(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID.trim())}/credentials/generate-ice-servers`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${env.TURN_KEY_API_TOKEN.trim()}`,
+				"Content-Type": "application/json"
+			},
+			body: JSON.stringify({ ttl: ICE_TTL }),
+			signal: AbortSignal.timeout(4e3)
+		});
+		if (r.ok) return pickServers(await r.json());
+		console.error("turn", r.status);
+	} catch (e) {
+		console.error("turn", e);
+	}
+	return [];
+}
+async function handleIce(request, env, origins, fetcher = fetch) {
+	const origin = request.headers.get("Origin") ?? "";
+	if (!origins.includes(origin)) return new Response("origen no permitido", { status: 403 });
+	const headers = {
+		"Access-Control-Allow-Origin": origin,
+		Vary: "Origin",
+		"Content-Type": "application/json",
+		"Cache-Control": "no-store"
+	};
+	if (request.method === "OPTIONS") return new Response(null, {
+		status: 204,
+		headers
+	});
+	if (request.method !== "GET") return new Response("{\"error\":\"método\"}", {
+		status: 405,
+		headers
+	});
+	if (env.ICE_LIMITER) {
+		const { success } = await env.ICE_LIMITER.limit({ key: `ice:${request.headers.get("CF-Connecting-IP") ?? ""}` });
+		if (!success) return new Response("{\"error\":\"muchos pedidos\"}", {
+			status: 429,
+			headers
+		});
+	}
+	return new Response(JSON.stringify({
+		iceServers: await turnServers(env, fetcher),
+		ttl: ICE_TTL
+	}), {
+		status: 200,
+		headers
+	});
+}
 var MAX_META_KEYS = 20;
 var MAX_META_VALUE = 1500;
 /** Desde dónde se puede usar (la web y la app de Android/iOS; localhost para probar). */
@@ -2016,7 +2253,8 @@ async function handle(request, env, send = fetch) {
 }
 // server/src/index.ts
 /**
-* El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
+* El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?"), cuentas (/cuenta…)
+* y el juego en red: encuentro (/sala/…) y credenciales TURN (/red/ice).
 * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
 */
 /**
@@ -2040,7 +2278,7 @@ function versionReply(request) {
 	});
 	return new Response(JSON.stringify({
 		ultima: APP_VERSION,
-		red: 6,
+		red: 7,
 		api: 1
 	}), {
 		status: 200,
@@ -2053,10 +2291,12 @@ var src_default = { fetch(request, env, ctx) {
 		...defaultDeps,
 		defer: (w) => ctx.waitUntil(w)
 	} : defaultDeps);
+	if (path.startsWith("/sala/")) return handleSala(request, env, ALLOWED_ORIGINS);
+	if (path === "/red/ice") return handleIce(request, env, ALLOWED_ORIGINS);
 	if (path === "/version") {
 		const r = versionReply(request);
 		if (r) return Promise.resolve(r);
 	}
 	return handle(request, env);
 } };
-export { Buzon, src_default as default, versionReply };
+export { Buzon, Sala, src_default as default, versionReply };

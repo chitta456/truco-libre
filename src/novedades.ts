@@ -14,6 +14,15 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    // BORRADOR: falta que Adriano apruebe los textos antes de lanzar.
+    version: '0.3.0',
+    items: [
+      '📶 Con amigos anda mejor con datos móviles: si los celulares no se pueden conectar directo, los conectamos nosotros.',
+      '🛰️ Las salas usan un servidor propio, con otro de respaldo por si falla.',
+      '🔄 Para jugar en red, los dos tienen que tener esta versión.',
+    ],
+  },
+  {
     // Aprobados por Adriano el 18/12/2026 ("confirmo ambas": textos y número 0.2.0).
     version: '0.2.0',
     items: [

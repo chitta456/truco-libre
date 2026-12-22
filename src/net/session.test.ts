@@ -46,7 +46,7 @@ const fake = vi.hoisted(() => {
     conns: FakeConn[] = [];
     constructor(
       public id?: string,
-      public options?: { token?: string },
+      public options?: { token?: string; host?: string; config?: RTCConfiguration },
     ) {
       super();
       FakePeer.all.push(this);
@@ -80,6 +80,9 @@ const fake = vi.hoisted(() => {
   return { FakePeer, FakeConn };
 });
 vi.mock('peerjs', () => ({ Peer: fake.FakePeer }));
+/** Los servidores de encuentro de cada test: solo el de respaldo, o el propio y el de respaldo. */
+const net = vi.hoisted(() => ({ kinds: ['respaldo'] }));
+vi.mock('./servers', () => ({ places: () => net.kinds.map((kind) => ({ kind, options: () => ({ host: kind }) })) }));
 
 import { GuestSession, HostSession, type GuestCallbacks, type HostCallbacks } from './session';
 import { NET_VERSION, peerId } from './protocol';
@@ -100,12 +103,13 @@ const fire = (l: Listeners, e: string) => {
 beforeEach(() => {
   vi.useFakeTimers();
   fake.FakePeer.all = [];
+  net.kinds = ['respaldo'];
   winL = new Map();
   docL = new Map();
   store = new Map();
   doc = { visibilityState: 'visible', ...on(docL) };
   vi.stubGlobal('document', doc);
-  vi.stubGlobal('window', { ...on(winL), setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms) });
+  vi.stubGlobal('window', { ...on(winL), setTimeout: (f: () => void, ms?: number) => setTimeout(f, ms), setInterval: (f: () => void, ms?: number) => setInterval(f, ms) });
   vi.stubGlobal('sessionStorage', {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => void store.set(k, v),
@@ -389,5 +393,203 @@ describe('conexión directa que deja de responder (el otro en modo avión)', () 
     g.close();
     await vi.advanceTimersByTimeAsync(0);
     expect(peer.destroyed).toBe(true);
+  });
+});
+
+describe('dos servidores de encuentro: el propio y el de respaldo', () => {
+  beforeEach(() => {
+    net.kinds = ['propio', 'respaldo'];
+  });
+  const all = () => fake.FakePeer.all;
+  const hosts = () => all().map((p) => p.options?.host);
+  const guestCb = () => {
+    const seen = { status: [] as string[], fail: [] as string[], hint: [] as (string | null)[], outdated: 0 };
+    const cb: GuestCallbacks = {
+      onState: () => {},
+      onLobby: () => {},
+      onStatus: (s) => seen.status.push(s),
+      onError: () => {},
+      onFail: (m) => seen.fail.push(m),
+      onBye: () => {},
+      onHint: (h) => seen.hint.push(h),
+      onOutdated: () => void seen.outdated++,
+    };
+    return { cb, seen };
+  };
+  const lobby = JSON.stringify({ t: 'lobby', lobby: { seats: ['Ana', 'Beto'], you: 1, summary: '' } });
+  const pass = async (ms: number) => {
+    await vi.advanceTimersByTimeAsync(ms);
+    await settle();
+  };
+
+  it('el que crea la sala se anota en los dos, con el mismo código y token, y avisa una sola vez', async () => {
+    const cb = hostCb();
+    const host = new HostSession(cb);
+    await settle();
+    expect(hosts()).toEqual(['propio']);
+    all()[0].serverOpen();
+    await settle();
+    expect(hosts()).toEqual(['propio', 'respaldo']);
+    all()[1].serverOpen();
+    expect(cb.opened).toEqual([host.code]);
+    expect(all()[1].id).toBe(all()[0].id);
+    expect(all()[1].options?.token).toBe(all()[0].options?.token);
+    host.close();
+    await pass(300);
+    expect(all().every((p) => p.destroyed)).toBe(true);
+  });
+
+  it('con el propio caído la sala abre en el de respaldo, y se suma al propio cuando vuelve', async () => {
+    const cb = hostCb();
+    const host = new HostSession(cb);
+    const code = host.code;
+    await settle();
+    all()[0].emit('error', { type: 'network' });
+    await settle();
+    expect(hosts()).toEqual(['propio', 'respaldo']);
+    all()[1].serverOpen();
+    expect(cb.opened).toEqual([code]);
+    await pass(3000);
+    expect(hosts()).toEqual(['propio', 'respaldo', 'propio']);
+    all()[2].serverOpen();
+    await settle();
+    expect(cb.opened).toEqual([code]);
+    expect(all()).toHaveLength(3);
+  });
+
+  it('con el propio colgado (no contesta nada) la sala abre en el de respaldo a los 6 s', async () => {
+    const cb = hostCb();
+    const host = new HostSession(cb);
+    await settle();
+    await pass(6000);
+    expect(hosts()).toEqual(['propio', 'respaldo']);
+    all()[1].serverOpen();
+    expect(cb.opened).toEqual([host.code]);
+  });
+
+  it('un código ocupado en el de respaldo no cambia el de una sala ya abierta en el propio', async () => {
+    const cb = hostCb();
+    const host = new HostSession(cb);
+    const code = host.code;
+    await settle();
+    all()[0].serverOpen();
+    await settle();
+    all()[1].emit('error', { type: 'unavailable-id' });
+    await pass(20_000);
+    expect(host.code).toBe(code);
+    expect(all()[0].destroyed).toBe(false);
+    expect(cb.opened).toEqual([code]);
+  });
+
+  it('el mismo invitado que vuelve por el otro servidor sigue siendo el mismo', async () => {
+    const cb = hostCb();
+    new HostSession(cb);
+    await settle();
+    all()[0].serverOpen();
+    await settle();
+    all()[1].serverOpen();
+    const first = guestArrives(all()[0]);
+    const second = guestArrives(all()[1]);
+    expect(first.open).toBe(false);
+    expect(second.open).toBe(true);
+    expect(cb.away).toEqual([]);
+  });
+
+  it('el que creó la sala con una versión nueva rechaza por versión al que llega por el de respaldo', async () => {
+    const clash: number[] = [];
+    new HostSession({ ...hostCb(), onVersionClash: (_n, v) => clash.push(v) });
+    await settle();
+    all()[0].serverOpen();
+    await settle();
+    all()[1].serverOpen();
+    const c = new fake.FakeConn('viejo');
+    all()[1].emit('connection', c);
+    c.up();
+    c.emit('data', JSON.stringify({ t: 'hello', v: 6, name: 'Beto', token: 'viejo' }));
+    expect(JSON.parse(c.sent[0])).toEqual({ t: 'reject', reason: 'version', v: NET_VERSION });
+    expect(clash).toEqual([6]);
+  });
+
+  it('el que entra busca primero en el propio; si la sala no está, enseguida en el de respaldo', async () => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    all()[0].serverOpen();
+    all()[0].emit('error', { type: 'peer-unavailable' });
+    await pass(0);
+    expect(hosts()).toEqual(['propio', 'respaldo']);
+    expect(all()[0].destroyed).toBe(true);
+    all()[1].serverOpen();
+    all()[1].conns[0].up();
+    all()[1].conns[0].emit('data', lobby);
+    expect(seen.status).toEqual(['connected']);
+    expect(seen.fail).toEqual([]);
+  });
+
+  it('un código equivocado: mira en los dos y una vez más en el propio, y avisa', async () => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    for (let i = 0; i < 3; i++) {
+      expect(seen.fail).toEqual([]);
+      lastPeer().serverOpen();
+      lastPeer().emit('error', { type: 'peer-unavailable' });
+      await pass(4000);
+    }
+    expect(hosts()).toEqual(['propio', 'respaldo', 'propio']);
+    expect(seen.fail).toHaveLength(1);
+  });
+
+  it.each([['caído', 0], ['colgado', 6001]])('con el propio %s entra por el de respaldo, sin molestar con avisos', async (how, ms) => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    if (how === 'caído') all()[0].emit('error', { type: 'network' });
+    await pass(ms);
+    expect(hosts()).toEqual(['propio', 'respaldo']);
+    expect(seen.hint).toEqual([]);
+  });
+
+  it('sin internet avisa y prueba cada vez más espaciado, uno y otro', async () => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    await settle();
+    for (let t = 0; t < 60; t++) {
+      if (!lastPeer().destroyed) lastPeer().emit('error', { type: 'network' });
+      await pass(1000);
+    }
+    expect(all().length).toBeGreaterThanOrEqual(6);
+    expect(all().length).toBeLessThanOrEqual(8);
+    expect(new Set(hosts())).toEqual(new Set(['propio', 'respaldo']));
+    expect(seen.hint.some((h) => h)).toBe(true);
+    expect(seen.fail).toEqual([]);
+  });
+
+  it('si la partida se cortó y la sala no aparece, cada 3 intentos busca en el otro servidor', async () => {
+    const { cb, seen } = guestCb();
+    new GuestSession(cb, 'ABCDE', 'Beto', 'tok', true);
+    await settle();
+    const first = all()[0];
+    first.serverOpen();
+    for (let i = 0; i < 3; i++) {
+      expect(hosts()).toEqual(['propio']);
+      first.emit('error', { type: 'peer-unavailable' });
+      await pass(3600);
+    }
+    expect(hosts()).toEqual(['propio', 'respaldo']);
+    expect(seen.fail).toEqual([]);
+    expect(seen.status.at(-1)).toBe('reconnecting');
+  });
+
+  it('después de cerrar no queda nada andando', async () => {
+    const { cb } = guestCb();
+    const g = new GuestSession(cb, 'ABCDE', 'Beto', 'tok');
+    g.close();
+    await pass(60_000);
+    expect(all().filter((p) => !p.destroyed)).toEqual([]);
+    const host = new HostSession(hostCb());
+    host.close();
+    await pass(60_000);
+    expect(all().filter((p) => !p.destroyed)).toEqual([]);
   });
 });

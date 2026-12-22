@@ -61,3 +61,9 @@ jobs:
           NO_PUSH=1 PORT=8788 ORIGINS=http://localhost:4174 node /tmp/amigos-server/amigos-server.mjs > /tmp/amigos-srv2.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://localhost:8788/version && break; sleep 1; done
           NO_PUSH=1 BASE=http://localhost:4174/ node e2e/amigos.cjs
+      # Servidor de encuentro propio y TURN (0.3.0): levanta sola sus servidores, en otros puertos.
+      - name: Encuentro propio, caídas y TURN
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q coturn && sudo systemctl stop coturn || true
+          VITE_FEEDBACK_URL=http://localhost:8798 VITE_PEER_HOST=localhost VITE_PEER_PORT=9100 npx vite build --outDir /tmp/e2e-encuentro
+          node e2e/encuentro.cjs

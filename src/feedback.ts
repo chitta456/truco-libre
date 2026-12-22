@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { voiceReport } from './audio/voice';
+import { routeReport } from './net/route';
 import { perfReport } from './perf';
 import { read, write } from './storage';
 
@@ -38,6 +39,8 @@ export function reportMeta(extra: Record<string, string> = {}): Record<string, s
     // 22/12/2026 (Galaxy A06: lento y sin voz en la app): cómo anda la voz y cómo rinde en ESTE dispositivo.
     voz: voiceReport(),
     rendimiento: perfReport(),
+    // 0.3.0: si se encontraron por el servidor propio o el de respaldo, y si los datos van directo o por TURN.
+    conexion: routeReport(),
     ...extra,
   };
 }

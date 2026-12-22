@@ -5,7 +5,8 @@
  * El servidor publica las de la última versión lanzada en GET /version; si son más altas que las de la app, la app
  * muestra el cartel "Hay una versión nueva" y no deja usar eso hasta actualizar (update.ts).
  */
-export const NET_VERSION = 6;
+// 7 (0.3.0): servidor de encuentro propio y TURN.
+export const NET_VERSION = 7;
 export const API_VERSION = 1;
 
 /**

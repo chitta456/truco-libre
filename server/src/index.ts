@@ -1,5 +1,6 @@
 /**
- * El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?") y cuentas (/cuenta…).
+ * El Worker de Cloudflare de Trucardo: reportes ("¿Algo que debamos mejorar?"), cuentas (/cuenta…)
+ * y el juego en red: encuentro (/sala/…) y credenciales TURN (/red/ice).
  * Se arma en un solo archivo con `npm run build:server` -> server/worker.js (ese es el que se pega en el panel).
  */
 import { API_VERSION, APP_VERSION, NET_VERSION } from '../../src/compat';
@@ -7,7 +8,11 @@ import { defaultDeps, handleAccount, type AccountEnv } from './cuentas';
 
 /** El Durable Object de los avisos (binding BUZON, migración new_sqlite_classes ["Buzon"]; ver server/README.md). */
 export { Buzon } from './buzon';
+/** El Durable Object de las salas en red (binding SALAS, migración v2 new_sqlite_classes ["Sala"]). */
+export { Sala } from './sala';
+import { handleIce, type IceEnv } from './ice';
 import { ALLOWED_ORIGINS, cors, handle as handleReport } from './reportes.js';
+import { handleSala, type SalaEnv } from './sala';
 
 /**
  * GET /version: la última versión lanzada (ultima) y las versiones de lo online (red, api). Una app más vieja que
@@ -25,10 +30,12 @@ export function versionReply(request: Request): Response | null {
 }
 
 export default {
-  fetch(request: Request, env: AccountEnv & Parameters<typeof handleReport>[1], ctx?: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
+  fetch(request: Request, env: AccountEnv & SalaEnv & IceEnv & Parameters<typeof handleReport>[1], ctx?: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const path = new URL(request.url).pathname;
     if (path === '/cuenta' || path.startsWith('/cuenta/'))
       return handleAccount(request, env, ALLOWED_ORIGINS, ctx ? { ...defaultDeps, defer: (w) => ctx.waitUntil(w) } : defaultDeps);
+    if (path.startsWith('/sala/')) return handleSala(request, env, ALLOWED_ORIGINS);
+    if (path === '/red/ice') return handleIce(request, env, ALLOWED_ORIGINS);
     if (path === '/version') {
       const r = versionReply(request);
       if (r) return Promise.resolve(r);

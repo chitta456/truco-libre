@@ -1,6 +1,7 @@
 /** Ayudas para los tests del servidor: una D1 de mentira con SQLite en memoria y tokens firmados con claves propias. */
 import { DatabaseSync } from 'node:sqlite';
 import { Buzon, type BuzonNamespace, type SocketLike } from './buzon';
+import { Sala } from './sala';
 import type { D1, D1Statement } from './cuentas';
 import type { PublicJwk } from './token';
 
@@ -143,4 +144,26 @@ export function fakeBuzones(env: { DB?: D1 }, open: (uid: string, request: Reque
     await o.buzon.alarm();
   };
   return { ns, objects, requests, object, alarm };
+}
+
+/** Las salas de mentira (server/src/sala.ts), igual que los buzones: open da el socket y se contesta 204. */
+export function fakeSalas<T extends SocketLike>(open: (sala: Sala, request: Request) => T) {
+  const objects = new Map<string, { sala: Sala; sockets: SocketLike[] }>();
+  const ns: BuzonNamespace = {
+    idFromName: (name) => name,
+    get: (id) => ({
+      async fetch(input, init) {
+        const request = typeof input === 'string' ? new Request(input, init) : input;
+        let o = objects.get(String(id));
+        if (!o) {
+          const sockets: SocketLike[] = [];
+          o = { sockets, sala: new Sala({ acceptWebSocket: (ws) => void sockets.push(ws), getWebSockets: () => [...sockets] }) };
+          objects.set(String(id), o);
+        }
+        o.sala.accept(open(o.sala, request), request.headers.get('X-Id')!, request.headers.get('X-Token')!, Date.now());
+        return new Response(null, { status: 204 });
+      },
+    }),
+  };
+  return { ns, objects };
 }

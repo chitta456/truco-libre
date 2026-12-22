@@ -8,12 +8,16 @@
 //   node e2e/mini-peer.cjs &
 //   VITE_PEER_HOST=localhost VITE_PEER_PORT=9000 npx vite build --outDir /tmp/e2e && npx vite preview --outDir /tmp/e2e --port 4175 &
 //   BASE=http://localhost:4175/ node e2e/avion.cjs
+// Con el servidor propio además del de respaldo (0.3.0): build con VITE_FEEDBACK_URL=http://localhost:8788, ese servidor
+// andando con ORIGINS=http://localhost:4175, y ENCUENTRO=9000,8788.
 const { chromium } = require('playwright');
 const { execSync, spawn } = require('child_process');
 const BASE = process.env.BASE || 'http://localhost:4175/';
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
 const USER = 'avion';
 const CDP = 9333;
+/** Puertos de los servidores de encuentro (con el propio, también el de e2e/amigos-server.ts: ENCUENTRO=9000,8788). */
+const PORTS = (process.env.ENCUENTRO || '9000').split(',');
 const OFF_MS = Number(process.env.OFF_MS || 20000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sh = (c) => execSync(c, { stdio: 'pipe' }).toString();
@@ -67,8 +71,8 @@ function airplaneOn() {
   for (const r of [...rules()].reverse()) sh(`iptables -I OUTPUT ${r}`);
   // El socket con el servidor de encuentro se cierra del lado del "celular" (el aviso no sale: está cortado).
   for (const line of sh(`ss -tnpe`).split('\n')) {
-    const m = line.match(/\s(\S+):(\d+)\s+\S+:9000\s.*uid:(\d+)/);
-    if (m && m[3] === String(uid)) sh(`ss -K -tn 'sport = :${m[2]} and dport = :9000'`);
+    const m = line.match(/\s(\S+):(\d+)\s+\S+:(\d+)\s.*uid:(\d+)/);
+    if (m && PORTS.includes(m[3]) && m[4] === String(uid)) sh(`ss -K -tn 'sport = :${m[2]} and dport = :${m[3]}'`);
   }
 }
 function airplaneOff() {
