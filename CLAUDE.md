@@ -10,12 +10,17 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = último commit "Red: la partida vuelve sola después del modo avión…" (18/12/2026; ver HISTORIA "Modo
-  avión en una partida en red"). Antes: f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
+- Ramas: `dev` = último commit "0.2.0: desplazar sin repintar el fondo, compu 3,6x más rápida y voz de la app…" (22/12/2026; ver HISTORIA
+  "Galaxy A06"). Antes: 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
   memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
+  - Galaxy A06 (22/12/2026, HISTORIA "Galaxy A06"): en dev, desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
+    compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de
+    prueba, Ajustes › "Prueba: efectos livianos". Falta que Adriano pruebe en ese celular (APK de prueba y Chrome),
+    con y sin efectos livianos, y mande un reporte de cada uno; y que en Chrome del celular no quede una franja abajo
+    al esconder la barra. PC e iPhone no cambian de aspecto.
   - 0.2.0 PREPARADA en dev (22/12/2026; LANZAMIENTO.md "Versión 0.2.0"): revisión aparte aprobada con condiciones
     (BUZON en producción + plan pago antes de promocionar). Pruebas a mano: hechas (Adriano). Falta: que elija el
     servidor de la prueba cerrada, subir el AAB a Play. Adriano pidió planificar las próximas actualizaciones e
@@ -169,7 +174,8 @@ Pruebas y herramientas
 - `src/storage.ts`, `src/shop.ts`, `src/rewards.ts`, `src/pass.ts` + `src/seasons/`, `src/looks.ts`,
   `src/friends.ts`, `src/reactions.ts`, `src/compat.ts` + `src/update.ts` (cartel de versión nueva), `src/novedades.ts` + `app/useNovedades.ts` +
   `ui/Novedades.tsx` ("¿Qué hay de nuevo?" una vez por versión; textos en novedades.ts con la versión de package.json), `src/webUpdate.ts` + `app/useWebUpdate.ts` (la web se
-  recarga sola con version.json nuevo, solo en el inicio), `src/feedback.ts`.
+  recarga sola con version.json nuevo, solo en el inicio), `src/feedback.ts` + `src/perf.ts` (el reporte lleva `voz` y
+  `rendimiento` medidos en el dispositivo).
 - `server/`: Worker de Cloudflare (server/src/ → server/worker.js generado): reportes, cuentas, amigos, avisos
   (Durable Object Buzon), traspaso de login, /version. Pasos de subida: server/README.md.
 - `android/`, `capacitor.config.ts`, `.github/workflows/` (deploy.yml, pages-prueba.yml, android.yml, e2e.yml),

@@ -5,7 +5,7 @@ import type { GameEvent } from './events';
 import { Milonga } from './music';
 import type { SoundSettings } from './settings';
 import { cardSlap, pluck, shuffle, strum, tones } from './synth';
-import { speak, stopSpeaking } from './voice';
+import { speak, stopSpeaking, warmVoice } from './voice';
 
 const TRUCO_PHRASES = ['', '¡Truco!', '¡Quiero retruco!', '¡Quiero vale cuatro!'];
 
@@ -15,6 +15,7 @@ class AudioManager {
   private musicBus: GainNode | null = null;
   private music: Milonga | null = null;
   private settings: SoundSettings | null = null;
+  private voiceWarm = false;
 
   /** Los navegadores solo dejan sonar después de un toque o clic: se llama en el primer gesto. */
   unlock(): void {
@@ -30,6 +31,10 @@ class AudioManager {
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     if (this.settings) this.apply(this.settings);
+    if (this.settings?.voice && !this.settings.muted && !this.voiceWarm) {
+      this.voiceWarm = true;
+      warmVoice();
+    }
   }
 
   apply(s: SoundSettings): void {

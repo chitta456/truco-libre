@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
+import { TEST_BUILD } from '../account/config';
 import type { SoundSettings } from '../audio/settings';
-import { speak } from '../audio/voice';
+import { speak, voiceCheck } from '../audio/voice';
 import { CardStyleContext, CardView } from './CardView';
 import type { CardStyle, DeckView, UiPrefs } from './prefs';
 import { CATALOG, owns, type Inventory } from '../shop';
@@ -24,6 +26,15 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, inventory, onCl
   const decks = CATALOG.filter((i) => i.kind === 'mazo' && owns(inventory, i));
   const deck = lookOf(prefs, inventory).mazo as CardStyle;
   const set = (patch: Partial<SoundSettings>) => onChange({ ...value, ...patch });
+  // En la app: si el celular no tiene la voz en español (o no arranca el motor), decir qué hacer.
+  const [voiceState, setVoiceState] = useState<Awaited<ReturnType<typeof voiceCheck>>>(null);
+  useEffect(() => {
+    let live = true;
+    if (value.voice) void voiceCheck().then((s) => live && setVoiceState(s));
+    return () => {
+      live = false;
+    };
+  }, [value.voice]);
   return (
     <div className="modal" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="modal-body settings" onClick={(e) => e.stopPropagation()}>
@@ -157,6 +168,17 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, inventory, onCl
           </button>
         </div>
         <p className="hint">La voz es la de tu dispositivo: según el celular o navegador puede sonar robótica.</p>
+        {value.voice && voiceState === 'sin-espanol' && (
+          <p className="hint" role="status">
+            Tu celular no tiene la voz en español instalada. Bajala en los ajustes del celular, en "Texto a voz" (en
+            Samsung: Administración general › Salida de texto a voz).
+          </p>
+        )}
+        {value.voice && voiceState === 'sin-motor' && (
+          <p className="hint" role="status">
+            No arranca la voz del celular. Fijate en los ajustes del celular, en "Texto a voz", que haya un motor elegido.
+          </p>
+        )}
 
         <div className="setting">
           <label className="check">
@@ -164,6 +186,15 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, inventory, onCl
             <span>Silenciar todo</span>
           </label>
         </div>
+
+        {TEST_BUILD && (
+          <div className="setting">
+            <label className="check">
+              <input type="checkbox" checked={!!prefs.liviano} onChange={(e) => onPrefs({ ...prefs, liviano: e.target.checked })} />
+              <span>Prueba: efectos livianos (sin texturas, sombras ni animaciones)</span>
+            </label>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { TEST_BUILD } from './account/config';
 import { getBoot } from './app/boot';
 import { useBackButton } from './app/useBackButton';
 import { useCoach } from './app/useCoach';
@@ -55,6 +56,11 @@ export function App() {
     const data = findItem('mantel', look.mantel)?.look as MantelLook | undefined;
     if (data) for (const [k, v] of Object.entries(mantelVars(data))) html.style.setProperty(k, v);
   }, [look.mantel]);
+  // Solo en la de prueba (ver prefs.liviano).
+  const liviano = TEST_BUILD && !!prefs.liviano;
+  useEffect(() => {
+    document.documentElement.classList.toggle('liviano', liviano);
+  }, [liviano]);
   const [error, setError] = useError();
   const [showRules, setShowRules] = useState(false);
   const [showSettings, setShowSettings] = useState(false);

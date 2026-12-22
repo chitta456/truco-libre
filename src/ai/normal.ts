@@ -56,6 +56,8 @@ interface World {
   opp: CardId[];
   /** Las 3 cartas que le habrían tocado. */
   oppDealt: CardId[];
+  /** Sus tantos (se calculan una vez por mundo: se usan en cada evaluación). */
+  oppT: number;
   w: number;
 }
 
@@ -81,12 +83,11 @@ function pick(cards: readonly CardId[], k: number, rng: () => number): CardId[] 
 }
 
 /** Qué tan creíble es este mundo según lo que el rival cantó, quiso y declaró. */
-function weight(s: GameState, me: PlayerId, oppDealt: CardId[], rest: CardId[]): number {
+function weight(s: GameState, me: PlayerId, oppDealt: CardId[], rest: CardId[], T: number): number {
   const h = s.hand;
   const e = h.envido;
   const opp = other(me);
   let w = 1;
-  const T = envidoOf(oppDealt);
 
   if (s.config.flor && h.florSung) {
     const flor = hasFlor(oppDealt);
@@ -125,13 +126,15 @@ function worlds(s: GameState, me: PlayerId, rng: () => number): World[] {
   for (let i = 0; i < WORLDS; i++) {
     const rest = pick(unknown, k, rng);
     const oppDealt = [...h.played[opp], ...rest];
-    const w = weight(s, me, oppDealt, rest);
-    if (w > 0) out.push({ opp: rest, oppDealt, w });
+    const oppT = envidoOf(oppDealt);
+    const w = weight(s, me, oppDealt, rest, oppT);
+    if (w > 0) out.push({ opp: rest, oppDealt, oppT, w });
   }
   if (out.length === 0) {
     for (let i = 0; i < WORLDS; i++) {
       const rest = pick(unknown, k, rng);
-      out.push({ opp: rest, oppDealt: [...h.played[opp], ...rest], w: 1 });
+      const oppDealt = [...h.played[opp], ...rest];
+      out.push({ opp: rest, oppDealt, oppT: envidoOf(oppDealt), w: 1 });
     }
   }
   return out;
@@ -176,7 +179,7 @@ function preAwards(s: GameState, me: PlayerId, world: World, env: EnvHyp): Pts[]
   else if (sung[opp]) out.push([opp, 3]);
 
   const myT = envidoOf(myDealt);
-  const oppT = envidoOf(world.oppDealt);
+  const oppT = world.oppT;
   if (env.kind === 'fixed') out.push(env.award);
   else if (env.kind === 'accept') {
     const winner = myT > oppT ? me : oppT > myT ? opp : h.mano;
@@ -191,7 +194,7 @@ function preAwards(s: GameState, me: PlayerId, world: World, env: EnvHyp): Pts[]
   return out;
 }
 
-interface PlayState {
+export interface PlayState {
   hands: [CardId[], CardId[]];
   played: [CardId[], CardId[]];
   bazas: BazaResult[];
@@ -199,26 +202,41 @@ interface PlayState {
   mano: PlayerId;
 }
 
-/** Mejor juego de cartas de los dos (como si se vieran) hasta el final de la mano. */
-function search(st: PlayState, me: PlayerId, value: (winner: PlayerId) => number): number {
+/** Valor de la mano para `me` según quién la gane: [si la gana 0, si la gana 1]. */
+export type Leaf = readonly [number, number];
+
+function leafValues(s: GameState, me: PlayerId, pre: readonly Pts[], pts: number): Leaf {
+  return [outcome(s, me, [...pre, [0, pts]]), outcome(s, me, [...pre, [1, pts]])];
+}
+
+/**
+ * Mejor juego de cartas de los dos (como si se vieran) hasta el final de la mano. La mano vale solo dos cosas (la gana
+ * uno o el otro): apenas el que juega consigue la mejor para él, sus otras cartas no pueden dar más y no se miran. Da
+ * lo mismo que mirarlas todas, con mucho menos trabajo (22/12/2026: en un celular de gama baja la compu tardaba).
+ */
+export function search(st: PlayState, me: PlayerId, leaf: Leaf): number {
   const done = handWinner(st.bazas, st.mano);
-  if (done !== null) return value(done);
+  if (done !== null) return leaf[done];
   const p = st.turn;
   const hand = st.hands[p];
-  if (hand.length === 0) return value(st.mano);
-  let best = p === me ? -Infinity : Infinity;
-  const seen = new Set<number>();
+  if (hand.length === 0) return leaf[st.mano];
+  const mine = p === me;
+  const goal = mine ? Math.max(leaf[0], leaf[1]) : Math.min(leaf[0], leaf[1]);
+  let best = mine ? -Infinity : Infinity;
+  // Cartas de igual valor juegan igual: una sola por valor (POWER va de 1 a 14).
+  let seen = 0;
   for (let i = 0; i < hand.length; i++) {
-    const c = hand[i];
-    if (seen.has(POWER[c])) continue;
-    seen.add(POWER[c]);
-    const v = afterPlay(st, me, p, i, value);
-    if (p === me ? v > best : v < best) best = v;
+    const bit = 1 << POWER[hand[i]];
+    if (seen & bit) continue;
+    seen |= bit;
+    const v = afterPlay(st, me, p, i, leaf);
+    if (mine ? v > best : v < best) best = v;
+    if (best === goal) break;
   }
   return best;
 }
 
-function afterPlay(st: PlayState, me: PlayerId, p: PlayerId, i: number, value: (winner: PlayerId) => number): number {
+function afterPlay(st: PlayState, me: PlayerId, p: PlayerId, i: number, leaf: Leaf): number {
   const hand = st.hands[p];
   const c = hand[i];
   const prevTurn = st.turn;
@@ -236,7 +254,7 @@ function afterPlay(st: PlayState, me: PlayerId, p: PlayerId, i: number, value: (
     pushed = true;
     st.turn = r === 'parda' ? st.mano : r;
   }
-  const v = search(st, me, value);
+  const v = search(st, me, leaf);
   if (pushed) st.bazas.pop();
   st.turn = prevTurn;
   st.played[p].pop();
@@ -272,7 +290,7 @@ class Evaluator {
   playIn(w: World, level: number, env: EnvHyp = { kind: 'current' }): number {
     const pre = preAwards(this.s, this.me, w, env);
     const pts = trucoValue(level as 0 | 1 | 2 | 3);
-    return search(playState(this.s, this.me, w), this.me, (winner) => outcome(this.s, this.me, [...pre, [winner, pts]]));
+    return search(playState(this.s, this.me, w), this.me, leafValues(this.s, this.me, pre, pts));
   }
 
   /** Valor de que la mano termine ya (no quiero), en un mundo. */
@@ -310,6 +328,7 @@ class Evaluator {
     const hidden = this.s.pool.filter((c) => !seen.has(c));
     const pts = trucoValue(level as 0 | 1 | 2 | 3);
     const pre = preAwards(this.s, this.me, w, { kind: 'current' });
+    const leaf = leafValues(this.s, this.me, pre, pts);
     let t = 0;
     let n = 0;
     for (let i = 0; i < RIVAL_SAMPLES; i++) {
@@ -317,7 +336,7 @@ class Evaluator {
       const wt = 0.5 + guess.reduce((x, c) => x + POWER[c], 0) / (guess.length * 14);
       const st = playState(this.s, this.me, w);
       st.hands[this.me] = guess;
-      t += wt * search(st, this.me, (winner) => outcome(this.s, this.me, [...pre, [winner, pts]]));
+      t += wt * search(st, this.me, leaf);
       n += wt;
     }
     const scale = ACCEPT_SOFT * (this.s.config.exact ? 1 : weightOf(this.s, this.me)) / Math.log(3);
@@ -350,7 +369,7 @@ class Evaluator {
         const pre = preAwards(this.s, this.me, w, { kind: 'current' });
         const pts = trucoValue(level as 0 | 1 | 2 | 3);
         const i = st.hands[this.me].indexOf(card);
-        return afterPlay(st, this.me, this.me, i, (winner) => outcome(this.s, this.me, [...pre, [winner, pts]]));
+        return afterPlay(st, this.me, this.me, i, leafValues(this.s, this.me, pre, pts));
       });
       if (value > best.value + 1e-9) best = { card, value };
     }
@@ -464,7 +483,7 @@ export function trucoChance(s: GameState, me: PlayerId, rng: () => number): numb
   let t = 0;
   let n = 0;
   for (const w of worlds(s, me, rng)) {
-    t += w.w * search(playState(s, me, w), me, (winner) => (winner === me ? 1 : 0));
+    t += w.w * search(playState(s, me, w), me, me === 0 ? [1, 0] : [0, 1]);
     n += w.w;
   }
   return t / n;
@@ -476,7 +495,7 @@ export function envidoChance(s: GameState, me: PlayerId, rng: () => number): num
   let t = 0;
   let n = 0;
   for (const w of worlds(s, me, rng)) {
-    const theirs = envidoOf(w.oppDealt);
+    const theirs = w.oppT;
     t += w.w * (mine > theirs || (mine === theirs && s.hand.mano === me) ? 1 : 0);
     n += w.w;
   }

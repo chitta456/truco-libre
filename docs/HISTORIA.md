@@ -427,6 +427,53 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
   reemplazado antes de abrir no deja una conexión sin dueño), HINT_DIRECT recién a los 6 intentos (~1 min) si ya
   anduvo, 60 reintentos de "ocupado" solo si la sala ya abrió o se retoma. Ojo: si el ANFITRIÓN tiene la 50 o la web
   lanzada, lo de la sala que cambia de código sigue hasta que actualice.
+- Galaxy A06: lento y sin voz en la app (22/12/2026, Adriano con la 0.2.0 878822f en un SM-A065M, gama baja, Android
+  15, WebView 159, 384×853 @1.875x, es-US: "todo va lento" y "el sonido cuando cantas algo… no se escucha"; en su
+  Chrome la web también va lenta y ahí la voz sí suena, con demora; en la PC todo bien). No se leyó el mail del
+  reporte (regla: no leer el correo buscando reportes); los datos del celular los pasó el canal.
+  - Medido en Chromium con ese tamaño de pantalla y CPU 6x más lenta (scripts en el scratchpad, no en el repo). OJO:
+    el gesto táctil sintético de CDP (synthesizeScrollGesture con gestureSourceType 'touch') NO desplaza esta página
+    (scrollY queda en 0); con 'mouse' sí. La primera medición ("desplazar no repinta") estaba mal por eso.
+  - CAUSA del desplazamiento trabado: el fondo de madera era el del body con `background-attachment: fixed` →
+    Chrome repinta la pantalla entera (con la textura de feTurbulence) en CADA cuadro del desplazamiento. Desplazar
+    Personalizar 600 px en celular: hilo principal ~1.450 ms cada 1,8 s y raster ~2.950 ms (antes) → ~390 ms y ~0 de
+    raster (ahora). Arreglo: en celulares táctiles que no son iPhone (`@media (hover: none) and (pointer: coarse)` +
+    `@supports not (-webkit-touch-callout: none)`) la madera va en `body::before` position: fixed (top/right/bottom/
+    left 0; no lvh, que el build igual convierte), una capa que se dibuja una vez. Capturas antes/después: 0 píxeles
+    distintos (dif. máx. 4/255 en celular, 0 en PC). En la PC queda el fondo de siempre (la revisión aparte avisó que
+    una capa fija puede cambiar el suavizado del texto en Windows al 100 %) y en el iPhone también (Safari ignora el
+    fixed). Sacar texturas o sombras, con el arreglo, ya no cambia nada. En la partida el raster baja ~25 %.
+  - Lo demás de la app es barato: quieta, la partida no dibuja ningún cuadro; la música ~1 % del hilo principal;
+    tocar una carta → en la mesa 70–170 ms a 6x (varía mucho de una vez a otra); layout de toda la pantalla de juego
+    1,7 ms a 1x. Sin backdrop-filter; las animaciones infinitas de la partida son de opacidad ("pensando…").
+  - La compu: search() de ai/normal.ts recorría todas las jugadas aunque ya tuviera la mejor. La mano vale solo dos
+    cosas (la gana uno o el otro): ahora corta apenas el que juega consigue la mejor para él (Leaf = [si gana 0, si
+    gana 1], calculado una vez por mundo y no en cada hoja), bitmask en vez de Set por nodo y los tantos del rival una
+    vez por mundo (World.oppT). MISMAS jugadas: 483 decisiones de 12 partidas (15/30/6 exacto, con y sin flor, las dos
+    compus) y 101 consejos idénticos a los de antes con el mismo azar; search.cut.test.ts compara con la búsqueda
+    completa en 3.000 posiciones (y falla si se rompe el corte). Tiempo por decisión en esta máquina: antes p50 33 /
+    p90 219–246 / máx 355–438 ms, ahora p50 14 / p90 51 / máx 89 ms (3,6x menos en total). En un celular 4–6x más
+    lento, las jugadas difíciles pasan de ~2 s a ~0,5 s (casi siempre dentro de la pausa de 0,7 s de AI_DELAY).
+  - Voz en la app (audio/voice.ts): el plugin arranca el motor del sistema al abrir y, si falla, no reintenta (cada
+    speak se rechazaba y el .catch(() => {}) lo tragaba); el idioma salía de getLanguages (vacío si el motor no
+    había arrancado → 'es-AR'). Ahora: UNA preparación compartida (primer toque, primer canto y Ajustes llegan juntos;
+    la revisión aparte mostró que si no, cada uno llamaba a initialize() y el plugin crea otro TextToSpeech sin cerrar
+    el anterior: el canto se perdía callado); espera ~4 s a que arranque solo, después initialize() como mucho una
+    vez cada 30 s y ~6 s más; un canto que esperó más de 2,5 s no se dice (cuenta "tarde"). Idioma: de getLanguages,
+    primero el del celular (navigator.language) y después la lista de siempre (para un celular en es-AR, lo mismo que
+    antes); isLanguageAvailable solo dice si hay ALGÚN español bajado (Android mira el idioma, no el país): si no hay,
+    habla igual con "es" y Ajustes avisa cómo bajarlo ("Texto a voz"; en Samsung, Administración general › Salida de
+    texto a voz). Errores por evento ('error'), sin contar los de cortarla a propósito. Sin el teléfono no se puede
+    saber cuál era la causa: lo dice el reporte.
+  - Reporte de "¿Algo que debamos mejorar?" (feedback.ts), dos datos nuevos, sin nada personal (el servidor no
+    cambia: meta acepta hasta 20 claves de 1500): `voz` (app o navegador; motor listo / no arranca; idioma elegido y
+    españoles instalados; pedidos, cuántas empezó de verdad y el último error) y `rendimiento` (src/perf.ts, medido en
+    ESE dispositivo: toques de tocar a ver el cambio con Event Timing, que incluye la GPU; cuadros largos y % de JS
+    con Long Animation Frames; cuadros/s al desplazar, rAF solo mientras se desplaza; compu p50/máx; núcleos,
+    memoria y nombre de la GPU por WebGL). privacidad.html lo nombra (22/12/2026).
+  - Solo en la de prueba (TEST_BUILD = servidor api-prueba): Ajustes › "Prueba: efectos livianos" (html.liviano: sin
+    texturas, sombras, filtros ni animaciones) para comparar en el A06 cuánto pesa el dibujo, que acá no se puede
+    medir. En la de Play no aparece ni se aplica aunque haya quedado guardado (prefs.liviano).
 - Política de privacidad: public/privacidad.html (completa desde 11/12/2026), link en
   Personalizar (.legal-link). Textos de la ficha de Play y respuestas de Seguridad de los datos: PUBLICACION.md.
 - `e2e/`: regress.cjs (Playwright, recorre toda la app; correrlo antes y después de cambios grandes) y mini-peer.cjs

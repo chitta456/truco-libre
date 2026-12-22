@@ -28,3 +28,6 @@ export const SERVER_URL: string = import.meta.env.VITE_SERVER_URL || FEEDBACK_UR
 
 /** Sin servidor configurado no hay cuentas. */
 export const ACCOUNTS_URL: string = SERVER_URL ? new URL('/cuenta', SERVER_URL).href : '';
+
+/** La web y el APK de prueba (rama dev) van al servidor de prueba: ahí se muestran cosas solo para probar. */
+export const TEST_BUILD = SERVER_URL.includes('api-prueba');

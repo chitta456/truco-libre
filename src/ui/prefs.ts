@@ -23,6 +23,11 @@ export interface UiPrefs {
   /** Dorso de las cartas y mantel de la mesa (de la tienda). */
   dorso: string;
   mantel: string;
+  /**
+   * Solo en la web y el APK de prueba: sin texturas, sombras ni animaciones, para comparar en un celular lento
+   * (22/12/2026, Galaxy A06) cuánto pesa el dibujo. En la versión de Play no se usa aunque haya quedado guardado.
+   */
+  liviano?: boolean;
 }
 
 export const DEFAULT_PREFS: UiPrefs = {

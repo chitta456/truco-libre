@@ -13,6 +13,7 @@ import {
   type TeamAction,
 } from '../engine';
 import { aiMazoVote, aiSenas } from '../ai/team';
+import { recordAi } from '../perf';
 import type { Match } from './useMatch';
 
 /** Pausa mínima antes de que juegue la computadora, para que se vea qué hizo. */
@@ -85,6 +86,7 @@ export function useComputer(
     let timer = 0;
     const onMessage = (e: MessageEvent<{ id: number; action: Action | null }>) => {
       if (e.data.id !== id) return;
+      recordAi(performance.now() - started);
       const wait = Math.max(0, AI_DELAY - (performance.now() - started));
       timer = window.setTimeout(() => {
         if (requestRef.current !== id) return;
@@ -117,6 +119,7 @@ export function useComputer(
     let timer = 0;
     const onMessage = (e: MessageEvent<{ id: number; action: TeamAction | null }>) => {
       if (e.data.id !== -id) return;
+      recordAi(performance.now() - sent);
       const wait = Math.max(0, teamPace(e.data.action, teamVoted) - (performance.now() - started));
       timer = window.setTimeout(() => {
         if (teamRequestRef.current !== id) return;
@@ -130,7 +133,12 @@ export function useComputer(
     const asked = (team.hand.asks ?? []).find((x) => x.seat === a);
     const waiting = !!asked && asked.replies.some((r, q) => r === null && q !== a && teamOf(q) === teamOf(a));
     // Ids negativos: no se cruzan con los del 1 contra 1.
-    const askTimer = window.setTimeout(() => w.postMessage({ id: -id, state: team, me: a, style }), waiting ? ASK_WAIT : 0);
+    // Para medir lo que piensa (sin la espera de los tantos).
+    let sent = performance.now();
+    const askTimer = window.setTimeout(() => {
+      sent = performance.now();
+      w.postMessage({ id: -id, state: team, me: a, style });
+    }, waiting ? ASK_WAIT : 0);
     return () => {
       w.removeEventListener('message', onMessage);
       clearTimeout(askTimer);

@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react';
 import { APP_VERSION, isNewer } from '../compat';
 import { allNovedades, type Novedad, type NovedadesSeen } from '../novedades';
 import { read, write } from '../storage';
-import { SERVER_URL } from '../account/config';
-
-/** La web y el APK de prueba (rama dev) muestran también el borrador de la próxima versión en Personalizar. */
-const PRUEBA = SERVER_URL.includes('api-prueba');
+import { TEST_BUILD as PRUEBA } from '../account/config';
 
 /** Guarda esta versión como vista, salvo que lo guardado sea más nuevo (si se volvió atrás un lanzamiento). */
 function markSeen() {

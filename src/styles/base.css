@@ -61,6 +61,35 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Celulares táctiles (no iPhone): la madera en una capa fija aparte. Con background-attachment: fixed, Chrome
+   repinta la pantalla entera (con la textura de feTurbulence) en CADA cuadro del desplazamiento: en un Galaxy A06 iba
+   trabado (22/12/2026; con CPU 6x, ~1.450 ms de trabajo cada 1,8 s de desplazar, ahora ~390). Se ve igual (0 píxeles
+   distintos). En la PC queda como estaba (una capa fija puede cambiar el suavizado del texto en Windows) y en el
+   iPhone también (Safari ignora el fixed: la madera se mueve con la página). Con top y bottom 0 (no 100lvh) la capa
+   sigue a la barra de Chrome cuando se esconde. */
+@media (hover: none) and (pointer: coarse) {
+  @supports not (-webkit-touch-callout: none) {
+    body {
+      background: none;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        var(--wood-grain),
+        linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.25)),
+        linear-gradient(180deg, #6b4220, #573317 45%, #4a2a12);
+    }
+  }
+}
+
 button {
   font: inherit;
   cursor: pointer;
@@ -81,4 +110,27 @@ button:disabled {
   /* Abierta desde el ícono del iPhone la página va debajo de la barra de estado: se respeta la zona segura. */
   padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom))
     max(10px, env(safe-area-inset-left));
+}
+
+/* Solo en la web y el APK de prueba (Ajustes › "Prueba: efectos livianos"; prefs.liviano): sin texturas, sombras,
+   filtros ni animaciones, para medir en un celular lento cuánto pesa el dibujo (22/12/2026, Galaxy A06). Con
+   !important para ganarle a los manteles de temporada (variables en el style del <html>). */
+html.liviano,
+html.liviano [data-mantel] {
+  --wood-grain: none !important;
+  --felt-fuzz: none !important;
+  --mesa-texture: none !important;
+  --mesa-pattern: none !important;
+}
+
+/* Sin sacar las señales del juego: el aro de la baza ganada, la perdida oscurecida y el tono del mazo antiguo. */
+html.liviano :not(.slot.won .card-face, .slot.lost .card-face, .style-antiguo .face-drawn),
+html.liviano *::before,
+html.liviano *::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

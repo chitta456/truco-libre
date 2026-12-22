@@ -226,6 +226,26 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
   limpieza; /version sin caché; bajar el respaldo HTTP a 30–60 s tras varios reintentos; hechos por partida.
 - Pruebas a mano en celulares (novedades, amigos en dos celulares, red web ↔ APK y 50 ↔ 0.2.0, iPhone): Adriano
   dijo "ya está probado" (22/12/2026).
+- Después de esas pruebas (22/12/2026, Adriano con el APK de prueba de 878822f en un Galaxy A06 de gama baja): "todo
+  va lento" (también la web en su Chrome) y la voz de los cantos no suena en la app (en Chrome sí, con demora).
+  Arreglado en dev, sigue siendo la 0.2.0 (detalle y números en docs/HISTORIA.md "Galaxy A06"): el fondo de madera
+  repintaba toda la pantalla en cada cuadro al desplazar (ahora, en celulares, capa fija: 3,8x menos trabajo, se ve
+  igual; PC e iPhone como estaban); la compu piensa
+  3,6x menos con las MISMAS jugadas; la voz de la app espera/reintenta el motor y elige un español instalado; el
+  reporte suma `voz` y `rendimiento` medidos en el dispositivo; en la de prueba, Ajustes › "Prueba: efectos
+  livianos". Sin cambios en el servidor ni en la red (compatible con la 50). FALTA: que Adriano lo pruebe en ese
+  celular (APK de prueba y su Chrome) y mande un reporte desde cada uno, con y sin efectos livianos; con esos números
+  se decide si el dibujo necesita un modo liviano automático en celulares lentos.
+  Revisión aparte (22/12/2026, subagente): APRUEBA CON CONDICIONES → arreglado → APRUEBA. Arreglos: la voz se
+  preparaba varias veces a la vez (cada initialize() crea otro motor en el plugin y el canto se perdía), ahora una
+  sola vez, initialize() como mucho cada 30 s y 2 por sesión; el español sale de la lista del motor (isLanguageAvailable
+  solo mira el idioma); privacidad.html nombra los datos nuevos; la capa fija del fondo solo en celulares táctiles
+  que no son iPhone (en la PC una capa fija puede cambiar el suavizado del texto en Windows); trabones al desplazar
+  contados aparte. Compatible con la 50 (sin cambios en compat.ts, storage, red, motor ni servidor; meta de 12 claves
+  de 20). Eficiencia: 0 pedidos nuevos al servidor y 0 D1; el reporte opcional crece ~0,5 KB; la compu gasta ~3,4x
+  menos CPU. Pruebas con este código: tsc; `npm test` (33 archivos, 285 + 2 de voz agregadas después); regress.cjs
+  y amigos.cjs con y sin avisos (TODO OK); capturas antes/después (PC dif. 0, celular 0 píxeles distintos).
+  OJO: las pruebas a mano de arriba fueron con 878822f: repetirlas con este commit antes de subir el AAB.
 - Pruebas corridas (22/12/2026): tsc; `npm test` completo (30 archivos, 272 tests); e2e regress.cjs (TODO OK, con
   "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
   celulares de verdad, iPhone, AAB/APK (se arman en Actions).
