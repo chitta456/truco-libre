@@ -69,13 +69,20 @@ function webSpeak(text: string, player: number, volume: number): void {
 // --- App (Android/iOS) ---
 
 type NativeTts = typeof import('@capgo/capacitor-speech-synthesis').SpeechSynthesis;
-let nativeTts: Promise<NativeTts> | null = null;
+/**
+ * OJO: el plugin va SIEMPRE envuelto ({ tts }), nunca suelto como resultado de una promesa o de una función async.
+ * Capacitor lo arma como un Proxy que responde a cualquier propiedad, también a `then`: la promesa lo toma por
+ * "thenable", llama a un `then` que no existe en el lado nativo y no se cumple nunca. Así la voz de la app quedaba
+ * muda, sin ningún error (22/12/2026, Galaxy A06: "motor sin usar"; ya pasaba en la 878822f). voice.test.ts lo prueba
+ * con el Proxy de verdad (registerPlugin).
+ */
+let nativeTts: Promise<{ tts: NativeTts }> | null = null;
 /** El idioma elegido (null = el motor no tiene español). Se elige una vez que el motor anda. */
 let nativeLang: string | null = null;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function loadNative(): Promise<NativeTts> {
+function loadNative(): Promise<{ tts: NativeTts }> {
   nativeTts ??= import('@capgo/capacitor-speech-synthesis').then((m) => {
     const tts = m.SpeechSynthesis;
     // Los errores del motor llegan por evento, no por la promesa de speak (que se cumple al encolar).
@@ -84,7 +91,7 @@ function loadNative(): Promise<NativeTts> {
       // Cortarla a propósito no es una falla (el plugin de iOS lo avisa como error: "Speech was cancelled").
       if (!/cancel|interrupt/i.test(String(e.error ?? ''))) failed(e.error);
     }).catch(failed);
-    return tts;
+    return { tts };
   });
   return nativeTts;
 }
@@ -153,13 +160,17 @@ let preparing: Promise<{ tts: NativeTts; ready: boolean }> | null = null;
 
 function prepareNative(): Promise<{ tts: NativeTts; ready: boolean }> {
   preparing ??= (async () => {
-    const tts = await loadNative();
+    // Las etapas quedan en el reporte: si algo se cuelga, se ve dónde.
+    stat.motor = 'cargando';
+    const { tts } = await loadNative();
+    stat.motor = 'esperando el motor';
     if (!(await engineReady(tts))) {
       stat.motor = 'no arranca';
       return { tts, ready: false };
     }
-    stat.motor = 'listo';
+    stat.motor = 'eligiendo idioma';
     nativeLang = await chooseLang(tts);
+    stat.motor = 'listo';
     return { tts, ready: true };
   })().then(
     (r) => {
@@ -228,6 +239,6 @@ export function speak(text: string, player: number, volume: number): void {
 }
 
 export function stopSpeaking(): void {
-  if (native) nativeTts?.then((t) => t.cancel()).catch(() => {});
+  if (native) nativeTts?.then(({ tts }) => tts.cancel()).catch(() => {});
   else window.speechSynthesis?.cancel();
 }

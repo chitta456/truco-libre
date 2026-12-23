@@ -465,6 +465,18 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
     habla igual con "es" y Ajustes avisa cómo bajarlo ("Texto a voz"; en Samsung, Administración general › Salida de
     texto a voz). Errores por evento ('error'), sin contar los de cortarla a propósito. Sin el teléfono no se puede
     saber cuál era la causa: lo dice el reporte.
+  - 23/12/2026, APK 20b54c2 en el A06: "Ya no funciona lento pero no se escuchan los cantos desde la apk
+    actualizada" (Chrome sí). El reporte: "voz: app; motor sin usar; …; pedidos 4, empezó 0 (sin errores)". CAUSA
+    (la encontró el canal de Trucardo leyendo dev; confirmada en node_modules/@capacitor/core, registerPlugin):
+    loadNative devolvía el plugin suelto desde un `.then()`. Capacitor arma el plugin como un Proxy que devuelve una
+    función para CUALQUIER propiedad, también `then`: la promesa lo toma por "thenable", llama a ese `then` (que no
+    existe del lado nativo) y no se cumple nunca. Sin error, sin voz. La 878822f y la 50 de Play tenían el mismo
+    patrón: la voz de la app no anduvo nunca. Los tests no lo veían porque el plugin falso era un objeto común.
+    Arreglo: el plugin va envuelto ({ tts }) en loadNative/prepareNative/stopSpeaking; voice.test.ts usa el
+    registerPlugin REAL de Capacitor con una implementación web falsa (con la voice.ts anterior fallan 11 de 12); el
+    reporte muestra la etapa ('cargando', 'esperando el motor', 'eligiendo idioma', 'listo', 'no arranca'), así una
+    preparación colgada se ve. Los otros plugins (Preferences en native.ts, App en useBackButton.ts, SocialLogin en
+    auth.ts) se usan sin devolverlos desde una promesa: bien. Regla nueva en CLAUDE.md (Código).
   - Reporte de "¿Algo que debamos mejorar?" (feedback.ts), dos datos nuevos, sin nada personal (el servidor no
     cambia: meta acepta hasta 20 claves de 1500): `voz` (app o navegador; motor listo / no arranca; idioma elegido y
     españoles instalados; pedidos, cuántas empezó de verdad y el último error) y `rendimiento` (src/perf.ts, medido en
@@ -526,6 +538,8 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
   migración 2 -> 3 de storage.ts la prende una vez a todos). En la app (Android/iOS) la voz va por el motor del
   sistema con @capgo/capacitor-speech-synthesis (la WebView de Android no trae speechSynthesis); el manifest declara
   <queries> TTS_SERVICE (sin eso, desde Android 11 el motor no arranca). UI: botón 🔊 (silenciar) y ⚙ Ajustes.
+  OJO (23/12/2026): hasta 20b54c2 la voz de la app NUNCA sonó (tampoco en la 50 de Play): ver "Galaxy A06", el plugin
+  devuelto suelto desde una promesa.
 - Colores de palo: espada azul, basto verde, oro amarillo (fondo #fde68a, el usuario pidió que no se confunda con copa), copa rojo.
 - Ícono y "app" en el celular (dic 2026; el usuario la agregó a la pantalla de inicio del iPhone y el ícono automático
   era una "T" fea): public/icon.svg (los dos anchos, espada y basto, sobre el paño) -> PNG 180 (apple-touch-icon),

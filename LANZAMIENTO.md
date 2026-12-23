@@ -246,6 +246,17 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
   menos CPU. Pruebas con este código: tsc; `npm test` (33 archivos, 285 + 2 de voz agregadas después); regress.cjs
   y amigos.cjs con y sin avisos (TODO OK); capturas antes/después (PC dif. 0, celular 0 píxeles distintos).
   OJO: las pruebas a mano de arriba fueron con 878822f: repetirlas con este commit antes de subir el AAB.
+- 23/12/2026, Adriano con el APK de 20b54c2 en el A06: "Ya no funciona lento pero no se escuchan los cantos desde la
+  apk actualizada". Causa: el plugin de voz se devolvía suelto desde una promesa (Proxy de Capacitor con `then`): la
+  voz de la app no sonó nunca, tampoco en la 50. Arreglado en dev (HISTORIA "Galaxy A06"). Agregar a la lista de
+  pruebas en celular: que los cantos SUENEN en el APK (no solo en Chrome), en partidas completas (la voz viene
+  prendida para todos: en la app va a sonar por primera vez).
+  Revisión aparte (23/12/2026, otro subagente): APRUEBA CON CONDICIONES; la condición es que los cantos suenen en el
+  A06 con el APK nuevo antes de subir el AAB. Confirmó que ningún camino devuelve el plugin suelto (ni Preferences,
+  App ni SocialLogin), que en nativo `then` se cuelga igual que en la prueba, sin cambios de red, guardado, compat ni
+  servidor, y 0 pedidos nuevos. Pruebas: tsc; `npm test` (33 archivos, 288); regress.cjs TODO OK; native.test.ts
+  también con el Proxy de verdad. Si el reporte nuevo dice "empezó" < "pedidos" sin errores: el plugin ignora el
+  ERROR de tts.speak o una carrera de initialize() (solo se ve en el teléfono).
 - Pruebas corridas (22/12/2026): tsc; `npm test` completo (30 archivos, 272 tests); e2e regress.cjs (TODO OK, con
   "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
   celulares de verdad, iPhone, AAB/APK (se arman en Actions).

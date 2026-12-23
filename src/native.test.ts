@@ -3,14 +3,20 @@ import { describe, expect, it, vi } from 'vitest';
 // Simula estar dentro de la app de Android, con Preferences en memoria.
 const prefs = new Map<string, string>();
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true } }));
-vi.mock('@capacitor/preferences', () => ({
-  Preferences: {
-    keys: async () => ({ keys: [...prefs.keys()] }),
-    get: async ({ key }: { key: string }) => ({ value: prefs.get(key) ?? null }),
-    set: async ({ key, value }: { key: string; value: string }) => void prefs.set(key, value),
-    remove: async ({ key }: { key: string }) => void prefs.delete(key),
-  },
-}));
+// Como el de verdad: un Proxy de Capacitor (responde a `then`; ver la regla de plugins en CLAUDE.md).
+vi.mock('@capacitor/preferences', async () => {
+  const { registerPlugin } = await vi.importActual<typeof import('@capacitor/core')>('@capacitor/core');
+  return {
+    Preferences: registerPlugin('PreferencesFalso', {
+      web: {
+        keys: async () => ({ keys: [...prefs.keys()] }),
+        get: async ({ key }: { key: string }) => ({ value: prefs.get(key) ?? null }),
+        set: async ({ key, value }: { key: string; value: string }) => void prefs.set(key, value),
+        remove: async ({ key }: { key: string }) => void prefs.delete(key),
+      },
+    }),
+  };
+});
 
 const { deviceBackend } = await import('./native');
 const { flush, initStorage, read, write } = await import('./storage');

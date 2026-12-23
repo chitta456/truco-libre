@@ -10,13 +10,15 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = último commit "0.2.0: desplazar sin repintar el fondo, compu 3,6x más rápida y voz de la app…" (22/12/2026; ver HISTORIA
-  "Galaxy A06"). Antes: 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
+- Ramas: `dev` = último commit "0.2.0: la voz de la app quedaba colgada…" (23/12/2026; ver HISTORIA "Galaxy A06").
+  Antes: 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
   memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
-  - Galaxy A06 (22/12/2026, HISTORIA "Galaxy A06"): en dev, desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
+  - Galaxy A06 (22–23/12/2026, HISTORIA "Galaxy A06"): Adriano con 20b54c2: "Ya no funciona lento" pero la voz de la app
+    seguía muda (el plugin se devolvía suelto desde una promesa: nunca sonó). Arreglado en dev el 23/12; falta que
+    pruebe la voz con el APK nuevo y mande un reporte. Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
     compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de
     prueba, Ajustes › "Prueba: efectos livianos". Falta que Adriano pruebe en ese celular (APK de prueba y Chrome),
     con y sin efectos livianos, y mande un reporte de cada uno; y que en Chrome del celular no quede una franja abajo
@@ -135,6 +137,9 @@ Código
   withPending (account/sync.ts) pasa SIEMPRE lo del servidor por cleanInventory/cleanProgress; un campo nuevo en
   Progress lleva valor por defecto en cleanProgress. Temporadas nuevas del pase van en la app.
 - Guardado: todo por src/storage.ts (nunca localStorage directo); cambios de forma con STORAGE_VERSION + MIGRATIONS.
+- Plugins de Capacitor: NUNCA devolver el plugin suelto desde una promesa o función async (`.then(m => m.Plugin)`,
+  `return Plugin`): es un Proxy que responde a `then` y la promesa no se cumple nunca, sin error (así la voz de la app
+  no sonó hasta 23/12/2026). Envolverlo ({ tts }). En los tests, el plugin falso con registerPlugin de verdad.
 - src/app/: lo que atiende red o temporizadores usa solo refs y set* (puede ser de un render viejo).
 - Pase: leer PASES.md antes de crear una temporada; NUNCA borrar una temporada pasada de src/seasons/index.ts.
 - Servidor: si cambia server/ o reglas compartidas (rewards/shop/pass/friends), `npm run build:server` regenera

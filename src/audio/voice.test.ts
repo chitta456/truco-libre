@@ -42,10 +42,18 @@ const tts = vi.hoisted(() => {
 });
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' } }));
-vi.mock('@capgo/capacitor-speech-synthesis', () => ({ SpeechSynthesis: tts.api }));
+// El plugin como lo arma Capacitor de verdad: un Proxy que responde a CUALQUIER propiedad, también a `then`. Si una
+// promesa se cumple con el plugin suelto, lo toma por "thenable" y no se cumple nunca (22/12/2026: así la voz no
+// sonaba en la app, ni en la 0.2.0 ni antes). Con un objeto común como plugin falso, eso no se veía.
+vi.mock('@capgo/capacitor-speech-synthesis', async () => {
+  const { registerPlugin } = await vi.importActual<typeof import('@capacitor/core')>('@capacitor/core');
+  return { SpeechSynthesis: registerPlugin('SpeechSynthesisFalso', { web: tts.api }) };
+});
 
 async function load() {
   vi.resetModules();
+  // El plugin (y Capacitor de verdad) se cargan antes: su import tarda en tiempo real, no en el del reloj falso.
+  await import('@capgo/capacitor-speech-synthesis');
   return import('./voice');
 }
 const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -63,7 +71,7 @@ describe('voz en la app (motor del sistema)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('Galaxy A06 en es-US: habla en es-US y el reporte lo dice', async () => {
+  it('Galaxy A06 en es-US: habla en es-US y el reporte lo dice (con el Proxy de Capacitor: antes, "motor sin usar")', async () => {
     const v = await load();
     v.speak('¡Truco!', 1, 0.7);
     await run(100);
@@ -170,6 +178,25 @@ describe('voz en la app (motor del sistema)', () => {
     v.speak('¡Truco!', 1, 0.7);
     await run(100);
     expect(v.voiceReport()).toContain('español: ninguno');
+  });
+
+  it('cortar la voz no se cuelga con el Proxy de Capacitor', async () => {
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    await run(100);
+    const cancel = vi.spyOn(tts.api, 'cancel');
+    v.stopSpeaking();
+    await run(10);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    cancel.mockRestore();
+  });
+
+  it('una preparación colgada se ve en el reporte', async () => {
+    tts.state.readyAt = Infinity;
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    await run(1000);
+    expect(v.voiceReport()).toContain('motor esperando el motor');
   });
 
   it('los errores del motor (llegan por evento) quedan en el reporte; cortarla a propósito no', async () => {
