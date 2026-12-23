@@ -10,8 +10,8 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = último commit "0.2.0: voces armadas para los cantos…" (23/12/2026; ver HISTORIA "Galaxy A06" y
-  docs/VOCES.md). Antes: e02f3f6 (la voz de la app quedaba colgada: plugin suelto desde una promesa), 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
+- Ramas: `dev` = último commit "0.2.0: cantos preparados en el celular…" (23/12/2026; ver HISTORIA "Galaxy A06" y
+  docs/VOCES.md). Antes: 45db8f8 (voces armadas, el reproductor), e02f3f6 (la voz de la app quedaba colgada: plugin suelto desde una promesa), 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
   memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
@@ -21,7 +21,10 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
     como uno o 2 segundos tarde". Adriano eligió VOCES ARMADAS (audios incluidos, docs/VOCES.md): el reproductor está
     en dev (revisión aparte aprobada con condiciones: LANZAMIENTO.md "23/12/2026"); los audios los consigue él (NO
     generarlos); public/voces/voces.json vacío hasta entonces (voz del dispositivo, por la misma cola, mandada sin
-    esperar como antes, con `demora` y `sin aviso` en el reporte). Falta que pruebe el APK nuevo en el A06. Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
+    esperar como antes, con `sin aviso` en el reporte). Con 45db8f8: "sigue andando mal" (demora 1ª
+    2278 ms) → en dev, CANTOS PREPARADOS EN EL CELULAR (la app arma las 33 frases con su voz al abrirse; reporte
+    `preparados …` y `cantos a/p/v<ms>` por canto; pruebas a mano en LANZAMIENTO.md "45db8f8"). Falta que pruebe ese
+    APK en el A06 y mande un reporte. Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
     compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de
     prueba, Ajustes › "Prueba: efectos livianos". Falta que Adriano pruebe en ese celular (APK de prueba y Chrome),
     con y sin efectos livianos, y mande un reporte de cada uno; y que en Chrome del celular no quede una franja abajo
@@ -147,7 +150,8 @@ Código
   docs/VOCES.md (cantos.test.ts avisa). Voces: public/voces (sumar una = carpeta + voces.json, sin tocar código).
   Todo canto pasa por la cola de voice.ts: nunca hablarle al plugin ni a speechSynthesis directo. A la voz del
   dispositivo no esperarle el final para mandarle el siguiente (su motor encola; esperar sumaba 1–2 s por canto en
-  el A06 y perdía cantos en ráfaga). public/_headers: una regla por encabezado (Pages suma los valores repetidos).
+  el A06 y perdía cantos en ráfaga). Orden: voz armada → preparado (app: synthesizeToFile al abrir, Cache Storage
+  "trucardo-voz"; cambiar el texto de una frase la rearma sola) → voz en vivo. public/_headers: una regla por encabezado (Pages suma los valores repetidos).
 - src/app/: lo que atiende red o temporizadores usa solo refs y set* (puede ser de un render viejo).
 - Pase: leer PASES.md antes de crear una temporada; NUNCA borrar una temporada pasada de src/seasons/index.ts.
 - Servidor: si cambia server/ o reglas compartidas (rewards/shop/pass/friends), `npm run build:server` regenera

@@ -5,7 +5,7 @@ import type { GameEvent } from './events';
 import { Milonga } from './music';
 import type { SoundSettings } from './settings';
 import { cardSlap, pluck, shuffle, strum, tones } from './synth';
-import { needVoice, setVoiceOutput, speak, stopSpeaking, touchVoice, warmVoice } from './voice';
+import { needVoice, preparePhrases, setVoiceOutput, speak, stopSpeaking, touchVoice, warmVoice } from './voice';
 
 class AudioManager {
   private ctx: AudioContext | null = null;
@@ -40,6 +40,8 @@ class AudioManager {
 
   apply(s: SoundSettings): void {
     this.settings = s;
+    // En la app, los cantos se preparan desde que se abre, con la voz prendida (sin esperar un toque).
+    preparePhrases(!s.muted && s.voice);
     if (!this.ctx || !this.sfxBus || !this.musicBus || !this.music) return;
     const t = this.ctx.currentTime;
     this.sfxBus.gain.setTargetAtTime(s.muted || !s.sfx ? 0 : s.sfxVolume, t, 0.05);

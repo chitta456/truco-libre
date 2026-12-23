@@ -33,9 +33,8 @@ const REUSE_RATE = [1, 0.92, 1.08, 0.86, 1.14, 0.8];
  * Cómo anda la voz, para el reporte de "¿Algo que debamos mejorar?" (22/12/2026: en un Galaxy A06 no sonaba y los
  * errores se tragaban sin dejar rastro). Nada personal: las voces armadas cargadas; si el motor del dispositivo
  * arrancó, qué español y qué voz eligió (y si es local o de red); cuántas veces se pidió hablar, cuántas empezó de
- * verdad (y cuántas con audio armado), cuánto tardó en empezar (la primera y la mediana; desde que se pidió, o desde
- * que terminó el canto anterior si todavía sonaba), cuántas no se dijeron por llegar tarde o porque la voz no avisó
- * nada, y el último error.
+ * verdad (y cuántas con audio armado o preparado), cuánto tardó cada canto (heardCanto), cuántos no se dijeron por
+ * llegar tarde o porque la voz no avisó nada, y el último error.
  */
 const stat = {
   motor: 'sin usar',
@@ -48,9 +47,12 @@ const stat = {
   tarde: 0,
   /** Cantos de la voz del dispositivo que no avisaron que empezaron o terminaron (se siguió igual). */
   sinAviso: 0,
+  /** Cantos que sonaron preparados en el celular (ver "Cantos preparados"). */
+  preparados: 0,
   errores: 0,
   ultimo: '',
-  demoras: [] as number[],
+  /** Cada canto: de dónde salió y cuánto tardó (el primero y los últimos 11). */
+  cantos: [] as string[],
 };
 
 function failed(e: unknown): void {
@@ -59,23 +61,30 @@ function failed(e: unknown): void {
   stat.ultimo = msg.replace(/\s+/g, ' ').slice(0, 60);
 }
 
-function delay(ms: number): void {
-  // La primera queda siempre; de las demás, las últimas 99.
-  if (stat.demoras.length >= 100) stat.demoras.splice(1, 1);
-  stat.demoras.push(Math.max(0, Math.round(ms)));
+/**
+ * Anota un canto que empezó a sonar: a = voz armada, p = preparado en el celular, v = voz en vivo; el número son los
+ * ms desde que le tocaba (lo pidieron y ya había terminado el anterior) hasta que sonó; "/N", los ms desde que se
+ * pidió, si esperó a que terminara otro canto (23/12/2026: con dos cantos la mediana mostraba 0 ms y no se veía
+ * cuánto había tardado el segundo).
+ */
+function heardCanto(kind: 'a' | 'p' | 'v', own: number, total: number): void {
+  const o = Math.max(0, Math.round(own));
+  const t = Math.max(0, Math.round(total));
+  if (stat.cantos.length >= 12) stat.cantos.splice(1, 1);
+  stat.cantos.push(`${kind}${o}${t - o > 300 ? `/${t}` : ''}`);
 }
 
 /** Una línea para el reporte. */
 export function voiceReport(): string {
   const voz = stat.voz ? `; voz ${stat.voz}` : '';
-  const withAudio = stat.audio ? ` (${stat.audio} con audio)` : '';
-  const d = stat.demoras;
-  const med = [...d].sort((a, b) => a - b)[Math.floor((d.length - 1) / 2)];
-  const dem = d.length ? `, demora 1ª ${d[0]} ms, mediana ${med} ms` : '';
+  const kinds = [stat.audio ? `${stat.audio} con audio` : '', stat.preparados ? `${stat.preparados} preparados` : ''];
+  const withAudio = kinds.some(Boolean) ? ` (${kinds.filter(Boolean).join(', ')})` : '';
+  const prep = prepHere() ? `; preparados ${prepReport()}` : '';
+  const cantos = stat.cantos.length ? `; cantos ${stat.cantos.join(' ')}` : '';
   const late = stat.tarde ? `, tarde ${stat.tarde}` : '';
   const quiet = stat.sinAviso ? `, sin aviso ${stat.sinAviso}` : '';
   const err = stat.errores ? `, errores ${stat.errores} (${stat.ultimo})` : '';
-  return `${native ? 'app' : 'navegador'}; audios ${packsReport()}; motor ${stat.motor}; idioma ${stat.idioma} (español: ${stat.espanol})${voz}; pedidos ${stat.pedidos}, empezó ${stat.hablo}${withAudio}${dem}${late}${quiet}${err}`;
+  return `${native ? 'app' : 'navegador'}; audios ${packsReport()}${prep}; motor ${stat.motor}; idioma ${stat.idioma} (español: ${stat.espanol})${voz}; pedidos ${stat.pedidos}, empezó ${stat.hablo}${withAudio}${late}${quiet}${err}${cantos}`;
 }
 
 // --- Voces armadas (public/voces) ---
@@ -83,7 +92,17 @@ export function voiceReport(): string {
 let ctx: AudioContext | null = null;
 /** El audio del juego (manager.ts, con el primer toque): las voces armadas suenan por ahí, como los efectos. */
 export function setVoiceOutput(c: AudioContext): void {
+  const first = !ctx;
   ctx = c;
+  // Si las primeras voces bajaron antes del primer toque (la app las pide al abrirse), sus cantos se decodifican ahora.
+  if (first) for (const pack of packs.slice(0, FIRST)) if (pack.done) void predecode(pack);
+}
+
+/** Los cantos (no los tantos) de una de las primeras voces, decodificados de entrada (de a uno, en la misma fila). */
+function predecode(pack: Pack): Promise<void> {
+  return (packChain = packChain.then(async () => {
+    for (const c of CANTOS.slice(0, 11)) await bufferFor(pack, c.id);
+  }));
 }
 
 const VOCES = `${import.meta.env.BASE_URL}voces/`;
@@ -188,8 +207,8 @@ function loadPack(i: number): Promise<void> {
           if (bytes) pack.files.set(id, bytes);
         }),
       );
-      // Las primeras (1 contra 1) quedan listas para sonar: los cantos, no los tantos.
-      if (i < FIRST) for (const c of CANTOS.slice(0, 11)) await bufferFor(pack, c.id);
+      // Las primeras (1 contra 1) quedan listas para sonar: los cantos, no los tantos (sin audio todavía, al recibirlo).
+      if (i < FIRST && ctx) for (const c of CANTOS.slice(0, 11)) await bufferFor(pack, c.id);
     } catch (e) {
       failed(`voz ${pack.dir}: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -208,15 +227,19 @@ export function needVoice(player: number): void {
 const decoded = new Map<string, AudioBuffer>();
 const MAX_DECODED = 30;
 
-async function bufferFor(pack: Pack, id: string): Promise<AudioBuffer | null> {
-  const key = `${pack.dir}/${id}`;
+/** Decodifica (o da el ya decodificado). Si no se puede, `bad` lo saca para no volver a intentar. */
+async function decodeCached(
+  key: string,
+  read: () => ArrayBuffer | undefined | Promise<ArrayBuffer | undefined>,
+  bad: () => void,
+): Promise<AudioBuffer | null> {
   const hit = decoded.get(key);
   if (hit) {
     decoded.delete(key);
     decoded.set(key, hit);
     return hit;
   }
-  const bytes = pack.files.get(id);
+  const bytes = await read();
   if (!bytes || !ctx) return null;
   try {
     const buf = await ctx.decodeAudioData(bytes.slice(0));
@@ -225,10 +248,14 @@ async function bufferFor(pack: Pack, id: string): Promise<AudioBuffer | null> {
     return buf;
   } catch {
     // Un archivo que no se puede decodificar: no se vuelve a intentar (esa frase, con la voz del dispositivo).
-    pack.files.delete(id);
+    bad();
     failed(`audio ${key} no se puede decodificar`);
     return null;
   }
+}
+
+function bufferFor(pack: Pack, id: string): Promise<AudioBuffer | null> {
+  return decodeCached(`${pack.dir}/${id}`, () => pack.files.get(id), () => pack.files.delete(id));
 }
 
 /** El audio armado de un canto para ese jugador, si hay. Si la lista o su voz están bajando, se espera un poco. */
@@ -254,7 +281,7 @@ async function clipFor(c: Pedido): Promise<{ buf: AudioBuffer; rate: number } | 
 }
 
 /** Un audio armado por el audio del juego. Termina cuando termina de sonar (o lo cortan). */
-function playClip(buf: AudioBuffer, rate: number, c: Pedido, turn: number): Promise<void> {
+function playClip(buf: AudioBuffer, rate: number, c: Pedido, turn: number, kind: 'a' | 'p'): Promise<void> {
   const a = ctx!;
   const src = a.createBufferSource();
   src.buffer = buf;
@@ -266,9 +293,11 @@ function playClip(buf: AudioBuffer, rate: number, c: Pedido, turn: number): Prom
   const began = Date.now();
   src.start();
   stat.hablo++;
-  stat.audio++;
+  if (kind === 'a') stat.audio++;
+  else stat.preparados++;
   // Lo que tarda el audio del sistema en sacarlo por el parlante también es demora.
-  delay(began - turn + ((a.baseLatency || 0) + (a.outputLatency || 0)) * 1000);
+  const out = ((a.baseLatency || 0) + (a.outputLatency || 0)) * 1000;
+  heardCanto(kind, began - turn + out, began - c.asked + out);
   return new Promise((resolve) => {
     let over = false;
     const done = () => {
@@ -328,7 +357,7 @@ interface Tracked {
 }
 
 /** Anota un canto mandado a la voz del dispositivo. `quiet`: si ya se sabe que no lo va a decir. */
-function track(turn: number, quiet?: () => boolean): Tracked {
+function track(c: Pedido, turn: number, quiet?: () => boolean): Tracked {
   const before = device;
   let began = 0;
   let over = false;
@@ -344,6 +373,7 @@ function track(turn: number, quiet?: () => boolean): Tracked {
     sounding.delete(cut);
     opened.splice(opened.indexOf(me), 1);
     deviceFree = Date.now();
+    lastCanto = deviceFree;
     if (r === 'timeout') {
       stat.sinAviso++;
       // Empezó y no avisó el final: antes de un audio armado, se la corta. No empezó nunca: el motor quedó trabado;
@@ -370,7 +400,7 @@ function track(turn: number, quiet?: () => boolean): Tracked {
       began = Date.now();
       stat.hablo++;
       // Desde que le tocaba: lo pidieron (o salió de la cola) y ya había terminado lo anterior.
-      delay(began - Math.max(turn, deviceFree));
+      heardCanto('v', began - Math.max(turn, deviceFree), began - c.asked);
       // Dice de a uno: si este empezó, los de antes terminaron (aunque no lo hayan avisado).
       for (const o of opened.slice(0, opened.indexOf(me))) o.end('end');
       timers.forEach(clearTimeout);
@@ -389,6 +419,8 @@ function track(turn: number, quiet?: () => boolean): Tracked {
 }
 
 function cancelDevice(): void {
+  // Si el motor estaba armando una frase, se la vuelve a armar después.
+  synthCut?.();
   if (native) nativeTts?.then(({ tts }) => tts.cancel()).catch(() => {});
   else window.speechSynthesis?.cancel();
 }
@@ -417,7 +449,7 @@ function webSay(c: Pedido, turn: number): void {
   u.pitch = PITCH[c.player % PITCH.length];
   u.volume = c.volume;
   // Safari no dice (ni avisa nada) un canto que no sale de un toque: si no empezó y no le queda nada, no lo va a decir.
-  const h = track(turn, () => !synth.speaking && !synth.pending);
+  const h = track(c, turn, () => !synth.speaking && !synth.pending);
   u.onstart = h.start;
   u.onend = () => h.end('end');
   u.onerror = (e) => {
@@ -622,6 +654,294 @@ function prepareNative(): Promise<{ tts: NativeTts; ready: boolean }> {
 }
 
 
+// --- Cantos preparados en el celular (app, mientras falten voces armadas) ---
+
+/**
+ * La voz del sistema tarda en arrancar cada frase (Galaxy A06 con 45db8f8: "Sigue llegando super tarde"; reporte:
+ * demora 1ª 2278 ms). Mientras no haya voces armadas completas, la app arma de antemano las 33 frases con esa misma
+ * voz (synthesizeToFile, en dos tonos: uno por equipo, y los compañeros a otra velocidad, como las armadas) y las hace
+ * sonar por el audio del juego, al instante. Se guardan en Cache Storage: la próxima vez que se abre la app ya están.
+ * Si cambia la voz del sistema, se arman de nuevo (y lo de la voz vieja se borra). Arranca al abrir la app con la voz
+ * prendida (no hace falta tocar), de a una frase, con la cola libre: un canto en vivo pasa adelante.
+ *
+ * Del plugin (Android, SpeechSynthesisPlugin.java): synthesizeToFile se cumple al encolar (el archivo está cuando
+ * llega su 'end'); el archivo es files/android-file-N.wav con N desde 0 en cada arranque (se lee enseguida y se guarda
+ * aparte); voz y tono se fijan en cada pedido, como en speak.
+ */
+const PREP_PITCH = [PITCH[0], PITCH[1]];
+const PREP_CACHE = 'trucardo-voz';
+/** Cuánto puede tardar en armarse una frase antes de dejarla. */
+const SYNTH_MS = 15_000;
+/** Se empieza un rato después de abrir (que arranque la app primero) y se retoma un rato después del último canto. */
+const PREP_START = 5000;
+const PREP_GAP = 3000;
+/** Cuánto puede tardar en leerse del guardado una frase preparada. */
+const READ_MS = 500;
+/** Solo Android: en iOS el plugin arma .caf y no avisa el final de cada archivo. */
+const prepHere = () => native && Capacitor.getPlatform() === 'android';
+/**
+ * `${tono}/${id}` → dónde quedó guardado el WAV que armó el motor (se lee al usarlo: 66 frases son ~3,5 MB, que no
+ * quedan en memoria); el WAV mismo si no se pudo guardar.
+ */
+const prepared = new Map<string, string | ArrayBuffer>();
+let prepTotal = PREP_PITCH.length * CANTOS.length;
+let prepStore: Cache | null = null;
+let prepState = 'sin empezar';
+/** Lo que dio la frase testigo en este arranque (igual, distinta una vez, voz nueva, no se pudo). */
+let testigo = '';
+let prepOn = false;
+let prepRunning = false;
+let prepWake: (() => void) | null = null;
+/** Cuándo se pidió o terminó el último canto (la preparación espera PREP_GAP). */
+let lastCanto = -Infinity;
+/** La frase que el motor está armando: cómo soltarla (un canto en vivo pasa adelante, o se silenció). */
+let synthCut: (() => void) | null = null;
+
+function prepReport(): string {
+  if (prepState === 'no hace falta') return prepState;
+  const mem = [...prepared.values()].some((x) => typeof x !== 'string') ? ' (en memoria)' : '';
+  return `${prepState} ${prepared.size}/${prepTotal}${mem}${testigo ? `, testigo ${testigo}` : ''}`;
+}
+
+/** En la app: preparar los cantos (con la voz prendida, desde que se abre; manager.ts) o pausar. */
+export function preparePhrases(on: boolean): void {
+  if (!prepHere()) return;
+  prepOn = on;
+  if (!on) return;
+  prepWake?.();
+  // Una vez por sesión (apply llega con cada cambio de Ajustes); si el motor no arrancaba, se reintenta.
+  if (!prepRunning && (prepState === 'sin empezar' || prepState === 'sin motor')) void runPrep().catch((e: unknown) => {
+    prepState = 'falló';
+    failed(e);
+  });
+}
+
+async function openStore(): Promise<Cache | null> {
+  if (typeof caches === 'undefined') return null;
+  return caches.open(PREP_CACHE).catch(() => null);
+}
+
+/** Espera a que no haya cantos en camino ni recientes: la preparación no se mete delante de un canto. */
+async function idle(): Promise<void> {
+  while (busy || queue.length || opened.length || Date.now() - lastCanto < PREP_GAP) await wait(250);
+}
+
+/** Las frases que les faltan a las voces armadas que se usan primero (sin voces, todas). */
+function missingCantos(): typeof CANTOS {
+  if (voicePacks() === 'no') return CANTOS;
+  const first = packs.slice(0, FIRST);
+  return CANTOS.filter((c) => first.some((p) => !p.files.has(c.id)));
+}
+
+/** Dónde se guarda una frase: con la voz con que se arma (otra voz u otro texto = otra clave). */
+const prepKey = (pitch: number, c: (typeof CANTOS)[number]) =>
+  `/__voz/1/${encodeURIComponent(nativeVoice ?? nativeLang ?? 'es')}/${pitch}/${c.id}-${encodeURIComponent(c.text)}.wav`;
+
+async function runPrep(): Promise<void> {
+  prepRunning = true;
+  try {
+    await voicePacksLoaded();
+    const need = missingCantos();
+    if (!need.length) {
+      prepState = 'no hace falta';
+      // Lo armado antes de que llegaran las voces ya no sirve.
+      if (typeof caches !== 'undefined') await caches.delete(PREP_CACHE).catch(() => false);
+      return;
+    }
+    prepTotal = need.length * PREP_PITCH.length;
+    const store = await openStore();
+    prepStore = store;
+    const have = new Set(store ? (await store.keys()).map((r) => new URL(r.url, 'https://localhost').pathname) : []);
+    // Lo guardado la última vez suena desde ya, sin esperar al motor (es la voz con que se armó; abajo se revisa).
+    for (const c of need) {
+      for (const [v, pitch] of PREP_PITCH.entries()) {
+        const tail = `/${pitch}/${c.id}-${encodeURIComponent(c.text)}.wav`;
+        const saved = [...have].find((k) => k.startsWith('/__voz/1/') && k.endsWith(tail));
+        if (saved) prepared.set(`${v}/${c.id}`, saved);
+      }
+    }
+    if (prepared.size) prepState = prepared.size === prepTotal ? 'listos' : 'armando';
+    // El motor, un rato después de abrir: que arranque la app primero.
+    await wait(PREP_START);
+    const { tts, ready } = await prepareNative();
+    if (!ready) {
+      // Se vuelve a intentar con el próximo preparePhrases (lo guardado sigue sonando).
+      prepState = 'sin motor';
+      return;
+    }
+    // Lo guardado con otra voz (otro id) no sirve: esas se arman de nuevo.
+    for (const c of need) {
+      for (const [v, pitch] of PREP_PITCH.entries()) {
+        const name = `${v}/${c.id}`;
+        const at = prepared.get(name);
+        if (typeof at === 'string' && at !== prepKey(pitch, c)) prepared.delete(name);
+      }
+    }
+    const w = store ? await witness(tts, store, have, need[0]) : null;
+    testigo = w?.result ?? '';
+    const fresh = w?.result === 'voz nueva';
+    if (fresh && store) {
+      // Misma voz por id y otra voz de verdad: lo guardado no sirve (la testigo nueva, sí).
+      prepared.clear();
+      for (const k of have) await store.delete(k).catch(() => false);
+      have.clear();
+      if (w.bytes && (await store.put(w.bytes.key, wav(w.bytes.bytes)).then(() => true, () => false))) have.add(w.bytes.key);
+    }
+    const keep = new Set<string>();
+    let fails = 0;
+    for (const c of need) {
+      for (const [v, pitch] of PREP_PITCH.entries()) {
+        const name = `${v}/${c.id}`;
+        const key = prepKey(pitch, c);
+        keep.add(key);
+        if (prepared.get(name) === key) continue;
+        if (have.has(key)) {
+          prepared.set(name, key);
+          continue;
+        }
+        if (!prepState.startsWith('falló')) prepState = fresh ? 'armando (voz nueva)' : 'armando';
+        const r = await synthWhenFree(tts, c, pitch);
+        if (!r) {
+          // 3 seguidas: el motor no arma archivos; queda la voz en vivo.
+          if (++fails < 3) continue;
+          if (!prepState.startsWith('falló')) prepState = 'falló';
+          return;
+        }
+        fails = 0;
+        if (prepState.startsWith('falló')) prepState = fresh ? 'armando (voz nueva)' : 'armando';
+        keep.add(r.key);
+        const saved = await store?.put(r.key, wav(r.bytes)).then(
+          () => true,
+          () => false,
+        );
+        prepared.set(name, saved ? r.key : r.bytes);
+      }
+    }
+    prepState = fresh ? 'listos (voz nueva)' : 'listos';
+    // Lo guardado con otra voz (o de otra versión) no sirve más.
+    for (const k of have) if (!keep.has(k)) await store?.delete(k).catch(() => false);
+  } finally {
+    prepRunning = false;
+  }
+}
+
+const wav = (b: ArrayBuffer) => new Response(b, { headers: { 'content-type': 'audio/wav' } });
+
+/**
+ * Si la voz del sistema cambió sin cambiar de id (en Google, "es-US-language" es la voz que se eligió en los ajustes
+ * de Android): se vuelve a armar la primera frase y se la compara con la guardada. Distinto largo dos veces seguidas
+ * = otra voz (una sola vez distinto puede ser el motor, que no arma siempre igual). Queda en el reporte.
+ */
+async function witness(
+  tts: NativeTts,
+  store: Cache,
+  have: Set<string>,
+  c: (typeof CANTOS)[number],
+): Promise<{ result: string; bytes?: { bytes: ArrayBuffer; key: string } } | null> {
+  const key = prepKey(PREP_PITCH[0], c);
+  if (!have.has(key)) return null;
+  const old = await store.match(key).then((r) => r?.arrayBuffer()).catch(() => undefined);
+  if (!old) return null;
+  const a = await synthWhenFree(tts, c, PREP_PITCH[0]);
+  if (!a) return { result: 'no se pudo' };
+  if (a.bytes.byteLength === old.byteLength) return { result: 'igual' };
+  const b = await synthWhenFree(tts, c, PREP_PITCH[0]);
+  if (!b) return { result: 'no se pudo' };
+  return b.bytes.byteLength === a.bytes.byteLength ? { result: 'voz nueva', bytes: b } : { result: 'distinta una vez' };
+}
+
+/** Arma una frase cuando no hay cantos (si un canto la suelta, de nuevo). null = no se pudo. */
+async function synthWhenFree(tts: NativeTts, c: (typeof CANTOS)[number], pitch: number): Promise<{ bytes: ArrayBuffer; key: string } | null> {
+  for (;;) {
+    while (!prepOn) await new Promise<void>((r) => (prepWake = r));
+    await idle();
+    if (!prepOn) continue;
+    // La clave con la voz de ahora (un canto en vivo pudo cambiarla mientras se esperaba).
+    const key = prepKey(pitch, c);
+    const r = await synthOne(tts, c.text, pitch).catch((e: unknown) => {
+      prepState = `falló (${(e instanceof Error ? e.message : String(e)).slice(0, 40)})`;
+      return null;
+    });
+    if (r !== 'cut') return r && { bytes: r, key };
+  }
+}
+
+/** Arma una frase en un archivo y la lee. 'cut' = la soltamos; null = no se pudo. */
+async function synthOne(tts: NativeTts, text: string, pitch: number): Promise<ArrayBuffer | 'cut' | null> {
+  // Se puede soltar ya mientras se encola (el canto cancela el motor después, y el pedido llega antes: va en orden).
+  let finish: ((x: Said) => void) | null = null;
+  let cutEarly = false;
+  const cut = () => (finish ? finish('cut') : (cutEarly = true));
+  synthCut = cut;
+  const asked = tts.synthesizeToFile({ text, ...voiceOpts(), pitch, rate: 1.0 });
+  const { utteranceId, filePath } = await asked
+    .catch((e: unknown) => {
+      cutEarly = true;
+      throw e;
+    })
+    .finally(() => {
+      if (cutEarly && synthCut === cut) synthCut = null;
+    });
+  if (cutEarly) return 'cut';
+  const r = await new Promise<Said>((resolve) => {
+    const t = setTimeout(() => done('timeout'), SYNTH_MS);
+    const done = (x: Said) => {
+      clearTimeout(t);
+      waiting.delete(utteranceId);
+      if (synthCut === cut) synthCut = null;
+      resolve(x);
+    };
+    finish = done;
+    const f = (h: Heard) => {
+      // Si arrancó, la voz elegida anda (igual que con un canto): los cantos en vivo ya no la esperan.
+      if (h === 'start') voiceOk ||= !!nativeVoice;
+      else done(h);
+    };
+    waiting.set(utteranceId, f);
+    for (const x of early.get(utteranceId) ?? []) f(x);
+    early.delete(utteranceId);
+  });
+  if (r === 'cut') return 'cut';
+  if (r !== 'end') {
+    // Un error al armar no cambia la voz en vivo (puede ser del archivo): si la voz no anda, lo ve el primer canto.
+    // Trabado: se vacía el motor (si no tiene cantos).
+    if (r === 'timeout' && !opened.length) void tts.cancel().catch(() => {});
+    return null;
+  }
+  // El nombre del archivo se repite entre arranques: sin caché.
+  const res = await fetch(Capacitor.convertFileSrc(filePath), { cache: 'no-store' }).catch(() => null);
+  const bytes = res?.ok ? await res.arrayBuffer() : null;
+  return bytes && bytes.byteLength > 44 ? bytes : null;
+}
+
+/** El canto preparado para ese jugador, si está: tono por equipo, y los compañeros a otra velocidad. */
+async function preparedFor(c: Pedido): Promise<{ buf: AudioBuffer; rate: number } | null> {
+  const id = cantoId(c.text);
+  if (!prepHere() || !id || !ctx || ctx.state !== 'running') return null;
+  const n = PREP_PITCH.length;
+  const name = `${c.player % n}/${id}`;
+  const at = prepared.get(name);
+  if (!at) return null;
+  const read = async () => {
+    if (typeof at !== 'string') return at;
+    // Con tope: si el guardado no contesta, el canto sale en vivo (la cola no queda esperando).
+    const bytes = await Promise.race([
+      prepStore?.match(at).then((r) => r?.arrayBuffer()).catch(() => undefined),
+      wait(READ_MS).then(() => 'tarde' as const),
+    ]);
+    if (bytes === 'tarde') return undefined;
+    // Lo borró el sistema (poco espacio): la próxima vez que se abra la app se arma de nuevo.
+    if (!bytes) prepared.delete(name);
+    return bytes;
+  };
+  const buf = await decodeCached(`preparado-${typeof at === 'string' ? at : name}`, read, () => {
+    prepared.delete(name);
+    if (typeof at === 'string') void prepStore?.delete(at).catch(() => false);
+  });
+  return buf && { buf, rate: REUSE_RATE[Math.floor(c.player / n) % REUSE_RATE.length] };
+}
+
+
 // --- La cola: un canto por vez, en orden ---
 
 interface Pedido {
@@ -654,6 +974,7 @@ async function pump(): Promise<void> {
     for (let c = queue.shift(); c; c = queue.shift()) await sayOne(c).catch(failed);
   } finally {
     busy = false;
+    lastCanto = Date.now();
   }
 }
 
@@ -664,7 +985,9 @@ async function sayOne(c: Pedido): Promise<void> {
     return;
   }
   const turn = Date.now();
-  const clip = await clipFor(c);
+  // Voz armada; si no, preparada en el celular; si no, la voz en vivo.
+  const pack = await clipFor(c);
+  const clip = pack ?? (await preparedFor(c));
   if (stops !== mine) return;
   if (clip) {
     // Lo que todavía dice la voz del dispositivo, primero (así no se pisan).
@@ -680,7 +1003,7 @@ async function sayOne(c: Pedido): Promise<void> {
       stat.tarde++;
       return;
     }
-    return playClip(clip.buf, clip.rate, c, Math.max(turn, deviceFree));
+    return playClip(clip.buf, clip.rate, c, Math.max(turn, deviceFree), pack ? 'a' : 'p');
   }
   if (late(c)) {
     stat.tarde++;
@@ -703,10 +1026,17 @@ async function nativeSay(c: Pedido, turn: number, mine: number): Promise<void> {
     return;
   }
   for (let attempt = 0; attempt < 2; attempt++) {
+    // Si el motor está armando una frase, se la suelta: el canto va primero. (Con cantos en el motor no arma nada:
+    // idle; lo de `opened` es por las dudas, para no cortar un canto.)
+    if (synthCut && !opened.length) {
+      synthCut();
+      await tts.cancel().catch(() => {});
+      if (stops !== mine) return;
+    }
     // Una voz elegida que todavía no habló: se espera a ver si anda (si no, la del idioma, como antes).
     const trying = !!nativeVoice && !voiceOk;
     const sent = Date.now();
-    const h = track(turn);
+    const h = track(c, turn);
     let utteranceId: string;
     try {
       ({ utteranceId } = await tts.speak({
@@ -761,7 +1091,10 @@ const native = Capacitor.isNativePlatform();
  */
 export function warmVoice(): void {
   void loadPacks();
-  if (native) prepareNative().catch(failed);
+  if (native) {
+    prepareNative().catch(failed);
+    preparePhrases(true);
+  }
   else window.speechSynthesis?.getVoices();
 }
 

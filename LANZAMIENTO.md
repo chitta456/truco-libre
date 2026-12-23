@@ -275,6 +275,28 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
   - Que los audios tengan licencia para la app, la web y la tienda (docs/VOCES.md "Derechos").
   - El día del lanzamiento: `curl -I https://trucardo.com.ar/voces/<voz>/<frase>.mp3` tiene que decir
     `max-age=604800` (public/_headers). Si no, anda igual, pero revalida en cada sesión.
+- 23/12/2026 ("45db8f8"), con el APK de 45db8f8 el A06 "sigue llegando super tarde" (demora 1ª 2278 ms). En dev: CANTOS
+  PREPARADOS EN EL CELULAR (docs/VOCES.md): sin audios completos, la app arma las 33 frases con la voz del celular
+  al abrirse y las hace sonar al instante. Pruebas a mano en el A06 (APK de prueba), antes de subir a Play:
+  - Abrir la app la primera vez con la voz prendida y esperar unos minutos en el inicio; mandar un reporte: tiene que decir
+    `preparados listos 66/66`. Si dice "falló (…)" o se queda en "armando", mandarlo igual (dice por qué).
+  - Revisión aparte: la primera partida justo después de instalar (mientras arma): comparar `cantos v…` y
+    `rendimiento` del reporte con el de 45db8f8 (no peor: soltar la frase que se arma no tiene que demorar el canto,
+    ni la compu ponerse lenta).
+  - Una partida 1v1 y una 2v2 con envido y tantos: los cantos al instante (`cantos p…` con números chicos, sin
+    `tarde` ni `sin aviso`); cada equipo con su tono.
+  - Cerrar del todo y volver a abrir: `listos 66/66` enseguida y, a los segundos, `testigo igual` (no arma de nuevo; si
+    dice "voz nueva" o "distinta una vez" en cada arranque sin cambiar la voz, avisar: la testigo no sirve en ese
+    celular).
+  - Cantar justo al abrir la app (mientras arma): el canto sale en vivo y después termina de armar.
+  - Silenciar a mitad de la preparación y volver a prender: sigue donde quedó.
+  - Cambiar la voz del sistema (Ajustes de Android › texto a voz › Google › español › otra voz) y abrir: el reporte
+    pasa por "armando (voz nueva)" y los cantos salen con la voz nueva (la testigo compara el largo de una frase: si
+    con la voz nueva saliera igual, no se nota; anotarlo).
+  - Que el juego no se ponga lento mientras arma (primeros minutos).
+  - Ocupa ~3,5 MB más en el celular (más los WAV del plugin en la carpeta de la app).
+  - El reporte en la web también cambia de forma ("cantos v…" en lugar de "demora 1ª/mediana"); lo que hace la voz
+    en la web, no.
 - Pruebas corridas (22/12/2026): tsc; `npm test` completo (30 archivos, 272 tests); e2e regress.cjs (TODO OK, con
   "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
   celulares de verdad, iPhone, AAB/APK (se arman en Actions).

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * `latency` ms en empezar y `length` ms en decirse; cancel() la vacía (sin avisar 'end').
  */
 const tts = vi.hoisted(() => {
-  type Job = { id: string; text: string; language?: string; voiceId?: string; timers: ReturnType<typeof setTimeout>[] };
+  type Job = { id: string; text: string; language?: string; voiceId?: string; pitch?: number; file?: string; timers: ReturnType<typeof setTimeout>[] };
   const state = {
     native: true,
     readyAt: 0,
@@ -18,7 +18,19 @@ const tts = vi.hoisted(() => {
     voices: [] as { id: string; name: string; language: string; isNetworkConnectionRequired?: boolean }[],
     latency: 0,
     length: 0,
-    spoken: [] as { text: string; language?: string; voiceId?: string; at: number }[],
+    spoken: [] as { text: string; language?: string; voiceId?: string; pitch?: number; at: number }[],
+    /** Si el motor arma archivos (synthesizeToFile); los archivos armados, por ruta ("tono|texto"). */
+    files: false,
+    platform: 'android',
+    bridge: 0,
+    /** Archivos: `variant` va adelante del contenido (otra voz con el mismo id); `fileError`/`fileHang` = arma mal o nunca. */
+    variant: '' as string | (() => string),
+    fileError: false,
+    fileHang: false,
+    /** Contenido fijo para un texto (p. ej. 'ROTO'). */
+    fileBody: {} as Record<string, string>,
+    disk: {} as Record<string, string>,
+    synth: [] as { text: string; pitch?: number; voiceId?: string; language?: string; at: number }[],
     listeners: {} as Record<string, (e: { utteranceId?: string; error?: string }) => void>,
     inits: 0,
     n: 0,
@@ -32,10 +44,22 @@ const tts = vi.hoisted(() => {
     j.timers.push(
       setTimeout(() => {
         state.listeners.start?.({ utteranceId: j.id });
-        state.spoken.push({ text: j.text, language: j.language, voiceId: j.voiceId, at: Date.now() });
+        if (!j.file) state.spoken.push({ text: j.text, language: j.language, voiceId: j.voiceId, pitch: j.pitch, at: Date.now() });
       }, state.latency),
       setTimeout(() => {
+        if (j.file && state.fileHang) return;
+        if (j.file && state.fileError) {
+          state.jobs.shift();
+          state.listeners.error?.({ utteranceId: j.id, error: 'Output error' });
+          next();
+          return;
+        }
         state.jobs.shift();
+        if (j.file) {
+          const variant = typeof state.variant === 'function' ? state.variant() : state.variant;
+          state.disk[j.file] = state.fileBody[j.text] ?? `${variant}${j.pitch}|${j.text}`;
+          state.synth.push({ text: j.text, pitch: j.pitch, voiceId: j.voiceId, language: j.language, at: Date.now() });
+        }
         state.listeners.end?.({ utteranceId: j.id });
         next();
       }, state.latency + state.length),
@@ -52,7 +76,19 @@ const tts = vi.hoisted(() => {
       isAvailable: state.installed.some((l) => l.split('-')[0] === language.split('-')[0]),
     }),
     getVoices: async () => ({ voices: Date.now() >= state.readyAt ? state.voices : [] }),
-    speak: async (o: { text: string; language?: string; voiceId?: string }) => {
+    synthesizeToFile: async (o: { text: string; language?: string; voiceId?: string; pitch?: number }) => {
+      if (!state.files) throw new Error('"synthesizeToFile" is not implemented on web');
+      if (Date.now() < state.readyAt) throw new Error('Text-to-Speech engine not initialized');
+      const id = `android-file-${state.n++}`;
+      // Como el plugin: el nombre sale de un contador que arranca de 0 en cada arranque.
+      const file = `/data/files/${id}.wav`;
+      state.jobs.push({ ...o, id, file, timers: [] });
+      next();
+      // Lo que tarda en volver la respuesta del puente (el pedido ya está en el motor).
+      if (state.bridge) await new Promise((r) => setTimeout(r, state.bridge));
+      return { utteranceId: id, filePath: file };
+    },
+    speak: async (o: { text: string; language?: string; voiceId?: string; pitch?: number }) => {
       if (Date.now() < state.readyAt) throw new Error('Text-to-Speech engine not initialized');
       const id = `android-utterance-${state.n++}`;
       state.jobs.push({ ...o, id, timers: [] });
@@ -73,7 +109,11 @@ const tts = vi.hoisted(() => {
 });
 
 vi.mock('@capacitor/core', () => ({
-  Capacitor: { isNativePlatform: () => tts.state.native, getPlatform: () => 'android' },
+  Capacitor: {
+    isNativePlatform: () => tts.state.native,
+    getPlatform: () => tts.state.platform,
+    convertFileSrc: (p: string) => `https://localhost/_capacitor_file_${p}`,
+  },
 }));
 // El plugin como lo arma Capacitor de verdad: un Proxy que responde a CUALQUIER propiedad, también a `then`. Si una
 // promesa se cumple con el plugin suelto, lo toma por "thenable" y no se cumple nunca (22/12/2026: así la voz no
@@ -112,8 +152,18 @@ async function fakeVoces(
 ) {
   const { CANTOS } = await import('./cantos');
   const fetched: string[] = [];
-  vi.stubGlobal('fetch', async (url: string, init?: { signal?: AbortSignal }) => {
+  const webviewCache = new Map<string, string>();
+  vi.stubGlobal('fetch', async (url: string, init?: { signal?: AbortSignal; cache?: string }) => {
     fetched.push(url);
+    if (url.includes('/_capacitor_file_/')) {
+      // Como la caché HTTP de la WebView: sin no-store, el mismo nombre devuelve lo viejo.
+      const disk = tts.state.disk[url.slice(url.indexOf('/_capacitor_file_') + '/_capacitor_file_'.length)];
+      const body = init?.cache === 'no-store' ? disk : (webviewCache.get(url) ?? disk);
+      if (body !== undefined) webviewCache.set(url, body);
+      // Como un WAV: más que la cabecera (44 bytes); el falso decodificador saca el relleno.
+      if (body === undefined) return { ok: false, status: 404 };
+      return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(body + '#'.repeat(60)).buffer };
+    }
     if (opts.slow) await new Promise((r) => setTimeout(r, opts.slow));
     const path = url.slice(url.indexOf('voces/') + 'voces/'.length);
     if (opts.hang?.includes(path))
@@ -150,7 +200,7 @@ function fakeAudio(opts: { decodeMs?: number; noEnd?: boolean } = {}) {
     destination: {},
     decodeAudioData: async (b: ArrayBuffer) => {
       if (opts.decodeMs) await new Promise((r) => setTimeout(r, opts.decodeMs));
-      const text = new TextDecoder().decode(b);
+      const text = new TextDecoder().decode(b).replace(/#+$/, '');
       if (text === 'ROTO') throw new Error('EncodingError');
       return { duration: 0.5, text };
     },
@@ -174,6 +224,25 @@ function fakeAudio(opts: { decodeMs?: number; noEnd?: boolean } = {}) {
     },
   };
   return { ctx: ctx as unknown as AudioContext, played };
+}
+
+/** Cache Storage falso (lo de la app que queda entre arranques). */
+function fakeCaches(store = new Map<string, ArrayBuffer>(), opts: { putFails?: boolean; matchHang?: boolean } = {}) {
+  const cache = {
+    match: async (k: string) => {
+      if (opts.matchHang) await new Promise(() => {});
+      return store.has(k) ? { arrayBuffer: async () => store.get(k)!.slice(0) } : undefined;
+    },
+    put: async (k: string, r: Response) => {
+      if (opts.putFails) throw new Error('QuotaExceededError');
+      store.set(k, await r.arrayBuffer());
+    },
+    keys: async () => [...store.keys()].map((k) => ({ url: `https://localhost${k}` })),
+    delete: async (req: string | { url: string }) =>
+      store.delete(typeof req === 'string' ? req : new URL(req.url).pathname),
+  };
+  vi.stubGlobal('caches', { open: async () => cache, delete: async () => (store.clear(), true) });
+  return store;
 }
 
 /** Carga voice.ts con voces armadas y audio, y hace el "primer toque". */
@@ -202,6 +271,15 @@ describe('voz', () => {
       jobs: [],
       cancels: 0,
       voices: [],
+      files: false,
+      platform: 'android',
+      bridge: 0,
+      variant: '',
+      fileError: false,
+      fileHang: false,
+      fileBody: {},
+      disk: {},
+      synth: [],
     });
     tts.state.listed = ['es-US', 'es-ES', 'en-US'];
     tts.state.installed = ['es-US', 'en-US'];
@@ -222,7 +300,7 @@ describe('voz', () => {
     await run(100);
     expect(tts.state.spoken).toEqual([expect.objectContaining({ text: '¡Truco!', language: 'es-US' })]);
     expect(v.voiceReport()).toBe(
-      'app; audios sin cargar; motor listo; idioma es-US (español: es-ES,es-US); voz la del idioma; pedidos 1, empezó 1, demora 1ª 0 ms, mediana 0 ms',
+      'app; audios sin cargar; preparados sin empezar 0/66; motor listo; idioma es-US (español: es-ES,es-US); voz la del idioma; pedidos 1, empezó 1; cantos v0',
     );
   });
 
@@ -371,7 +449,7 @@ describe('voz', () => {
     expect(a.played[1]).toMatchObject({ text: 'hombre-1:quiero', rate: 1, volume: 0.5 });
     expect(tts.state.spoken).toHaveLength(0);
     expect(v.voiceReport()).toBe(
-      'app; audios 2 voces (66/66 frases); motor listo; idioma es-US (español: es-ES,es-US); voz la del idioma; pedidos 2, empezó 2 (2 con audio), demora 1ª 30 ms, mediana 30 ms',
+      'app; audios 2 voces (66/66 frases); preparados no hace falta; motor listo; idioma es-US (español: es-ES,es-US); voz la del idioma; pedidos 2, empezó 2 (2 con audio); cantos a30 a30/530',
     );
   });
 
@@ -420,14 +498,15 @@ describe('voz', () => {
     expect(v.voiceReport()).not.toContain('tarde');
   });
 
-  it('sin voces armadas (voces.json vacío, como hoy): todo con la voz del celular, como antes', async () => {
+  it('sin voces armadas (voces.json vacío) y un motor que no arma archivos: todo con la voz del celular, como antes', async () => {
     const { v, a } = await withVoces([]);
     await run(100);
     v.speak('¡Truco!', 1, 0.7);
     await run(100);
     expect(a.played).toHaveLength(0);
     expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
-    expect(v.voiceReport()).toContain('app; audios no hay; motor listo');
+    await run(10_000);
+    expect(v.voiceReport()).toMatch(/^app; audios no hay; preparados falló \(.*\) 0\/66; motor listo/);
   });
 
   it('si las voces todavía están bajando, el canto las espera un poco; si tardan de más, sale con la voz del celular', async () => {
@@ -516,7 +595,7 @@ describe('voz', () => {
     v.speak('¡Truco!', 1, 0.7);
     await run(2100);
     expect(tts.state.spoken[0]).toMatchObject({ voiceId: 'es-US-language' });
-    expect(v.voiceReport()).toContain('voz es-US-language (local); pedidos 1, empezó 1, demora 1ª 15');
+    expect(v.voiceReport()).toContain('voz es-US-language (local); pedidos 1, empezó 1; cantos v15');
   });
 
   it('voz del celular: si solo hay de red, se usa y el reporte lo dice', async () => {
@@ -612,7 +691,7 @@ describe('voz', () => {
     await run(5000);
     expect(web.said).toEqual(['¡Truco!', '¡Quiero!']);
     expect(v.voiceReport()).toBe(
-      'navegador; audios sin cargar; motor listo; idioma es-US (español: 1); voz Google español de Estados Unidos (red); pedidos 2, empezó 2, demora 1ª 1200 ms, mediana 1200 ms',
+      'navegador; audios sin cargar; motor listo; idioma es-US (español: 1); voz Google español de Estados Unidos (red); pedidos 2, empezó 2; cantos v1200 v1200/2900',
     );
   });
 
@@ -628,7 +707,8 @@ describe('voz', () => {
     expect(tts.state.jobs).toHaveLength(6);
     await run(20_000);
     expect(tts.state.spoken.map((x) => x.text)).toEqual(said);
-    expect(v.voiceReport()).toContain('pedidos 6, empezó 6, demora 1ª 1500 ms, mediana 1500 ms');
+    // Cada uno, 1,5 s desde que le tocaba (terminó el anterior); desde que se pidió, cada vez más.
+    expect(v.voiceReport()).toContain('pedidos 6, empezó 6; cantos v1500 v1500/3800 v1500/6100 v1500/8400 v1500/10700 v1500/13000');
     expect(v.voiceReport()).not.toMatch(/tarde|sin aviso/);
   });
 
@@ -935,6 +1015,442 @@ describe('voz', () => {
     await run(12_000);
     expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Envido!', '¡Quiero!']);
     expect(v.voiceReport()).not.toContain('tarde');
+  });
+
+  // --- Cantos preparados en el celular (23/12/2026, A06 con 45db8f8: "Sigue llegando super tarde") ---
+
+  /** La app "recién abierta": arma los cantos con el motor (cada frase tarda latency + length). */
+  async function openApp(
+    opts: { latency?: number; length?: number; store?: Map<string, ArrayBuffer>; putFails?: boolean; matchHang?: boolean } = {},
+  ) {
+    // Otro arranque: el plugin vuelve a numerar desde 0 (los archivos repiten nombre).
+    Object.assign(tts.state, { files: true, latency: opts.latency ?? 300, length: opts.length ?? 200, n: 0, jobs: [] });
+    const store = fakeCaches(opts.store, { putFails: opts.putFails, matchHang: opts.matchHang });
+    const v = await load();
+    v.preparePhrases(true);
+    return { v, store };
+  }
+
+  it('A06 sin voces armadas: al abrir la app arma las 33 frases en dos tonos; después suenan preparadas, al instante', async () => {
+    const { v, store } = await openApp();
+    await run(10_000);
+    expect(v.voiceReport()).toMatch(/preparados armando \d+\/66/);
+    // Primero los cantos (los dos tonos), después los tantos.
+    expect(tts.state.synth.slice(0, 4).map((x) => [x.text, x.pitch])).toEqual([
+      ['¡Truco!', 1.1],
+      ['¡Truco!', 0.8],
+      ['¡Envido!', 1.1],
+      ['¡Envido!', 0.8],
+    ]);
+    await run(30_000);
+    expect(tts.state.synth).toHaveLength(66);
+    expect(store.size).toBe(66);
+    expect(v.voiceReport()).toContain('preparados listos 66/66');
+    // La partida (el primer toque): los cantos salen de lo preparado, sin la voz en vivo.
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    v.speak('¡Quiero!', 2, 0.7);
+    await run(2000);
+    expect(a.played.map((p) => [p.text, p.rate])).toEqual([
+      ['0.8|¡Truco!', 1],
+      ['1.1|¡Quiero!', 0.92],
+    ]);
+    expect(tts.state.spoken).toHaveLength(0);
+    expect(v.voiceReport()).toContain('empezó 2 (2 preparados)');
+    expect(v.voiceReport()).toContain('cantos p30 p30/530');
+  });
+
+  it('la segunda vez que se abre la app ya están guardadas: no se arma nada', async () => {
+    const first = await openApp();
+    await run(40_000);
+    expect(tts.state.synth).toHaveLength(66);
+    tts.state.synth = [];
+    tts.state.n = 0; // el contador del plugin vuelve a 0
+    const { v } = await openApp({ store: first.store });
+    await run(10_000);
+    // Solo la frase testigo (para ver si la voz del sistema cambió): es igual, no se arma nada más.
+    expect(tts.state.synth.map((x) => [x.text, x.pitch])).toEqual([['¡Truco!', 1.1]]);
+    expect(v.voiceReport()).toContain('preparados listos 66/66, testigo igual');
+  });
+
+  it('al volver a abrir, lo guardado suena desde el principio (antes de arrancar el motor y de la testigo)', async () => {
+    const first = await openApp();
+    await run(40_000);
+    tts.state.spoken = [];
+    const { v } = await openApp({ store: first.store });
+    await run(100);
+    expect(v.voiceReport()).toContain('preparados listos 66/66');
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Envido!', 1, 0.7);
+    await run(200);
+    expect(a.played.map((p) => p.text)).toEqual(['0.8|¡Envido!']);
+    expect(tts.state.spoken).toHaveLength(0);
+  });
+
+  it('si el guardado no contesta, el canto sale en vivo a los 0,5 s (la cola no se traba)', async () => {
+    const first = await openApp();
+    await run(40_000);
+    const { v } = await openApp({ store: first.store, matchHang: true });
+    await run(10_000);
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(2000);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!', '¡Quiero!']);
+  });
+
+  it('silenciar mientras la preparación espera la pausa después de un canto: no arma nada', async () => {
+    const { v } = await openApp();
+    await run(6100); // armando
+    v.speak('No quiero', 0, 0.7);
+    await run(1000);
+    v.preparePhrases(false);
+    const jobs = tts.state.synth.length;
+    await run(20_000);
+    expect(tts.state.jobs).toHaveLength(0);
+    expect(tts.state.synth).toHaveLength(jobs);
+  });
+
+  it('si la voz cambia mientras una frase espera su turno, se guarda con la voz con que se armó', async () => {
+    tts.state.voices = [{ id: 'es-us-x-rota-local', name: 'a', language: 'es-US', isNetworkConnectionRequired: false }];
+    const speak = tts.api.speak;
+    const bad = vi.spyOn(tts.api, 'speak').mockImplementation(async (o) => {
+      if (!o.voiceId) return speak(o);
+      const id = `android-utterance-${tts.state.n++}`;
+      setTimeout(() => tts.state.listeners.error?.({ utteranceId: id, error: 'Synthesis error' }), 10);
+      return { utteranceId: id };
+    });
+    const { v, store } = await openApp();
+    await run(4990);
+    v.speak('No quiero', 0, 0.7); // la voz elegida falla: la del idioma (la primera frase ya calculó su clave)
+    await run(60_000);
+    expect(v.voiceReport()).toContain('falló; la del idioma');
+    expect(tts.state.synth.every((x) => !x.voiceId && x.language === 'es-US')).toBe(true);
+    expect([...store.keys()].every((k) => k.startsWith('/__voz/1/es-US/'))).toBe(true);
+    bad.mockRestore();
+  });
+
+  it('un canto en vivo pasa adelante de la frase que se está armando, y esa se arma después', async () => {
+    const { v } = await openApp({ latency: 1000, length: 500 });
+    await run(6200); // empieza a los 5 s: armando "¡Truco!" en el primer tono
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    const asked = Date.now();
+    v.speak('No quiero', 0, 0.7);
+    await run(1100);
+    expect(tts.state.cancels).toBe(1);
+    expect(tts.state.spoken.map((x) => [x.text, x.at - asked])).toEqual([['No quiero', 1000]]);
+    await run(120_000);
+    expect(tts.state.synth).toHaveLength(66);
+    expect(tts.state.synth.filter((x) => x.text === '¡Truco!')).toHaveLength(2);
+    expect(v.voiceReport()).toContain('preparados listos 66/66');
+  });
+
+  it('un canto justo mientras se encola la frase (antes de saber su id): la suelta igual y no se traba', async () => {
+    const { v } = await openApp({ latency: 1000, length: 500 });
+    tts.state.bridge = 50;
+    await run(6530); // desde los 5 s: "¡Truco!" 1,1 listo (1,5 s); "¡Truco!" 0,8 recién pedido, sin respuesta
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    const asked = Date.now();
+    v.speak('No quiero', 0, 0.7);
+    await run(1100);
+    expect(tts.state.spoken.map((x) => [x.text, x.at - asked])).toEqual([['No quiero', 1000]]);
+    await run(200_000);
+    expect(tts.state.synth).toHaveLength(66);
+    expect(v.voiceReport()).toContain('preparados listos 66/66');
+  });
+
+  it('si el sistema borró una frase guardada, esa sale con la voz en vivo', async () => {
+    const { v, store } = await openApp();
+    await run(40_000);
+    store.clear();
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(400); // el motor tarda 300 ms en arrancar
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+  });
+
+  it('el reporte guarda el primer canto y los últimos 11', async () => {
+    const { v } = await openApp();
+    await run(40_000);
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    for (let i = 0; i < 14; i++) {
+      v.speak('¡Quiero!', i % 2, 0.7);
+      await run(1000);
+    }
+    const cantos = v.voiceReport().split('; cantos ')[1].split(' ');
+    expect(cantos).toHaveLength(12);
+    expect(cantos.every((x) => x === 'p30')).toBe(true);
+    expect(v.voiceReport()).toContain('empezó 14 (14 preparados)');
+  });
+
+  it('con voces armadas completas no se prepara nada (y lo armado antes se borra)', async () => {
+    tts.state.files = true;
+    const store = fakeCaches(new Map([['/__voz/1/viejo.wav', new ArrayBuffer(100)]]));
+    const { v } = await withVoces(['v1', 'v2']);
+    await run(5000);
+    expect(tts.state.synth).toHaveLength(0);
+    expect(store.size).toBe(0);
+    expect(v.voiceReport()).toContain('preparados no hace falta');
+  });
+
+  it('con la voz apagada se pausa; al prenderla sigue donde quedó', async () => {
+    const { v } = await openApp();
+    await run(5000 + 2600); // 5 frases y armando la 6ª
+    v.preparePhrases(false);
+    v.stopSpeaking();
+    const done = tts.state.synth.length;
+    expect(done).toBe(5);
+    await run(20_000);
+    expect(tts.state.synth).toHaveLength(done);
+    v.preparePhrases(true);
+    await run(40_000);
+    expect(tts.state.synth).toHaveLength(66);
+    expect(v.voiceReport()).toContain('preparados listos 66/66');
+  });
+
+  it('si cambia la voz del celular, se arman de nuevo y lo de la voz vieja se borra', async () => {
+    const first = await openApp();
+    await run(40_000);
+    tts.state.synth = [];
+    tts.state.voices = [{ id: 'es-US-language', name: 'c', language: 'es-US', isNetworkConnectionRequired: false }];
+    const { v, store } = await openApp({ store: first.store });
+    await run(6000); // el motor ya eligió la voz nueva; armando
+    // Lo guardado con la voz vieja ya no suena: hasta que se rearma, en vivo con la nueva.
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(1000);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => [x.text, x.voiceId])).toEqual([['¡Quiero!', 'es-US-language']]);
+    await run(40_000);
+    expect(tts.state.synth).toHaveLength(66);
+    expect(tts.state.synth.every((x) => x.voiceId === 'es-US-language')).toBe(true);
+    expect(store.size).toBe(66);
+    expect(v.voiceReport()).toContain('preparados listos 66/66');
+  });
+
+  it('si el motor no arma archivos: los cantos siguen en vivo y el reporte lo dice', async () => {
+    const v = await load();
+    v.preparePhrases(true);
+    await run(8000);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(100);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    expect(v.voiceReport()).toContain('preparados falló (');
+    expect(v.voiceReport()).not.toContain('errores');
+  });
+
+  it('en el navegador no se prepara nada (la Web Speech no arma archivos)', async () => {
+    tts.state.native = false;
+    fakeWebSpeech();
+    const v = await load();
+    v.preparePhrases(true);
+    await run(10_000);
+    expect(tts.state.synth).toHaveLength(0);
+    // Ni siquiera se carga el plugin.
+    expect(tts.state.inits).toBe(0);
+    expect(v.voiceReport()).toContain('motor sin usar');
+    expect(v.voiceReport()).not.toContain('preparados');
+  });
+
+  it('en iPhone (app) tampoco: el plugin arma .caf y no avisa el final', async () => {
+    tts.state.platform = 'ios';
+    const { v } = await openApp();
+    await run(20_000);
+    expect(tts.state.synth).toHaveLength(0);
+    expect(tts.state.jobs).toHaveLength(0);
+    expect(v.voiceReport()).not.toContain('preparados');
+  });
+
+  it('después de un canto, la preparación espera 3 s antes de armar otra frase', async () => {
+    const { v } = await openApp();
+    await run(6100); // armando
+    v.speak('No quiero', 0, 0.7); // la suelta; suena a los 300 ms y termina a los 500
+    await run(500);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['No quiero']);
+    await run(2900);
+    expect(tts.state.jobs).toHaveLength(0);
+    await run(300);
+    expect(tts.state.jobs.map((j) => j.text)).toHaveLength(1);
+  });
+
+  it('también después de un canto preparado (no se rearma enseguida detrás de él)', async () => {
+    const { v } = await openApp();
+    await run(6100); // los dos "¡Truco!" listos; armando "¡Envido!" (termina a los 6,5 s)
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(600);
+    expect(a.played.map((p) => p.text)).toEqual(['0.8|¡Truco!']);
+    expect(tts.state.jobs).toHaveLength(0);
+    await run(2900);
+    expect(tts.state.jobs).toHaveLength(0);
+    await run(500);
+    expect(tts.state.jobs).toHaveLength(1);
+  });
+
+  it('un canto en vivo que tarda en sonar: no se arma nada detrás de él (iría antes que el canto siguiente)', async () => {
+    const { v } = await openApp();
+    await run(6000); // armando
+    tts.state.latency = 4000;
+    v.speak('No quiero', 0, 0.7);
+    await run(3500);
+    // Solo el canto en el motor (pasaron los 3 s de pausa, pero el canto todavía no terminó).
+    expect(tts.state.jobs.map((j) => j.text)).toEqual(['No quiero']);
+    await run(1000);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['No quiero']);
+  });
+
+  it('voces armadas con alguna frase de menos: se preparan solo esas, y suenan en su lugar', async () => {
+    tts.state.files = true;
+    Object.assign(tts.state, { latency: 300, length: 200 });
+    fakeCaches();
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v2: ['quiero'] } });
+    await run(10_000);
+    expect(tts.state.synth.map((x) => [x.text, x.pitch])).toEqual([
+      ['¡Quiero!', 1.1],
+      ['¡Quiero!', 0.8],
+    ]);
+    expect(v.voiceReport()).toContain('preparados listos 2/2');
+    v.speak('¡Truco!', 1, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(3000);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:truco', '0.8|¡Quiero!', 'v1:quiero']);
+    expect(tts.state.spoken).toHaveLength(0);
+  });
+
+  it('con el audio del juego suspendido (no tocó todavía): el canto preparado no "suena" mudo, va en vivo', async () => {
+    const { v } = await openApp();
+    await run(40_000);
+    const a = fakeAudio();
+    Object.assign(a.ctx, { state: 'suspended' });
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(400);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+  });
+
+  it('una vez por sesión: cambiar Ajustes después no vuelve a preparar', async () => {
+    const { v, store } = await openApp();
+    await run(40_000);
+    store.clear();
+    tts.state.synth = [];
+    v.preparePhrases(true);
+    await run(40_000);
+    expect(tts.state.synth).toHaveLength(0);
+  });
+
+  it('cuando ya armó una frase con la voz elegida, los cantos en vivo no la esperan (van al motor enseguida)', async () => {
+    tts.state.voices = [{ id: 'es-US-language', name: 'c', language: 'es-US', isNetworkConnectionRequired: false }];
+    const { v } = await openApp();
+    await run(5600); // "¡Truco!" 1,1 armado; armando el 0,8
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(50);
+    expect(tts.state.jobs.map((j) => j.text)).toEqual(['¡Envido!', '¡Quiero!']);
+  });
+
+  it('un error al armar no cambia la voz de los cantos en vivo', async () => {
+    tts.state.voices = [{ id: 'es-US-language', name: 'c', language: 'es-US', isNetworkConnectionRequired: false }];
+    tts.state.fileError = true;
+    const { v } = await openApp();
+    await run(20_000);
+    expect(v.voiceReport()).toContain('preparados falló 0/66');
+    expect(v.voiceReport()).not.toContain('la del idioma');
+    v.speak('¡Truco!', 1, 0.7);
+    await run(1000);
+    expect(tts.state.spoken.map((x) => [x.text, x.voiceId])).toEqual([['¡Truco!', 'es-US-language']]);
+  });
+
+  it('un motor que nunca termina de armar: a los 15 s se lo vacía; a las 3, se deja (los cantos siguen en vivo)', async () => {
+    tts.state.fileHang = true;
+    const { v } = await openApp();
+    await run(5000 + 15_000 + 100);
+    expect(tts.state.cancels).toBe(1);
+    await run(31_000);
+    expect(tts.state.cancels).toBe(3);
+    expect(v.voiceReport()).toContain('preparados falló 0/66');
+    v.speak('¡Truco!', 1, 0.7);
+    await run(400);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+  });
+
+  it('una frase preparada que no se puede decodificar: sale en vivo y se borra del guardado', async () => {
+    tts.state.fileBody = { '¡Truco!': 'ROTO' };
+    const { v, store } = await openApp();
+    await run(40_000);
+    expect(store.size).toBe(66);
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(400);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    expect(store.size).toBe(65);
+  });
+
+  it('si no se puede guardar, quedan en memoria (y el reporte lo dice)', async () => {
+    const { v } = await openApp({ putFails: true });
+    await run(40_000);
+    expect(v.voiceReport()).toContain('preparados listos 66/66 (en memoria)');
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(200);
+    expect(a.played.map((p) => p.text)).toEqual(['0.8|¡Truco!']);
+  });
+
+  it('otra voz con el mismo id (cambió en los ajustes de Android): la frase testigo cambia y se arma todo de nuevo', async () => {
+    const first = await openApp();
+    await run(40_000);
+    tts.state.synth = [];
+    tts.state.variant = 'B';
+    const { v, store } = await openApp({ store: first.store });
+    await run(45_000);
+    // La testigo dos veces (la segunda queda) y las otras 65.
+    expect(tts.state.synth).toHaveLength(67);
+    expect(store.size).toBe(66);
+    expect(v.voiceReport()).toContain('preparados listos (voz nueva) 66/66, testigo voz nueva');
+    const a = fakeAudio();
+    v.setVoiceOutput(a.ctx);
+    v.speak('¡Truco!', 0, 0.7);
+    await run(200);
+    expect(a.played.map((p) => p.text)).toEqual(['B1.1|¡Truco!']);
+  });
+
+  it('un motor que no arma siempre igual: la testigo distinta una vez no rearma nada', async () => {
+    const first = await openApp();
+    await run(40_000);
+    tts.state.synth = [];
+    let n = 0;
+    tts.state.variant = () => (n++ % 2 ? 'x' : 'xyz');
+    const { v } = await openApp({ store: first.store });
+    await run(20_000);
+    expect(tts.state.synth).toHaveLength(2);
+    expect(v.voiceReport()).toContain('preparados listos 66/66, testigo distinta una vez');
+  });
+
+  it('las primeras voces bajadas antes del primer toque se decodifican al recibir el audio', async () => {
+    await fakeVoces(['v1', 'v2']);
+    const v = await load();
+    v.warmVoice();
+    await run(2000);
+    const a = fakeAudio();
+    const decode = vi.spyOn(a.ctx, 'decodeAudioData');
+    v.setVoiceOutput(a.ctx);
+    await run(100);
+    expect(decode).toHaveBeenCalledTimes(22);
   });
 
   it('Ajustes sabe si hay voces armadas completas, con alguna frase de menos o ninguna', async () => {

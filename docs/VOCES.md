@@ -26,7 +26,8 @@ public/voces/
   también en el iPhone.
 - En voz.json, `frases` dice qué archivo corresponde a cada id. Si falta un id, esa frase sale con la voz del
   dispositivo.
-- Hoy voces.json está vacío (`"voces": []`): todo sale con la voz del dispositivo hasta que lleguen los audios.
+- Hoy voces.json está vacío (`"voces": []`): hasta que lleguen los audios, en la app los cantos salen de lo que el
+  celular prepara solo con su voz (ver "Cantos preparados en el celular"); en el navegador, con la voz del dispositivo.
 
 ## Qué voz le toca a cada jugador
 
@@ -120,11 +121,12 @@ algo que se dice, va ahí, y cantos.test.ts avisa si falta.
 ## Cómo se cargan (para quien toque el código)
 
 - Con el primer toque y la voz prendida, warmVoice baja voces.json y las dos primeras voces (las de 1 contra 1), de a
-  una. Las demás se bajan cuando juega alguien en ese asiento (needVoice, desde manager.ts). Los archivos quedan en
+  una (en la app, también a los 5 s de abrir, para saber qué frases preparar). Las demás se bajan cuando juega alguien en ese asiento (needVoice, desde manager.ts). Los archivos quedan en
   memoria tal como vienen, que es poco. Cada archivo tiene un tope de 12 s; uno que no está y vuelve como la página
   del juego (HTML) cuenta como que falta.
 - Se decodifican al usarlos y quedan los últimos 30 decodificados (cada segundo de audio ocupa unos 190 KB). De las
-  dos primeras voces, los 11 cantos quedan decodificados de entrada.
+  dos primeras voces, los 11 cantos quedan decodificados de entrada (si bajaron antes del primer toque, cuando llega
+  el audio del juego).
 - Si un canto llega mientras baja la lista, o mientras baja su voz y esa frase todavía no llegó, se espera hasta
   1,2 s, una sola vez (la lista una vez, cada voz una vez). Si no, sale con la voz del dispositivo.
 - Suenan por el mismo Web Audio que los efectos, con el volumen de los efectos, en la misma cola que la voz del
@@ -134,6 +136,43 @@ algo que se dice, va ahí, y cantos.test.ts avisa si falta.
 - iPhone: con el primer toque se le hace decir algo mudo a la voz del navegador (Safari no deja hablar sin un toque
   la primera vez); si igual un canto no empieza ni avisa nada, a los 1,5 s la cola sigue.
 - El reporte de "¿Algo que debamos mejorar?" muestra, en `voz`, las voces cargadas (por ejemplo "audios 4 voces, 2
-  bajadas (66/66 frases)"), cuántos cantos sonaron con audio, la demora (la primera y la mediana: desde que se pidió
-  el canto, o desde que terminó el anterior si todavía sonaba, hasta que empieza a sonar), cuántos llegaron tarde y
-  cuántos de la voz del dispositivo no avisaron nada ("sin aviso").
+  bajadas (66/66 frases)"), cuántos cantos sonaron con audio, cuántos llegaron tarde, cuántos de la voz del
+  dispositivo no avisaron nada ("sin aviso") y, al final, la demora de cada canto (`cantos`, abajo; web y app).
+
+## Cantos preparados en el celular (app, mientras falten audios)
+
+En la app de Android, si a las voces armadas les falta alguna frase, el celular arma de antemano esas frases (sin
+voces, las 33) con su propia voz, en dos tonos (uno por equipo, como la voz en vivo en 1 contra 1), y las hace sonar
+por el mismo
+Web Audio que las voces armadas: sin esperar al motor de voz, que en celulares lentos tarda 1–2 s en arrancar cada
+frase (Galaxy A06, 23/12/2026). Orden: voces armadas → preparados → voz en vivo.
+
+- Lo ya guardado suena desde que se abre la app. El motor arranca a los 5 s (con la voz prendida, sin esperar un
+  toque), una vez por sesión, y arma de a una frase solo sin cantos en camino ni en los últimos 3 s; si llega un canto mientras arma una frase, la suelta (tts.cancel),
+  dice el canto en vivo y después la arma de nuevo. Silenciar o apagar la voz la pausa.
+- Usa `synthesizeToFile` del plugin (Android): se cumple al encolar y el archivo está cuando llega el 'end' de su
+  id; el archivo (files/android-file-N.wav, N desde 0 en cada arranque) se lee enseguida con
+  fetch(Capacitor.convertFileSrc(ruta)) y se guarda en Cache Storage ("trucardo-voz", ~3,5 MB las 66). La próxima vez
+  que se abre la app ya están (suenan enseguida): solo se vuelve a armar la primera frase (testigo) para ver si
+  cambió la voz del sistema. La clave lleva el id de la voz, pero en Google "es-US-language" es la que se eligió en los ajustes de
+  Android: si la testigo sale de otro largo dos veces seguidas, se borra todo y se arma de nuevo ("armando (voz
+  nueva)"; una sola vez distinta no cuenta: puede ser el motor). Otro id de voz u otro texto = otra clave (lo de la
+  voz vieja deja de sonar apenas arranca el motor); lo que no se usa se borra al terminar. Cuando haya voces armadas
+  completas, se borra todo. Los WAV quedan también en la carpeta de la app: el plugin no los borra y numera desde 0
+  en cada arranque, compartiendo el número con los cantos en vivo; tienen tope (~66 más los cantos en vivo mientras
+  arma, ~3,5 MB) porque se pisan por nombre. Se leen con cache 'no-store' (el mismo nombre trae otra frase).
+- Se leen del guardado al usarlos (no quedan en memoria) y se decodifican como las voces armadas. En equipos, los
+  compañeros salen del mismo tono a otra velocidad (×0,92…), como las voces armadas repetidas.
+- Si el motor no arma archivos (3 fallas seguidas; 15 s de tope por frase), el sistema borró lo guardado o una frase
+  no se puede decodificar, esos cantos salen en vivo; también si el guardado tarda más de 0,5 s en contestar (la cola
+  no se traba). Un error al armar no cambia la voz de los cantos en vivo. Si no se puede guardar, quedan en memoria
+  por esa sesión.
+- En el navegador no hay forma de hacerlo (la Web Speech no da el audio): ahí sigue la voz en vivo. En iPhone (app)
+  tampoco: el plugin arma .caf y no avisa el final de cada archivo.
+- Reporte: `preparados <estado> x/total[, testigo …]` (estado: sin empezar, armando, armando (voz nueva), listos,
+  listos (voz nueva), sin motor, falló (motivo), "no hace falta"; "(en memoria)" si no se pudo guardar; testigo:
+  igual, distinta una vez, voz nueva o no se pudo) y, en `empezó N (…)`, cuántos sonaron preparados.
+
+El reporte termina con `cantos …`: cada canto (el primero y los últimos 11) con de dónde salió (`a` voz armada, `p`
+preparado, `v` voz en vivo) y los ms desde que le tocaba hasta que sonó; si esperó a que terminara otro canto, `/N`
+son los ms desde que se pidió. Por ejemplo `cantos v2278 p30 p30/530`.

@@ -532,6 +532,50 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
       recomendaciones (motor que avisa el comienzo y no el final, touchVoice con reintento, Ajustes, tests) también
       quedaron. voice.test.ts: 57 tests; de 22 mutaciones de voice.ts detecta 20 (no: el `late` después de esperar a
       la voz del dispositivo y `pack.waited`, casos de borde).
+  - 23/12/2026, APK 45db8f8 en el A06 (1v1): Adriano "te envié el reporte, sigue andando mal"; reporte "Sigue
+    llegando super tarde", `audios no hay; motor listo; idioma es-US; voz es-US-language (local); pedidos 2, empezó 2,
+    demora 1ª 2278 ms, mediana 0 ms`. Con dos cantos la mediana toma el menor: no mostraba cuánto tardó el segundo.
+    Sin audios todavía, cada canto paga lo que tarda el motor en arrancar la frase (~2,3 s en ese celular).
+    Arreglo (pedido del canal de Trucardo, que propuso synthesizeToFile): CANTOS PREPARADOS EN EL CELULAR
+    (docs/VOCES.md "Cantos preparados en el celular"): en la app, si las voces armadas no están completas, se arman
+    las 33 frases en dos tonos (PITCH[0] y PITCH[1], los de 1v1) con la misma voz que la voz en vivo, al abrir la app
+    con la voz prendida, de a una y con la cola libre (un canto en vivo suelta la frase que se arma: tts.cancel, y se
+    rearma después; si llega antes de saber el id, también: el pedido llega al motor antes que el cancel). Cada WAV
+    se lee al llegar su 'end' y se guarda en Cache Storage "trucardo-voz" con clave
+    `/__voz/1/<voz>/<tono>/<id>-<texto>.wav` (cambia la voz o el texto = se arma de nuevo; lo que no se usa se borra
+    al terminar; con voces armadas completas se borra la caché). Suenan por playClip (Web Audio) como las armadas:
+    orden armada → preparado → en vivo. Se leen del guardado al usarlos (66 ≈ 3,5 MB, no quedan en memoria) y entran
+    en el mismo LRU de 30 decodificados. 15 s de tope por frase (si no, tts.cancel); 3 fallas seguidas = no se
+    prepara más en la sesión. Una vez por sesión (apply llega con cada cambio de Ajustes). Los WAV del plugin quedan
+    en files/ (no hay cómo borrarlos sin otro plugin; se pisan por nombre).
+    Reporte: `preparados <estado> x/66`, `empezó N (k con audio, m preparados)` y al final `cantos` con cada uno (el
+    primero y los últimos 11): a/p/v + ms desde que le tocaba, y `/N` ms desde que se pidió si esperó a otro (en
+    lugar de "demora 1ª/mediana"). En el navegador no cambia lo que hace (no hay synthesizeToFile en la Web Speech);
+    el texto del reporte, sí.
+    Revisión aparte (subagente): APROBÓ CON CONDICIONES. Arreglado lo que marcó: (1) cambiar la voz en los ajustes de
+    Android no cambia el id ("es-US-language") → frase testigo en cada arranque (largo distinto dos veces seguidas =
+    otra voz: se borra y se arma todo); (2) empieza a los 5 s de abrir (no compite con el arranque ni con
+    initialize() en frío) y retoma 3 s después del último canto (`lastCanto`: fin de la cola y fin de cada canto en
+    vivo); (4) con voces armadas incompletas arma solo lo que les falta a las dos primeras; (5) un error al armar ya
+    no llama a voiceFailed (no cambia la voz en vivo); (6) solo Android (`getPlatform()`: en iOS el plugin arma .caf y
+    no avisa el final); (7) si las voces bajan antes del primer toque, los 11 cantos se decodifican al recibir el
+    audio (setVoiceOutput → predecode); (8) fetch del WAV con cache 'no-store' (el nombre se repite); (10) la clave
+    se calcula después de esperar la cola; (11) un solo store.keys() por arranque y "(en memoria)" en el reporte si
+    no se pudo guardar. Pruebas que pidió, sumadas: web y iPhone sin preparar, un canto largo con nada armado detrás,
+    voces "algunas", audio suspendido, una vez por sesión, voiceOk desde lo armado, error al armar, tope de 15 s,
+    WAV que no decodifica, guardado que falla, testigo (cambia y no cambia), decodificar al recibir el audio, pausa
+    de 3 s. De 22 mutaciones de lo nuevo detectaba 22 (y se sacó una línea redundante que ninguna prueba podía ver).
+    Segunda pasada (otro subagente): APROBÓ CON CONDICIONES; la condición: al volver a abrir, `prepared` quedaba vacío
+    hasta terminar la testigo (5 s + motor + una frase: los cantos de ese rato, en vivo y tarde) → ahora lo guardado
+    se carga al abrir, antes del motor (y lo de otro id de voz se saca apenas arranca). También: la testigo queda en
+    el reporte (`testigo igual/distinta una vez/voz nueva/no se pudo`, `listos (voz nueva)`); leer del guardado con
+    tope de 0,5 s (un match colgado trababa la cola); con voz nueva se guarda la segunda testigo (no se arma 3 veces);
+    pruebas de silenciar durante la pausa, clave con la voz de después de esperar, y no-store (el fetch falso imita la
+    caché de la WebView; el contador del plugin vuelve a 0 en cada arranque). El `!opened.length` del corte en
+    nativeSay queda por las dudas (con cantos en el motor no se arma nada: no se puede probar). voice.test.ts: 83
+    tests (87 en src/audio); las 11 mutaciones de la segunda pasada, detectadas. Queda
+    para medir en el A06: que soltar la frase que se arma no demore el canto (motor neuronal) y que no ponga lenta la
+    primera partida (LANZAMIENTO.md "45db8f8").
   - Reporte de "¿Algo que debamos mejorar?" (feedback.ts), dos datos nuevos, sin nada personal (el servidor no
     cambia: meta acepta hasta 20 claves de 1500): `voz` (app o navegador; motor listo / no arranca; idioma elegido y
     españoles instalados; pedidos, cuántas empezó de verdad y el último error) y `rendimiento` (src/perf.ts, medido en
