@@ -477,6 +477,61 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
     reporte muestra la etapa ('cargando', 'esperando el motor', 'eligiendo idioma', 'listo', 'no arranca'), así una
     preparación colgada se ve. Los otros plugins (Preferences en native.ts, App en useBackButton.ts, SocialLogin en
     auth.ts) se usan sin devolverlos desde una promesa: bien. Regla nueva en CLAUDE.md (Código).
+  - 23/12/2026, APK e02f3f6 en el A06: "Se escucha la voz en esta versión pero tarde llega como uno o 2 segundos
+    tarde". Reporte: "motor listo; idioma es-US (español: es-ES,es-US); pedidos 2, empezó 2 (sin errores ni tarde)";
+    en Chrome del mismo celular también había demora (22/12): es lo que tarda su motor en armar cada frase (el plugin
+    además hace setLanguage/setPitch/setSpeechRate en cada speak). Sin el teléfono no se midió la causa exacta.
+    Primero armé (sin commitear) la grabación en el celular: synthesizeToFile de cada canto con el primer toque,
+    Web Audio y Cache Storage; andaba en las pruebas. Adriano eligió otra cosa: "Sería lo ideal ya dejar las voces
+    armadas […] eso haría que todos los dispositivos las escuchen igual, además de abrir la puerta para subir voces
+    nuevas a la tienda" → VOCES ARMADAS: audios incluidos (public/voces, formato y lista en docs/VOCES.md); los consigue
+    él por otro lado (no generarlos). Si algún día hace falta algo para el celular sin audios: synthesizeToFile anda
+    (esperar el 'end' de su id; el archivo en getFilesDir se lee con fetch(Capacitor.convertFileSrc(ruta)); el
+    plugin numera los archivos desde 0 en cada arranque).
+    Cómo quedó (voice.ts + cantos.ts):
+    - cantos.ts: las 33 frases con id (= nombre del archivo), texto de manager.ts y lo que se graba ("27" →
+      "Veintisiete"). cantos.test.ts: no falta ninguna y la tabla de docs/VOCES.md es la misma lista.
+    - Voces: public/voces/voces.json (lista, en orden) + una carpeta por voz con voz.json (id → archivo). Sumar una
+      voz no toca el código. Hoy voces.json está vacío: todo sale con la voz del dispositivo. Jugador p →
+      voz p % n; si hay menos voces que jugadores, las repetidas a otra velocidad (×0,92, ×1,08…). Solo se piden
+      nombres de archivo simples (sin rutas).
+    - Con el primer toque y la voz prendida (manager.ts ahora también si se prende después): voces.json y las dos
+      primeras voces, de a una (en memoria tal cual, ~180 KB por voz), con los 11 cantos ya decodificados; las de 3
+      en adelante, cuando juega alguien en ese asiento (needVoice desde manager.play). Se decodifica al usar (quedan
+      los últimos 30; ~190 KB por segundo de audio). Un canto espera hasta 1,2 s, una vez, a la lista y una vez a su
+      voz (si esa frase ya bajó, no espera). fetch con tope de 12 s; HTML con 200 (Pages con lo que no está) = falta.
+    - Una sola cola, web y app: audio armado si está; si no, la voz del dispositivo. A ella se le manda sin esperar
+      (como antes: su motor prepara la siguiente mientras suena la anterior) y `device` dice cuándo terminó todo lo
+      mandado; un audio armado lo espera (no se pisan). Tarde (LATE_MS 2,5 s) = lo que el canto esperó por su cuenta
+      (motor, bajar voces), sin lo que sonaron los de antes. Silenciar corta lo que suena, lo mandado y la cola.
+    - Respaldos por tiempo que cortan: un audio sin onended se corta a su duración + 300 ms; la voz del dispositivo
+      sin 'end' a los 8 s desde que le tocaba, o a los 4 s de empezar (y al empezar uno, los de antes se dan por
+      terminados: dice de a uno); si había empezado, se la corta antes del audio que sigue; si no empezó nunca, se
+      vacía el motor y se cortan los que esperaban. Navegador: si a 1,5 s no empezó y no tiene nada pendiente
+      (speaking/pending; Safari ignora sin avisar lo que no sale de un toque), sigue; y con los toques (pointerdown y
+      pointerup, uno cada 2 s como mucho) se le hace decir algo mudo hasta que lo dice (touchVoice).
+    - Voz del dispositivo en la app, por id (getVoices): local antes que de red; de las locales, "<idioma>-language"
+      (Google) o la primera. Hasta que esa voz empieza a hablar una vez, se espera cada canto: si da error, la del
+      idioma y se repite el canto; si no avisa nada en 8 s, la del idioma (ese canto se pierde y queda como "sin
+      aviso"). Esa espera cuenta como canto sonando, no como tarde.
+    - Reporte: `audios N voces[, M bajadas] (x/y frases)` (o "no hay"), `voz <id> (local|red)`, `empezó N (M con
+      audio)`, `demora 1ª X ms, mediana Y ms` (desde que se pidió, o desde que terminó el anterior si sonaba; con
+      audio suma baseLatency + outputLatency), `tarde`, `sin aviso`. privacidad.html al día. Ajustes: "voces propias
+      del juego" (se actualiza al terminar de bajar; si se prende la voz con Ajustes abierto, las pide él) y sin los
+      avisos de la voz del celular si están todas las frases.
+    - public/_headers (solo Cloudflare Pages = trucardo.com.ar): /voces/*.mp3 con max-age de una semana (los
+      _headers suman valores si dos reglas ponen el mismo encabezado: una sola regla). Frase regrabada = otro nombre.
+    - Chromium de verdad: e2e/voces.cjs (también en CI) pone dos voces de prueba en la web compilada y toca Ajustes ›
+      Probar: suena la 2ª voz sin la del navegador; si le falta la frase, la del navegador. MP3 mono 48 kbps:
+      decodeAudioData da la duración exacta (sin el retraso del codificador).
+    - Revisión aparte (subagente): APROBÓ CON CONDICIONES. Lo grave: con la primera versión (esperar el final de cada
+      canto de la voz del dispositivo antes de mandar el otro) se perdían cantos en ráfaga con un motor lento (4 de
+      6 tantos en el A06 simulado) y cada canto pagaba su arranque entero. Arreglado (ver arriba), con todo lo demás
+      que marcó. Segunda pasada: APROBÓ CON CONDICIONES (las pruebas a mano de LANZAMIENTO.md "23/12/2026" y, el día
+      del lanzamiento, `curl -I https://trucardo.com.ar/voces/<voz>/<frase>.mp3` con max-age=604800); sus
+      recomendaciones (motor que avisa el comienzo y no el final, touchVoice con reintento, Ajustes, tests) también
+      quedaron. voice.test.ts: 57 tests; de 22 mutaciones de voice.ts detecta 20 (no: el `late` después de esperar a
+      la voz del dispositivo y `pack.waited`, casos de borde).
   - Reporte de "¿Algo que debamos mejorar?" (feedback.ts), dos datos nuevos, sin nada personal (el servidor no
     cambia: meta acepta hasta 20 claves de 1500): `voz` (app o navegador; motor listo / no arranca; idioma elegido y
     españoles instalados; pedidos, cuántas empezó de verdad y el último error) y `rendimiento` (src/perf.ts, medido en

@@ -3,18 +3,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * Motor de voz del sistema falso (el plugin de la app), como el de Android: arranca solo al abrir (tarda `readyAt` ms),
  * cada initialize() crea otro motor, getLanguages lista los idiomas de las voces e isLanguageAvailable mira solo el
- * idioma (es-AR "está" si hay cualquier español bajado).
+ * idioma (es-AR "está" si hay cualquier español bajado). Habla en una sola cola, como el de verdad: cada frase tarda
+ * `latency` ms en empezar y `length` ms en decirse; cancel() la vacía (sin avisar 'end').
  */
 const tts = vi.hoisted(() => {
+  type Job = { id: string; text: string; language?: string; voiceId?: string; timers: ReturnType<typeof setTimeout>[] };
   const state = {
+    native: true,
     readyAt: 0,
     /** ms que tarda en arrancar después de initialize() (Infinity = no arranca nunca). */
     initDelay: 500,
     listed: [] as string[],
     installed: [] as string[],
-    spoken: [] as { text: string; language?: string }[],
-    listeners: {} as Record<string, (e: { error?: string }) => void>,
+    voices: [] as { id: string; name: string; language: string; isNetworkConnectionRequired?: boolean }[],
+    latency: 0,
+    length: 0,
+    spoken: [] as { text: string; language?: string; voiceId?: string; at: number }[],
+    listeners: {} as Record<string, (e: { utteranceId?: string; error?: string }) => void>,
     inits: 0,
+    n: 0,
+    jobs: [] as Job[],
+    cancels: 0,
+  };
+  /** La cola del motor: una frase por vez. */
+  const next = () => {
+    const j = state.jobs[0];
+    if (!j || j.timers.length) return;
+    j.timers.push(
+      setTimeout(() => {
+        state.listeners.start?.({ utteranceId: j.id });
+        state.spoken.push({ text: j.text, language: j.language, voiceId: j.voiceId, at: Date.now() });
+      }, state.latency),
+      setTimeout(() => {
+        state.jobs.shift();
+        state.listeners.end?.({ utteranceId: j.id });
+        next();
+      }, state.latency + state.length),
+    );
   };
   const api = {
     isAvailable: async () => ({ isAvailable: Date.now() >= state.readyAt }),
@@ -26,14 +51,20 @@ const tts = vi.hoisted(() => {
     isLanguageAvailable: async ({ language }: { language: string }) => ({
       isAvailable: state.installed.some((l) => l.split('-')[0] === language.split('-')[0]),
     }),
-    speak: async (o: { text: string; language?: string }) => {
+    getVoices: async () => ({ voices: Date.now() >= state.readyAt ? state.voices : [] }),
+    speak: async (o: { text: string; language?: string; voiceId?: string }) => {
       if (Date.now() < state.readyAt) throw new Error('Text-to-Speech engine not initialized');
-      state.spoken.push(o);
-      state.listeners.start?.({});
-      return { utteranceId: 'u' };
+      const id = `android-utterance-${state.n++}`;
+      state.jobs.push({ ...o, id, timers: [] });
+      next();
+      return { utteranceId: id };
     },
-    cancel: async () => {},
-    addListener: async (name: string, f: (e: { error?: string }) => void) => {
+    cancel: async () => {
+      state.cancels++;
+      for (const j of state.jobs) j.timers.forEach(clearTimeout);
+      state.jobs = [];
+    },
+    addListener: async (name: string, f: (e: { utteranceId?: string; error?: string }) => void) => {
       state.listeners[name] = f;
       return { remove: async () => {} };
     },
@@ -41,7 +72,9 @@ const tts = vi.hoisted(() => {
   return { state, api };
 });
 
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' } }));
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => tts.state.native, getPlatform: () => 'android' },
+}));
 // El plugin como lo arma Capacitor de verdad: un Proxy que responde a CUALQUIER propiedad, también a `then`. Si una
 // promesa se cumple con el plugin suelto, lo toma por "thenable" y no se cumple nunca (22/12/2026: así la voz no
 // sonaba en la app, ni en la 0.2.0 ni antes). Con un objeto común como plugin falso, eso no se veía.
@@ -58,25 +91,139 @@ async function load() {
 }
 const run = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
-describe('voz en la app (motor del sistema)', () => {
-  beforeEach(() => {
+/**
+ * Las voces armadas falsas (public/voces): `dirs` en voces.json; cada voz con todas las frases salvo `missing`; el
+ * "archivo" es el texto "voz:id" ("ROTO" no se puede decodificar). `slow` = ms que tarda cada pedido.
+ */
+async function fakeVoces(
+  dirs: string[],
+  opts: {
+    missing?: Record<string, string[]>;
+    broken?: string[];
+    slow?: number;
+    frases?: Record<string, unknown>;
+    /** voces.json no responde. */
+    down?: boolean;
+    /** "voz/archivo" que vuelven como la página del juego (HTML con 200, como Pages con lo que no está). */
+    html?: string[];
+    /** "voz/archivo" que no terminan nunca de bajar (solo se cortan si se los aborta). */
+    hang?: string[];
+  } = {},
+) {
+  const { CANTOS } = await import('./cantos');
+  const fetched: string[] = [];
+  vi.stubGlobal('fetch', async (url: string, init?: { signal?: AbortSignal }) => {
+    fetched.push(url);
+    if (opts.slow) await new Promise((r) => setTimeout(r, opts.slow));
+    const path = url.slice(url.indexOf('voces/') + 'voces/'.length);
+    if (opts.hang?.includes(path))
+      return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('abortado'))));
+    if (opts.html?.includes(path))
+      return { ok: true, status: 200, headers: new Map([['content-type', 'text/html']]), arrayBuffer: async () => new TextEncoder().encode('<!doctype html>').buffer };
+    const json = (body: unknown) => ({ ok: true, status: 200, headers: new Map([['content-type', 'application/json']]), json: async () => body });
+    if (path === 'voces.json') {
+      if (opts.down) throw new TypeError('Failed to fetch');
+      return json({ voces: dirs });
+    }
+    const [dir, file] = path.split('/');
+    if (!dirs.includes(dir)) return { ok: false, status: 404 };
+    const ids = CANTOS.map((c) => c.id).filter((id) => !opts.missing?.[dir]?.includes(id));
+    if (file === 'voz.json') return json({ nombre: dir, frases: opts.frases ?? Object.fromEntries(ids.map((id) => [id, `${id}.mp3`])) });
+    const id = file.replace(/\.mp3$/, '');
+    if (!ids.includes(id)) return { ok: false, status: 404 };
+    const body = opts.broken?.includes(`${dir}:${id}`) ? 'ROTO' : `${dir}:${id}`;
+    return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(body).buffer };
+  });
+  return fetched;
+}
+
+/**
+ * El audio del juego falso (Web Audio): cada "archivo" dura 500 ms; anota qué suena, cuándo, a qué velocidad y si lo
+ * cortaron. Termina solo a los 500 ms / velocidad.
+ */
+function fakeAudio(opts: { decodeMs?: number; noEnd?: boolean } = {}) {
+  const played: { text: string; at: number; rate: number; volume: number; stopped: boolean }[] = [];
+  const ctx = {
+    state: 'running',
+    baseLatency: 0.01,
+    outputLatency: 0.02,
+    destination: {},
+    decodeAudioData: async (b: ArrayBuffer) => {
+      if (opts.decodeMs) await new Promise((r) => setTimeout(r, opts.decodeMs));
+      const text = new TextDecoder().decode(b);
+      if (text === 'ROTO') throw new Error('EncodingError');
+      return { duration: 0.5, text };
+    },
+    createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }),
+    createBufferSource: () => {
+      let gain: { gain: { value: number } } | null = null;
+      const src = {
+        buffer: null as null | { duration: number; text: string },
+        playbackRate: { value: 1 },
+        onended: null as null | (() => void),
+        connect: (g: { gain: { value: number } }) => void (gain = g),
+        start: () => {
+          const p = { text: src.buffer!.text, at: Date.now(), rate: src.playbackRate.value, volume: gain!.gain.value, stopped: false };
+          played.push(p);
+          src.stop = () => void (p.stopped = true);
+          if (!opts.noEnd) setTimeout(() => src.onended?.(), (src.buffer!.duration * 1000) / src.playbackRate.value);
+        },
+        stop: () => {},
+      };
+      return src;
+    },
+  };
+  return { ctx: ctx as unknown as AudioContext, played };
+}
+
+/** Carga voice.ts con voces armadas y audio, y hace el "primer toque". */
+async function withVoces(dirs: string[], opts?: Parameters<typeof fakeVoces>[1], audio?: Parameters<typeof fakeAudio>[0]) {
+  const fetched = await fakeVoces(dirs, opts);
+  const v = await load();
+  const a = fakeAudio(audio);
+  v.setVoiceOutput(a.ctx);
+  v.warmVoice();
+  return { v, a, fetched };
+}
+
+describe('voz', () => {
+  beforeEach(async () => {
     vi.useFakeTimers();
-    Object.assign(tts.state, { readyAt: 0, initDelay: 500, spoken: [], listeners: {}, inits: 0 });
+    Object.assign(tts.state, {
+      native: true,
+      readyAt: 0,
+      initDelay: 500,
+      spoken: [],
+      listeners: {},
+      inits: 0,
+      latency: 0,
+      length: 0,
+      n: 0,
+      jobs: [],
+      cancels: 0,
+      voices: [],
+    });
     tts.state.listed = ['es-US', 'es-ES', 'en-US'];
     tts.state.installed = ['es-US', 'en-US'];
     vi.stubGlobal('navigator', { language: 'es-US' });
+    // Sin voces armadas (como hoy en public/voces/voces.json), salvo que la prueba diga otra cosa.
+    await fakeVoces([]);
   });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
+  // --- La voz del sistema (app), que queda para lo que no tenga audio armado ---
+
   it('Galaxy A06 en es-US: habla en es-US y el reporte lo dice (con el Proxy de Capacitor: antes, "motor sin usar")', async () => {
     const v = await load();
     v.speak('¡Truco!', 1, 0.7);
     await run(100);
     expect(tts.state.spoken).toEqual([expect.objectContaining({ text: '¡Truco!', language: 'es-US' })]);
-    expect(v.voiceReport()).toBe('app; motor listo; idioma es-US (español: es-ES,es-US); pedidos 1, empezó 1');
+    expect(v.voiceReport()).toBe(
+      'app; audios sin cargar; motor listo; idioma es-US (español: es-ES,es-US); voz la del idioma; pedidos 1, empezó 1, demora 1ª 0 ms, mediana 0 ms',
+    );
   });
 
   it('celular en es-AR sin voz es-AR en la lista: la misma que antes (es-419, es-US… en ese orden)', async () => {
@@ -207,5 +354,599 @@ describe('voz en la app (motor del sistema)', () => {
     expect(v.voiceReport()).not.toContain('errores');
     tts.state.listeners.error?.({ error: 'Output error' });
     expect(v.voiceReport()).toContain('errores 1 (Output error)');
+  });
+
+  // --- Voces armadas (23/12/2026, Galaxy A06: "Se escucha la voz en esta versión pero tarde llega como uno o 2
+  // segundos tarde"; Adriano: "Sería lo ideal ya dejar las voces armadas"). El motor falso tarda como ese. ---
+
+  it('voces armadas: cada jugador con la suya, al instante, sin esperar al motor del celular', async () => {
+    Object.assign(tts.state, { latency: 1500, length: 500 });
+    const { v, a } = await withVoces(['hombre-1', 'mujer-1']);
+    await run(100);
+    v.speak('¡Truco!', 1, 0.7);
+    v.speak('¡Quiero!', 0, 0.5);
+    await run(10);
+    expect(a.played).toEqual([expect.objectContaining({ text: 'mujer-1:truco', rate: 1, volume: 0.7 })]);
+    await run(600);
+    expect(a.played[1]).toMatchObject({ text: 'hombre-1:quiero', rate: 1, volume: 0.5 });
+    expect(tts.state.spoken).toHaveLength(0);
+    expect(v.voiceReport()).toBe(
+      'app; audios 2 voces (66/66 frases); motor listo; idioma es-US (español: es-ES,es-US); voz la del idioma; pedidos 2, empezó 2 (2 con audio), demora 1ª 30 ms, mediana 30 ms',
+    );
+  });
+
+  it('menos voces que jugadores (3 contra 3 con 4 voces): los que repiten, a otra velocidad', async () => {
+    const { v, a } = await withVoces(['v1', 'v2', 'v3', 'v4']);
+    await run(100);
+    for (let p = 0; p < 6; p++) v.speak('¡Quiero!', p, 0.7);
+    await run(4000);
+    expect(a.played.map((p) => [p.text, p.rate])).toEqual([
+      ['v1:quiero', 1],
+      ['v2:quiero', 1],
+      ['v3:quiero', 1],
+      ['v4:quiero', 1],
+      ['v1:quiero', 0.92],
+      ['v2:quiero', 0.92],
+    ]);
+  });
+
+  it('una sola voz en 1 contra 1: el rival la oye a otra velocidad', async () => {
+    const { v, a } = await withVoces(['v1']);
+    await run(100);
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(2000);
+    expect(a.played.map((p) => [p.text, p.rate])).toEqual([
+      ['v1:envido', 1],
+      ['v1:quiero', 0.92],
+    ]);
+  });
+
+  it('si a una voz le falta una frase, esa sale con la voz del celular, en su turno; las demás, con audio', async () => {
+    Object.assign(tts.state, { latency: 300, length: 400 });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['tantos-27'] } });
+    await run(100);
+    v.speak('¡Quiero!', 0, 0.7);
+    v.speak('27', 0, 0.7);
+    v.speak('Son buenas', 1, 0.7);
+    await run(3000);
+    expect(a.played.map((p) => p.text)).toEqual(['v1:quiero', 'v2:son-buenas']);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['27']);
+    // En orden y sin pisarse: el 27 después del quiero; son buenas cuando terminó el 27.
+    expect(tts.state.spoken[0].at - a.played[0].at).toBeGreaterThanOrEqual(500);
+    expect(a.played[1].at - tts.state.spoken[0].at).toBeGreaterThanOrEqual(400);
+    expect(v.voiceReport()).toContain('audios 2 voces (65/66 frases)');
+    expect(v.voiceReport()).toContain('empezó 3 (2 con audio)');
+    expect(v.voiceReport()).not.toContain('tarde');
+  });
+
+  it('sin voces armadas (voces.json vacío, como hoy): todo con la voz del celular, como antes', async () => {
+    const { v, a } = await withVoces([]);
+    await run(100);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(100);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    expect(v.voiceReport()).toContain('app; audios no hay; motor listo');
+  });
+
+  it('si las voces todavía están bajando, el canto las espera un poco; si tardan de más, sale con la voz del celular', async () => {
+    let { v, a } = await withVoces(['v1', 'v2'], { slow: 200 });
+    v.speak('¡Truco!', 1, 0.7); // voces.json + voz.json + archivos: ~600 ms
+    await run(1000);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:truco']);
+    expect(tts.state.spoken).toHaveLength(0);
+
+    ({ v, a } = await withVoces(['v1', 'v2'], { slow: 2000 }));
+    v.speak('¡Truco!', 1, 0.7);
+    await run(1300);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    await run(10_000);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(10);
+    expect(a.played.map((p) => p.text)).toEqual(['v1:quiero']);
+  });
+
+  it('un audio que no se puede decodificar: esa frase con la voz del celular, y queda en el reporte', async () => {
+    const { v, a } = await withVoces(['v1'], { broken: ['v1:truco'] });
+    await run(100);
+    v.speak('¡Truco!', 0, 0.7);
+    await run(100);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    expect(v.voiceReport()).toContain('audios 1 voces (32/33 frases)');
+    expect(v.voiceReport()).toContain('errores 1 (audio v1/truco no se puede decodificar)');
+  });
+
+  it('nombres raros en voz.json no se piden (solo archivos de esa carpeta)', async () => {
+    const { v, fetched } = await withVoces(['v1'], { frases: { truco: '../../index.html', envido: 'envido.mp3', quiero: 'a/b.mp3' } });
+    await run(100);
+    expect(fetched.filter((u) => !u.endsWith('.json'))).toEqual([expect.stringMatching(/voces\/v1\/envido\.mp3$/)]);
+    expect(v.voiceReport()).toContain('audios 1 voces (1/33 frases)');
+  });
+
+  it('seis tantos seguidos (equipos): suenan todos, en orden, sin contar como tarde', async () => {
+    const { v, a } = await withVoces(['v1', 'v2']);
+    await run(100);
+    const said = ['27', '30', 'Son buenas', '33', '25', 'Son buenas'];
+    for (const [i, t] of said.entries()) v.speak(t, i, 0.7);
+    await run(6000);
+    expect(a.played.map((p) => p.text.split(':')[1])).toEqual(['tantos-27', 'tantos-30', 'son-buenas', 'tantos-33', 'tantos-25', 'son-buenas']);
+    for (let i = 1; i < said.length; i++) expect(a.played[i].at - a.played[i - 1].at).toBeGreaterThanOrEqual(400);
+    expect(v.voiceReport()).not.toContain('tarde');
+  });
+
+  it('silenciar corta el audio que suena y lo que esperaba turno; después vuelve a sonar', async () => {
+    const { v, a } = await withVoces(['v1', 'v2']);
+    await run(100);
+    v.speak('¡Truco!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(100);
+    v.stopSpeaking();
+    await run(3000);
+    expect(a.played).toEqual([expect.objectContaining({ text: 'v1:truco', stopped: true })]);
+    expect(tts.state.spoken).toHaveLength(0);
+    v.speak('¡Truco!', 0, 0.7);
+    await run(10);
+    expect(a.played).toHaveLength(2);
+  });
+
+  it('silenciar con la voz del celular hablando: se corta y la cola no se traba', async () => {
+    Object.assign(tts.state, { latency: 1000, length: 1000 });
+    const v = await load();
+    v.speak('¡Truco!', 0, 0.7);
+    await run(1200);
+    v.stopSpeaking();
+    await run(10);
+    expect(tts.state.cancels).toBe(1);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(1100);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!', '¡Quiero!']);
+  });
+
+  it('voz del celular: elige una local antes que una de red, y la de "-language" de Google', async () => {
+    tts.state.voices = [
+      { id: 'es-us-x-esc-network', name: 'a', language: 'es-US', isNetworkConnectionRequired: true },
+      { id: 'es-us-x-esc-local', name: 'b', language: 'es-US', isNetworkConnectionRequired: false },
+      { id: 'es-US-language', name: 'c', language: 'es-US', isNetworkConnectionRequired: false },
+      { id: 'es-es-x-eea-local', name: 'd', language: 'es-ES', isNetworkConnectionRequired: false },
+    ];
+    Object.assign(tts.state, { latency: 1500, length: 500 });
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    await run(2100);
+    expect(tts.state.spoken[0]).toMatchObject({ voiceId: 'es-US-language' });
+    expect(v.voiceReport()).toContain('voz es-US-language (local); pedidos 1, empezó 1, demora 1ª 15');
+  });
+
+  it('voz del celular: si solo hay de red, se usa y el reporte lo dice', async () => {
+    tts.state.voices = [{ id: 'es-us-x-esc-network', name: 'a', language: 'es-US', isNetworkConnectionRequired: true }];
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    await run(100);
+    expect(tts.state.spoken[0]).toMatchObject({ voiceId: 'es-us-x-esc-network' });
+    expect(v.voiceReport()).toContain('voz es-us-x-esc-network (red)');
+  });
+
+  it('voz del celular: si el motor no acepta la voz elegida, vuelve a la del idioma y repite el canto', async () => {
+    tts.state.voices = [{ id: 'es-us-x-rota-local', name: 'a', language: 'es-US', isNetworkConnectionRequired: false }];
+    const speak = tts.api.speak;
+    const bad = vi.spyOn(tts.api, 'speak').mockImplementation(async (o) => {
+      if (!o.voiceId) return speak(o);
+      const id = `android-utterance-${tts.state.n++}`;
+      setTimeout(() => tts.state.listeners.error?.({ utteranceId: id, error: 'Synthesis error' }), 10);
+      return { utteranceId: id };
+    });
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    await run(100);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(100);
+    expect(tts.state.spoken).toEqual([
+      expect.objectContaining({ text: '¡Truco!', language: 'es-US' }),
+      expect.objectContaining({ text: '¡Quiero!', language: 'es-US' }),
+    ]);
+    expect(v.voiceReport()).toContain('voz es-us-x-rota-local (local) falló; la del idioma');
+    bad.mockRestore();
+  });
+
+  // --- Navegador ---
+
+  /** Web Speech falsa: cada frase tarda 1,2 s en empezar y dura 0,5 s. `deaf`: como Safari sin toque (ni la dice ni avisa). */
+  function fakeWebSpeech(opts: { deaf?: boolean; latency?: number } = {}) {
+    let busyUntil = 0;
+    let waitingToStart = 0;
+    const said: string[] = [];
+    const synth = {
+      getVoices: () => [{ name: 'Google español de Estados Unidos', lang: 'es-US', localService: false }],
+      get speaking() {
+        return Date.now() < busyUntil && !this.pending;
+      },
+      get pending() {
+        return waitingToStart > 0;
+      },
+      speak: vi.fn((u: { text: string; volume?: number; onstart?: () => void; onend?: () => void }) => {
+        if (opts.deaf) return;
+        const start = Math.max(Date.now(), busyUntil) + (opts.latency ?? 1200);
+        busyUntil = start + 500;
+        waitingToStart++;
+        setTimeout(() => {
+          waitingToStart--;
+          said.push(u.text);
+          u.onstart?.();
+        }, start - Date.now());
+        setTimeout(() => u.onend?.(), busyUntil - Date.now());
+      }),
+      cancel: vi.fn(),
+    };
+    vi.stubGlobal('window', { speechSynthesis: synth });
+    vi.stubGlobal('SpeechSynthesisUtterance', class {
+      constructor(public text: string) {}
+    });
+    return { synth, said };
+  }
+
+  it('en el navegador, las mismas voces armadas', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech();
+    const { v, a } = await withVoces(['v1', 'v2']);
+    await run(100);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(10);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:truco']);
+    expect(web.said).toEqual([]);
+    expect(v.voiceReport()).toMatch(/^navegador; audios 2 voces \(66\/66 frases\); motor sin usar/);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(600); // cuando termina el truco
+    v.stopSpeaking();
+    expect(a.played[1]).toMatchObject({ text: 'v1:quiero', stopped: true });
+    expect(web.synth.cancel).toHaveBeenCalled();
+  });
+
+  it('en el navegador sin voces armadas: la demora se cuenta desde que le toca y dice si la voz es local o de red', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech();
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(5000);
+    expect(web.said).toEqual(['¡Truco!', '¡Quiero!']);
+    expect(v.voiceReport()).toBe(
+      'navegador; audios sin cargar; motor listo; idioma es-US (español: 1); voz Google español de Estados Unidos (red); pedidos 2, empezó 2, demora 1ª 1200 ms, mediana 1200 ms',
+    );
+  });
+
+  // --- Revisión aparte (23/12/2026) ---
+
+  it('voz del celular lenta como la del A06, sin voces armadas: seis tantos seguidos se dicen todos (se le mandan sin esperar)', async () => {
+    Object.assign(tts.state, { latency: 1500, length: 800 });
+    const v = await load();
+    const said = ['27', '30', 'Son buenas', '33', '25', 'Son buenas'];
+    for (const [i, t] of said.entries()) v.speak(t, i, 0.7);
+    await run(100);
+    // Todos en la cola del motor enseguida: prepara el que sigue mientras suena el anterior (como antes).
+    expect(tts.state.jobs).toHaveLength(6);
+    await run(20_000);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(said);
+    expect(v.voiceReport()).toContain('pedidos 6, empezó 6, demora 1ª 1500 ms, mediana 1500 ms');
+    expect(v.voiceReport()).not.toMatch(/tarde|sin aviso/);
+  });
+
+  it('navegador sin voces armadas: cuatro cantos seguidos se dicen todos, en orden', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech();
+    const v = await load();
+    for (const [i, t] of ['¡Envido!', '¡Quiero!', '27', '30'].entries()) v.speak(t, i % 2, 0.7);
+    await run(10_000);
+    expect(web.said).toEqual(['¡Envido!', '¡Quiero!', '27', '30']);
+    expect(v.voiceReport()).not.toMatch(/tarde|sin aviso/);
+  });
+
+  it('mientras bajan las voces, si la de ese jugador ya está, suena enseguida (no espera a las demás)', async () => {
+    const { v, a } = await withVoces(['v1', 'v2'], { slow: 300 });
+    await run(1000); // lista a los 300 ms, v1 a los ~900; v2 todavía bajando
+    const asked = Date.now();
+    v.speak('¡Truco!', 0, 0.7);
+    await run(20);
+    expect(a.played.map((p) => [p.text, p.at - asked])).toEqual([['v1:truco', 0]]);
+  });
+
+  it('si su voz todavía baja pero esa frase ya llegó, suena sin esperar al resto', async () => {
+    const { v, a } = await withVoces(['v1'], { slow: 300 }, { decodeMs: 200 });
+    await run(1000); // archivos a los ~600 ms; los cantos se siguen decodificando hasta los ~2,8 s
+    const asked = Date.now();
+    v.speak('27', 0, 0.7);
+    await run(300);
+    expect(a.played.map((p) => [p.text, p.at - asked])).toEqual([['v1:tantos-27', 200]]);
+  });
+
+  it('navegador: silenciar mientras se espera la lista de voces: no dice nada', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech();
+    const { v } = await withVoces(['v1'], { slow: 2000 });
+    v.speak('¡Truco!', 0, 0.7);
+    await run(500);
+    v.stopSpeaking();
+    await run(5000);
+    expect(web.said).toEqual([]);
+  });
+
+  it('silenciar mientras se decodifica un audio: no suena nada', async () => {
+    const { v, a } = await withVoces(['v1'], {}, { decodeMs: 200 });
+    await run(5000);
+    v.speak('27', 0, 0.7); // los tantos se decodifican al usarlos
+    await run(100);
+    v.stopSpeaking();
+    await run(1000);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken).toHaveLength(0);
+  });
+
+  it('el aviso de que empezó llega antes de que se cumpla speak: igual cuenta, y el audio que sigue no espera de más', async () => {
+    const early = vi.spyOn(tts.api, 'speak').mockImplementation(async (o) => {
+      const id = `android-utterance-${tts.state.n++}`;
+      tts.state.listeners.start?.({ utteranceId: id });
+      tts.state.spoken.push({ text: o.text, at: Date.now() });
+      setTimeout(() => tts.state.listeners.end?.({ utteranceId: id }), 300);
+      return { utteranceId: id };
+    });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido'] } });
+    await run(100);
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(1000);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:quiero']);
+    expect(a.played[0].at - tts.state.spoken[0].at).toBeGreaterThanOrEqual(300);
+    expect(a.played[0].at - tts.state.spoken[0].at).toBeLessThan(400);
+    expect(v.voiceReport()).toContain('empezó 2 (1 con audio)');
+    early.mockRestore();
+  });
+
+  it('si un audio no avisa que terminó (segundo plano), se lo corta a tiempo y el siguiente no se le encima', async () => {
+    const { v, a } = await withVoces(['v1', 'v2'], {}, { noEnd: true });
+    await run(100);
+    v.speak('¡Truco!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(2000);
+    expect(a.played.map((p) => [p.text, p.stopped])).toEqual([
+      ['v1:truco', true],
+      ['v2:quiero', true],
+    ]);
+    expect(a.played[1].at - a.played[0].at).toBe(800);
+  });
+
+  it('iPhone: si Safari no dice un canto (no salió de un toque) ni avisa nada, la cola sigue a los 1,5 s', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech({ deaf: true });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido'] } });
+    await run(100);
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(1600);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:quiero']);
+    expect(v.voiceReport()).toContain('sin aviso 1');
+    expect(web.synth.cancel).toHaveBeenCalled();
+  });
+
+  it('iPhone: con el primer toque, la voz del navegador dice algo mudo, una sola vez (en la app, no)', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech();
+    let v = await load();
+    v.touchVoice();
+    v.touchVoice();
+    expect(web.synth.speak).toHaveBeenCalledTimes(1);
+    expect(web.synth.speak.mock.calls[0][0]).toMatchObject({ text: ' ', volume: 0 });
+    tts.state.native = true;
+    web.synth.speak.mockClear();
+    v = await load();
+    v.touchVoice();
+    expect(web.synth.speak).not.toHaveBeenCalled();
+  });
+
+  it('voces.json que no responde: todo con la voz del celular, y el reporte lo dice', async () => {
+    const { v, a } = await withVoces([], { down: true });
+    await run(100);
+    v.speak('¡Truco!', 1, 0.7);
+    await run(100);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    expect(v.voiceReport()).toContain('audios no se pudieron cargar');
+  });
+
+  it('un archivo que falta y vuelve como la página del juego (HTML): esa frase con la voz del celular, sin decodificarla', async () => {
+    const { v, a } = await withVoces(['v1'], { html: ['v1/truco.mp3'] });
+    await run(100);
+    v.speak('¡Truco!', 0, 0.7);
+    await run(100);
+    expect(a.played).toHaveLength(0);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    expect(v.voiceReport()).toContain('audios 1 voces (32/33 frases)');
+    expect(v.voiceReport()).not.toContain('errores');
+  });
+
+  it('un archivo que no termina de bajar (mala señal): a los 12 s se deja; mientras, la voz del celular', async () => {
+    const { v } = await withVoces(['v1'], { hang: ['v1/voz.json'] });
+    await run(100);
+    v.speak('¡Truco!', 0, 0.7);
+    await run(1300);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Truco!']);
+    await run(12_000);
+    expect(v.voiceReport()).toContain('audios 1 voces (0/33 frases)');
+    expect(v.voiceReport()).toContain('errores 1 (voz v1: abortado)');
+  });
+
+  it('voz del celular: si la voz elegida no avisa nada (ni empieza ni da error), a los 8 s vuelve a la del idioma', async () => {
+    tts.state.voices = [{ id: 'es-us-x-muda-local', name: 'a', language: 'es-US', isNetworkConnectionRequired: false }];
+    const speak = tts.api.speak;
+    const mute = vi.spyOn(tts.api, 'speak').mockImplementation(async (o) => (o.voiceId ? { utteranceId: `muda-${tts.state.n++}` } : speak(o)));
+    const v = await load();
+    v.speak('¡Truco!', 1, 0.7);
+    await run(8100);
+    v.speak('¡Quiero!', 0, 0.7);
+    await run(100);
+    expect(tts.state.spoken).toEqual([expect.objectContaining({ text: '¡Quiero!', language: 'es-US' })]);
+    expect(v.voiceReport()).toContain('falló; la del idioma');
+    expect(v.voiceReport()).toContain('sin aviso 1');
+    mute.mockRestore();
+  });
+
+  it('voz del celular que empezó y no avisa el final: antes del audio que sigue, se la corta', async () => {
+    const noEnd = vi.spyOn(tts.api, 'speak').mockImplementation(async () => {
+      const id = `sin-fin-${tts.state.n++}`;
+      setTimeout(() => tts.state.listeners.start?.({ utteranceId: id }), 10);
+      return { utteranceId: id };
+    });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido'] } });
+    await run(100);
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(8200);
+    expect(tts.state.cancels).toBe(1);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:quiero']);
+    expect(v.voiceReport()).toContain('sin aviso 1');
+    noEnd.mockRestore();
+  });
+
+  it('las voces de 3 en adelante se bajan recién cuando juega alguien de ese lugar', async () => {
+    const { v, a, fetched } = await withVoces(['v1', 'v2', 'v3', 'v4']);
+    await run(100);
+    const dirs = () => [...new Set(fetched.filter((u) => u.endsWith('.mp3')).map((u) => u.split('/').at(-2)))];
+    expect(dirs()).toEqual(['v1', 'v2']);
+    expect(v.voiceReport()).toContain('audios 4 voces, 2 bajadas (66/66 frases)');
+    v.needVoice(2);
+    await run(100);
+    expect(dirs()).toEqual(['v1', 'v2', 'v3']);
+    v.speak('¡Quiero!', 3, 0.7); // la 4ª voz: se baja y se la espera (una vez)
+    await run(100);
+    expect(a.played.map((p) => p.text)).toEqual(['v4:quiero']);
+    expect(v.voiceReport()).toContain('audios 4 voces (132/132 frases)');
+  });
+
+  it('navegador con una voz que tarda 2 s en arrancar: no se la corta, y el audio que sigue la espera', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech({ latency: 2000 });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido'] } });
+    await run(100);
+    const asked = Date.now();
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(4000);
+    expect(web.said).toEqual(['¡Envido!']);
+    expect(a.played[0].at - asked).toBeGreaterThanOrEqual(2500);
+    expect(v.voiceReport()).not.toContain('sin aviso');
+  });
+
+  it('motor del celular muerto (no avisa nada): tres cantos y un audio; el audio sale a los ~8 s, no a los 24', async () => {
+    const dead = vi.spyOn(tts.api, 'speak').mockImplementation(async () => ({ utteranceId: `muerto-${tts.state.n++}` }));
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido', 'tantos-27', 'tantos-30'] } });
+    await run(100);
+    const asked = Date.now();
+    for (const t of ['¡Envido!', '27', '30']) v.speak(t, 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(10_000);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:quiero']);
+    expect(a.played[0].at - asked).toBeLessThan(8200);
+    expect(v.voiceReport()).toContain('sin aviso 1');
+    dead.mockRestore();
+  });
+
+  it('motor del celular que avisa que empieza pero nunca que termina: no encadena 8 s por canto', async () => {
+    let k = 0;
+    const noEnd = vi.spyOn(tts.api, 'speak').mockImplementation(async () => {
+      const id = `sin-fin-${tts.state.n++}`;
+      setTimeout(() => tts.state.listeners.start?.({ utteranceId: id }), 300 + 1000 * k++);
+      return { utteranceId: id };
+    });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido', 'tantos-27', 'tantos-30', 'son-buenas'] } });
+    await run(100);
+    const asked = Date.now();
+    for (const t of ['¡Envido!', '27', '30', 'Son buenas']) v.speak(t, 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(12_000);
+    expect(v.voiceReport()).toContain('empezó 5 (1 con audio)');
+    // El último empezó a los ~3,3 s: se lo da por terminado a los 4 s de empezar.
+    expect(a.played[0].at - asked).toBeLessThan(8000);
+    expect(v.voiceReport()).toContain('sin aviso 1');
+    noEnd.mockRestore();
+  });
+
+  it('voz del celular elegida por id: apenas habla el primer canto, los demás se le mandan sin esperar', async () => {
+    tts.state.voices = [{ id: 'es-US-language', name: 'c', language: 'es-US', isNetworkConnectionRequired: false }];
+    Object.assign(tts.state, { latency: 1500, length: 500 });
+    const v = await load();
+    for (const t of ['¡Envido!', '¡Quiero!', '27', '30']) v.speak(t, 0, 0.7);
+    await run(100);
+    expect(tts.state.jobs).toHaveLength(1);
+    await run(1600);
+    expect(tts.state.jobs).toHaveLength(4);
+    await run(10_000);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Envido!', '¡Quiero!', '27', '30']);
+    expect(tts.state.spoken.every((x) => x.voiceId === 'es-US-language')).toBe(true);
+  });
+
+  it('iPhone: si Safari no tomó ese toque (no dijo lo mudo), se prueba con el siguiente', async () => {
+    tts.state.native = false;
+    const web = fakeWebSpeech({ deaf: true });
+    const v = await load();
+    v.touchVoice();
+    await run(2100);
+    v.touchVoice();
+    expect(web.synth.speak).toHaveBeenCalledTimes(2);
+  });
+
+  it('silenciar mientras un audio espera a que termine la voz del celular: no suena', async () => {
+    Object.assign(tts.state, { latency: 300, length: 400 });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido'] } });
+    await run(100);
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(200);
+    v.stopSpeaking();
+    await run(2000);
+    expect(a.played).toHaveLength(0);
+  });
+
+  it('después de silenciar no se vuelve a cortar la voz del celular por algo que ya se cortó', async () => {
+    const noEnd = vi.spyOn(tts.api, 'speak').mockImplementation(async () => {
+      const id = `sin-fin-${tts.state.n++}`;
+      setTimeout(() => tts.state.listeners.start?.({ utteranceId: id }), 10);
+      return { utteranceId: id };
+    });
+    const { v, a } = await withVoces(['v1', 'v2'], { missing: { v1: ['envido'] } });
+    await run(100);
+    v.speak('¡Envido!', 0, 0.7);
+    await run(4200); // no avisó el final: queda para cortar antes del próximo audio
+    v.stopSpeaking();
+    await run(10);
+    expect(tts.state.cancels).toBe(1);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(1000);
+    expect(a.played.map((p) => p.text)).toEqual(['v2:quiero']);
+    expect(tts.state.cancels).toBe(1);
+    noEnd.mockRestore();
+  });
+
+  it('voz elegida que tarda 3 s en arrancar la primera vez: el canto de atrás no cuenta esa espera como tarde', async () => {
+    tts.state.voices = [{ id: 'es-US-language', name: 'c', language: 'es-US', isNetworkConnectionRequired: false }];
+    Object.assign(tts.state, { latency: 3000, length: 500 });
+    const v = await load();
+    v.speak('¡Envido!', 0, 0.7);
+    v.speak('¡Quiero!', 1, 0.7);
+    await run(12_000);
+    expect(tts.state.spoken.map((x) => x.text)).toEqual(['¡Envido!', '¡Quiero!']);
+    expect(v.voiceReport()).not.toContain('tarde');
+  });
+
+  it('Ajustes sabe si hay voces armadas completas, con alguna frase de menos o ninguna', async () => {
+    const state = async (dirs: string[], opts?: Parameters<typeof fakeVoces>[1]) => {
+      const { v } = await withVoces(dirs, opts);
+      const loaded = v.voicePacksLoaded();
+      await run(100);
+      await loaded;
+      return v.voicePacks();
+    };
+    expect(await state(['v1', 'v2'])).toBe('todas');
+    expect(await state(['v1', 'v2'], { missing: { v2: ['flor'] } })).toBe('algunas');
+    expect(await state([])).toBe('no');
   });
 });

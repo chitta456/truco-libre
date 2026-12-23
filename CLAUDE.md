@@ -10,15 +10,18 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = último commit "0.2.0: la voz de la app quedaba colgada…" (23/12/2026; ver HISTORIA "Galaxy A06").
-  Antes: 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
+- Ramas: `dev` = último commit "0.2.0: voces armadas para los cantos…" (23/12/2026; ver HISTORIA "Galaxy A06" y
+  docs/VOCES.md). Antes: e02f3f6 (la voz de la app quedaba colgada: plugin suelto desde una promesa), 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
   memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
 - Esperando a Adriano / al canal de Trucardo:
   - Galaxy A06 (22–23/12/2026, HISTORIA "Galaxy A06"): Adriano con 20b54c2: "Ya no funciona lento" pero la voz de la app
-    seguía muda (el plugin se devolvía suelto desde una promesa: nunca sonó). Arreglado en dev el 23/12; falta que
-    pruebe la voz con el APK nuevo y mande un reporte. Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
+    seguía muda (el plugin se devolvía suelto desde una promesa: nunca sonó). Con e02f3f6 suena "pero tarde llega
+    como uno o 2 segundos tarde". Adriano eligió VOCES ARMADAS (audios incluidos, docs/VOCES.md): el reproductor está
+    en dev (revisión aparte aprobada con condiciones: LANZAMIENTO.md "23/12/2026"); los audios los consigue él (NO
+    generarlos); public/voces/voces.json vacío hasta entonces (voz del dispositivo, por la misma cola, mandada sin
+    esperar como antes, con `demora` y `sin aviso` en el reporte). Falta que pruebe el APK nuevo en el A06. Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
     compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de
     prueba, Ajustes › "Prueba: efectos livianos". Falta que Adriano pruebe en ese celular (APK de prueba y Chrome),
     con y sin efectos livianos, y mande un reporte de cada uno; y que en Chrome del celular no quede una franja abajo
@@ -51,7 +54,7 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
   conector de Cloudflare de esta cuenta solo LEE. Al terminar, cortar solo los procesos propios (vite preview,
   mini-peer, amigos-server) por pid.
 - Pruebas: `npx tsc --noEmit -p .`; `npx vitest run src/app src/ui src/net src/friends.test.ts server/src` (~2 s;
-  `npm test` completo tarda minutos por la IA); e2e: regress.cjs y amigos.cjs (pasos en la cabecera de cada uno;
+  `npm test` completo tarda minutos por la IA); e2e: regress.cjs, voces.cjs (si se toca la voz) y amigos.cjs (pasos en la cabecera de cada uno;
   amigos también con NO_PUSH=1); si se toca la red (src/net/session.ts), también e2e/avion.cjs (modo avión real con
   iptables; solo con root, no en CI; `apt-get install -y iproute2` si falta `ss`). Si cambia el servidor: `npm run build:server` y pasar sha + bindings para
   trucardo-prueba. Medir latencia de toques: Playwright con hasTouch/isMobile (no hay WebKit de iPhone acá).
@@ -140,6 +143,11 @@ Código
 - Plugins de Capacitor: NUNCA devolver el plugin suelto desde una promesa o función async (`.then(m => m.Plugin)`,
   `return Plugin`): es un Proxy que responde a `then` y la promesa no se cumple nunca, sin error (así la voz de la app
   no sonó hasta 23/12/2026). Envolverlo ({ tts }). En los tests, el plugin falso con registerPlugin de verdad.
+- Voz (src/audio/voice.ts): frases nuevas van en cantos.ts con su id (= archivo de cada voz) y en la tabla de
+  docs/VOCES.md (cantos.test.ts avisa). Voces: public/voces (sumar una = carpeta + voces.json, sin tocar código).
+  Todo canto pasa por la cola de voice.ts: nunca hablarle al plugin ni a speechSynthesis directo. A la voz del
+  dispositivo no esperarle el final para mandarle el siguiente (su motor encola; esperar sumaba 1–2 s por canto en
+  el A06 y perdía cantos en ráfaga). public/_headers: una regla por encabezado (Pages suma los valores repetidos).
 - src/app/: lo que atiende red o temporizadores usa solo refs y set* (puede ser de un render viejo).
 - Pase: leer PASES.md antes de crear una temporada; NUNCA borrar una temporada pasada de src/seasons/index.ts.
 - Servidor: si cambia server/ o reglas compartidas (rewards/shop/pass/friends), `npm run build:server` regenera

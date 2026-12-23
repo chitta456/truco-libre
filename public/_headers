@@ -1,0 +1,5 @@
+# Cloudflare Pages (trucardo.com.ar). Voces armadas (docs/VOCES.md): los audios no cambian (una frase regrabada va
+# con otro nombre de archivo en su voz.json), así que el navegador los guarda una semana sin volver a preguntar. Las
+# listas (voces.json, voz.json) se revalidan como todo lo demás.
+/voces/*.mp3
+  Cache-Control: public, max-age=604800

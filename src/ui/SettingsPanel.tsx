@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { TEST_BUILD } from '../account/config';
 import type { SoundSettings } from '../audio/settings';
-import { speak, voiceCheck } from '../audio/voice';
+import { speak, voiceCheck, voicePacks, voicePacksLoaded } from '../audio/voice';
 import { CardStyleContext, CardView } from './CardView';
 import type { CardStyle, DeckView, UiPrefs } from './prefs';
 import { CATALOG, owns, type Inventory } from '../shop';
@@ -35,6 +35,17 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, inventory, onCl
       live = false;
     };
   }, [value.voice]);
+  // Las voces armadas pueden terminar de bajar con Ajustes abierto.
+  const [packs, setPacks] = useState(voicePacks);
+  useEffect(() => {
+    let live = true;
+    if (value.voice) void voicePacksLoaded().then(() => live && setPacks(voicePacks()));
+    return () => {
+      live = false;
+    };
+  }, [value.voice]);
+  // Con todas las frases en voces armadas, la voz del celular no se usa: sus avisos no van.
+  const device = packs !== 'todas';
   return (
     <div className="modal" role="dialog" aria-modal="true" onClick={onClose}>
       <div className="modal-body settings" onClick={(e) => e.stopPropagation()}>
@@ -167,14 +178,20 @@ export function SettingsPanel({ value, onChange, prefs, onPrefs, inventory, onCl
             Probar
           </button>
         </div>
-        <p className="hint">La voz es la de tu dispositivo: según el celular o navegador puede sonar robótica.</p>
-        {value.voice && voiceState === 'sin-espanol' && (
+        <p className="hint">
+          {packs === 'todas'
+            ? 'Los cantos tienen voces propias del juego.'
+            : packs === 'algunas'
+              ? 'Los cantos tienen voces propias del juego (si falta alguna frase, se usa la de tu dispositivo).'
+              : 'La voz es la de tu dispositivo: según el celular o navegador puede sonar robótica.'}
+        </p>
+        {value.voice && device && voiceState === 'sin-espanol' && (
           <p className="hint" role="status">
             Tu celular no tiene la voz en español instalada. Bajala en los ajustes del celular, en "Texto a voz" (en
             Samsung: Administración general › Salida de texto a voz).
           </p>
         )}
-        {value.voice && voiceState === 'sin-motor' && (
+        {value.voice && device && voiceState === 'sin-motor' && (
           <p className="hint" role="status">
             No arranca la voz del celular. Fijate en los ajustes del celular, en "Texto a voz", que haya un motor elegido.
           </p>

@@ -20,11 +20,15 @@ export function useSettings() {
 
   useEffect(() => {
     const unlock = () => audio.unlock();
+    // En el iPhone, para la voz del navegador cuenta el final del toque (pointerup), no el comienzo.
+    const touch = () => audio.touchVoice();
     document.addEventListener('pointerdown', unlock);
     document.addEventListener('keydown', unlock);
+    document.addEventListener('pointerup', touch);
     return () => {
       document.removeEventListener('pointerdown', unlock);
       document.removeEventListener('keydown', unlock);
+      document.removeEventListener('pointerup', touch);
     };
   }, []);
 

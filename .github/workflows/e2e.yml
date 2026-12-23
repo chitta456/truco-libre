@@ -40,6 +40,8 @@ jobs:
           npx vite preview --outDir /tmp/e2e --port 4173 --strictPort > /tmp/preview.log 2>&1 &
           for i in $(seq 1 60); do curl -s -o /dev/null http://localhost:4173/ && break; sleep 1; done
       - run: node e2e/regress.cjs
+      # Voces armadas (public/voces): pone dos voces de prueba en /tmp/e2e y las deja como estaban.
+      - run: OUT=/tmp/e2e node e2e/voces.cjs
       # Amigos de punta a punta: el servidor de verdad (cuentas y amigos) corriendo en Node con un Google de mentira,
       # y una build de prueba que toma el token de la prueba (VITE_TEST_AUTH; las builds de verdad no lo tienen).
       - name: Amigos (servidor de prueba y build de prueba)

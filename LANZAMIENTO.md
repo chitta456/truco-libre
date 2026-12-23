@@ -257,6 +257,24 @@ la primera. Límites suyos: nada sale hasta estar probado al 100 %, compatible w
   servidor, y 0 pedidos nuevos. Pruebas: tsc; `npm test` (33 archivos, 288); regress.cjs TODO OK; native.test.ts
   también con el Proxy de verdad. Si el reporte nuevo dice "empezó" < "pedidos" sin errores: el plugin ignora el
   ERROR de tts.speak o una carrera de initialize() (solo se ve en el teléfono).
+- 23/12/2026, con el APK de e02f3f6 la voz suena "pero tarde llega como uno o 2 segundos tarde". Adriano eligió
+  voces armadas (audios incluidos, docs/VOCES.md); en dev está el reproductor, con voces.json vacío hasta que lleguen
+  los audios (mientras, la voz del dispositivo por la misma cola). Revisión aparte: aprobada con condiciones (los
+  arreglos que pidió ya están en dev; HISTORIA "Galaxy A06"). Antes de subir a Play:
+  - Sin los audios no se sube, salvo que en el A06 (APK y Chrome) una partida 2v2 o 3v3 contra la compu con envido
+    y tantos suene entera (todos los cantos, sin `tarde` ni `sin aviso` en el reporte) y no peor que con e02f3f6.
+  - iPhone (Safari y desde el ícono), sin audios: que el primer canto sea de la compu, antes de tocar "Probar", y que
+    se oiga; con el interruptor de silencio puesto, las voces armadas se callan como los efectos.
+  - Con los audios, en el A06, otro Android, iPhone y PC: cada jugador con su voz y al instante (demora mediana de
+    ~100 ms o menos en el reporte); en la app, en modo avión; 1v1, 2v2 y 3v3 (las repetidas, a otra velocidad).
+  - Silenciar a mitad de un canto; apagar y prender la voz; "Probar". Ir a segundo plano a mitad de un canto y
+    volver (Android e iPhone): que no se pise nada. Canto y efecto a la vez: que no distorsione.
+  - Peso del AAB antes y después. En trucardo.com.ar: primera visita y segunda (los mp3 desde la caché, sin pedirlos
+    de nuevo; public/_headers).
+  - Un reporte desde cada dispositivo: "audios N voces (…)", "con audio", la demora y "local/red".
+  - Que los audios tengan licencia para la app, la web y la tienda (docs/VOCES.md "Derechos").
+  - El día del lanzamiento: `curl -I https://trucardo.com.ar/voces/<voz>/<frase>.mp3` tiene que decir
+    `max-age=604800` (public/_headers). Si no, anda igual, pero revalida en cada sesión.
 - Pruebas corridas (22/12/2026): tsc; `npm test` completo (30 archivos, 272 tests); e2e regress.cjs (TODO OK, con
   "novedades" nuevo) y amigos.cjs con y sin avisos (TODO OK). No corridas acá: avion.cjs (no cambió la red),
   celulares de verdad, iPhone, AAB/APK (se arman en Actions).

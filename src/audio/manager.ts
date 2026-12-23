@@ -1,13 +1,11 @@
 /** Maneja el audio del juego: efectos, música y voz según los ajustes. */
-import { ENVIDO_NAMES } from '../engine/game';
 import type { PlayerId } from '../engine/types';
+import { answerPhrase, declarePhrase, envidoPhrase, FLOR, MAZO, TRUCO_PHRASES } from './cantos';
 import type { GameEvent } from './events';
 import { Milonga } from './music';
 import type { SoundSettings } from './settings';
 import { cardSlap, pluck, shuffle, strum, tones } from './synth';
-import { speak, stopSpeaking, warmVoice } from './voice';
-
-const TRUCO_PHRASES = ['', '¡Truco!', '¡Quiero retruco!', '¡Quiero vale cuatro!'];
+import { needVoice, setVoiceOutput, speak, stopSpeaking, touchVoice, warmVoice } from './voice';
 
 class AudioManager {
   private ctx: AudioContext | null = null;
@@ -28,13 +26,16 @@ class AudioManager {
       this.sfxBus.connect(this.ctx.destination);
       this.musicBus.connect(this.ctx.destination);
       this.music = new Milonga(this.ctx, this.musicBus);
+      setVoiceOutput(this.ctx);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+    this.touchVoice();
     if (this.settings) this.apply(this.settings);
-    if (this.settings?.voice && !this.settings.muted && !this.voiceWarm) {
-      this.voiceWarm = true;
-      warmVoice();
-    }
+  }
+
+  /** iPhone: la voz del navegador tiene que hablar una vez desde un toque (este mismo). */
+  touchVoice(): void {
+    if (this.settings?.voice && !this.settings.muted) touchVoice();
   }
 
   apply(s: SoundSettings): void {
@@ -46,6 +47,11 @@ class AudioManager {
     if (s.music && !s.muted) this.music.start();
     else this.music.stop();
     if (s.muted || !s.voice) stopSpeaking();
+    // Con la voz prendida (también si se prende después del primer toque): bajar las voces y preparar el motor.
+    else if (!this.voiceWarm) {
+      this.voiceWarm = true;
+      warmVoice();
+    }
   }
 
   /** Reproduce los eventos de una jugada. good(p) = si a ese jugador le conviene sonar "positivo". */
@@ -59,6 +65,8 @@ class AudioManager {
     const t = ctx ? ctx.currentTime + 0.02 : 0;
 
     for (const e of events) {
+      // Que cada jugador tenga su voz armada cuando cante (las de 3 en adelante se bajan cuando juegan).
+      if (voice && 'player' in e) needVoice(e.player);
       switch (e.type) {
         case 'newHand':
           if (sfx) shuffle(ctx, out, t);
@@ -78,26 +86,26 @@ class AudioManager {
           break;
         case 'envido':
           if (sfx) tones(ctx, out, t, [72, 79], { type: 'triangle', gain: 0.22, gap: 0.12, last: 0.35 });
-          if (voice) speak(`¡${ENVIDO_NAMES[e.call][0].toUpperCase()}${ENVIDO_NAMES[e.call].slice(1)}!`, e.player, s.sfxVolume);
+          if (voice) speak(envidoPhrase(e.call), e.player, s.sfxVolume);
           break;
         case 'flor':
           if (sfx) tones(ctx, out, t, [72, 76, 79, 84], { type: 'triangle', gain: 0.22, gap: 0.1, last: 0.45 });
-          if (voice) speak('¡Flor!', e.player, s.sfxVolume);
+          if (voice) speak(FLOR, e.player, s.sfxVolume);
           break;
         case 'answer':
           if (sfx) {
             if (e.yes) [76, 81].forEach((m, i) => pluck(ctx, out, m, t + i * 0.08, 0.35));
             else [72, 67].forEach((m, i) => pluck(ctx, out, m, t + i * 0.1, 0.3));
           }
-          if (voice) speak(e.yes ? '¡Quiero!' : 'No quiero', e.player, s.sfxVolume);
+          if (voice) speak(answerPhrase(e.yes), e.player, s.sfxVolume);
           break;
         case 'declare':
           if (sfx) pluck(ctx, out, 81, t, 0.2);
-          if (voice) speak(e.points === 'buenas' ? 'Son buenas' : `${e.points}`, e.player, s.sfxVolume);
+          if (voice) speak(declarePhrase(e.points), e.player, s.sfxVolume);
           break;
         case 'mazo':
           if (sfx) tones(ctx, out, t, [60, 55], { type: 'triangle', gain: 0.2, gap: 0.12, last: 0.3 });
-          if (voice) speak('Me voy al mazo', e.player, s.sfxVolume);
+          if (voice) speak(MAZO, e.player, s.sfxVolume);
           break;
         case 'handOver':
           if (sfx) strum(ctx, out, t + 0.25, [45, 52, 57, 60, 64], 0.2, 0.03);
