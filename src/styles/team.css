@@ -194,10 +194,23 @@
   max-width: none;
   padding: 4px 12px;
   font-size: 1rem;
+  /* keepInTable lo corre con margin-left: sin transición (reducir movimiento y efectos livianos les ponen a todos). */
+  transition-property: none;
 }
 
 .seat .bubble::after {
   display: none;
+}
+
+/*
+ * 3 contra 3 en celular angosto: un poco más chicos, así las señas de los dos compañeros, que salen juntas, no se
+ * pisan al quedar corridas hacia adentro de la mesa (keepInTable, TeamView). Medido 24/12/2026 de 320 a 359 px.
+ */
+@media (max-width: 359px) {
+  .team-table.seats-6 .seat .bubble {
+    padding: 4px 8px;
+    font-size: 0.9rem;
+  }
 }
 
 /* Señas. */

@@ -156,6 +156,27 @@ function tableOf(s: TeamState): Table {
   };
 }
 
+/**
+ * Globo de un asiento: centrado sobre el jugador, pero sin salirse de la mesa. En 3 contra 3 los de los costados se
+ * salían de la pantalla (24/12/2026; en el A06, "¡Quiero vale cuatro!" 19 px). Se mide una vez, al aparecer.
+ */
+function keepInTable(el: HTMLElement | null): void {
+  const seat = el?.parentElement;
+  const table = el?.closest('.team-table');
+  if (!el || !seat || !table) return;
+  el.style.marginLeft = '';
+  const t = table.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const center = seat.getBoundingClientRect().left + seat.clientLeft + el.offsetLeft;
+  const lo = t.left + 2;
+  const hi = t.right - 2;
+  const shift =
+    w >= hi - lo ? (lo + hi) / 2 - center : Math.max(0, lo - (center - w / 2)) + Math.min(0, hi - (center + w / 2));
+  if (Math.abs(shift) >= 0.5) el.style.marginLeft = `${Math.round(shift)}px`;
+  // Canto y respuesta de asientos vecinos se pueden pisar: el más nuevo, arriba (debajo de las reacciones, z 6).
+  table.querySelectorAll<HTMLElement>('.seat .bubble').forEach((b) => (b.style.zIndex = b === el ? '' : '4'));
+}
+
 /** Globos de lo que se canta; las señas, solo las de tu equipo. */
 function useTeamBubbles(s: TeamState, me: Seat): Bubble[] {
   const prev = useRef(s);
@@ -403,7 +424,12 @@ function TeamMesa({
         {bubbles
           .filter((b) => b.player === q)
           .map((b) => (
-            <div key={b.id} className={`bubble ${place === 'bottom' ? 'bubble-bottom' : 'bubble-top'} bubble-${b.kind}`} role="status">
+            <div
+              key={b.id}
+              ref={keepInTable}
+              className={`bubble ${place === 'bottom' ? 'bubble-bottom' : 'bubble-top'} bubble-${b.kind}`}
+              role="status"
+            >
               {b.text}
             </div>
           ))}

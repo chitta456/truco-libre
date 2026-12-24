@@ -10,8 +10,8 @@ Al cambiar algo: lo vigente (reglas, comandos, estado) acá; el detalle, en docs
 ## PARA SEGUIR (traspaso del 17/12/2026; leer primero)
 Adriano (17/12/2026): para gastar menos, lo próximo arranca en una sesión NUEVA; mantener esta sección al día al
 cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión aparte.
-- Ramas: `dev` = último commit "Globo de los cantos: que "¡Quiero vale cuatro!" no se salga…" (24/12/2026; HISTORIA
-  "Galaxy A06"). Antes: 3cb29e7 (cantos preparados en el celular; docs/VOCES.md), 45db8f8 (voces armadas, el reproductor), e02f3f6 (la voz de la app quedaba colgada: plugin suelto desde una promesa), 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
+- Ramas: `dev` = último commit "Globos de equipos: que no se salgan de la pantalla…" (24/12/2026; HISTORIA "Galaxy
+  A06"). Antes: 2b72d39 (globo de "¡Quiero vale cuatro!" en 1v1), 3cb29e7 (cantos preparados en el celular; docs/VOCES.md), 45db8f8 (voces armadas, el reproductor), e02f3f6 (la voz de la app quedaba colgada: plugin suelto desde una promesa), 20b54c2 (lentitud del A06, compu 3,6x), 878822f (0.2.0 preparada), b9a2df2 (modo avión en red), f076989 (la web se actualiza sola; retos lentos en el iPhone = web vieja en
   memoria) y acd067b (0.1.1: doble toque + no retar al que ya te retó).
   `main` = d42a31b (lanzado = versionCode 50, commit 5d509db, package.json 0.1.0, prueba cerrada de Play). Rama
   remota vieja claude/ia-retruco: el proxy no dejó borrarla (403); la puede borrar Adriano.
@@ -25,9 +25,9 @@ cerrar cada tarea. Sin cambiar el modelo ni saltear pruebas ni la revisión apar
     2278 ms) → en dev, CANTOS PREPARADOS EN EL CELULAR (la app arma las 33 frases con su voz al abrirse; reporte
     `preparados …` y `cantos a/p/v<ms>` por canto; pruebas a mano en LANZAMIENTO.md "45db8f8"). Con 3cb29e7:
     "Ahora funciona bien" (preparados en 38–118 ms); falta la 2v2 y el reporte después de cerrar y abrir ("testigo
-    igual"). Globo de "¡Quiero vale cuatro!" que se salía: arreglado en dev. Problemas viejos sin arreglar (preguntar
-    a Adriano): globos de los costados en 3v3 que se salen de la pantalla y globos invisibles con "reducir
-    movimiento" (HISTORIA "Galaxy A06", 24/12). Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
+    igual"). Globos: el de "¡Quiero vale cuatro!" (1v1), los de los costados en equipos que se salían de la pantalla
+    y los invisibles con "reducir movimiento" / efectos livianos: arreglados en dev (HISTORIA "Galaxy A06", 24/12).
+    Antes: desplazar 3,8x más liviano (fondo en capa fija, solo en celulares), la
     compu 3,6x más rápida (mismas jugadas), voz de la app más firme y `voz` + `rendimiento` en el reporte; en la de
     prueba, Ajustes › "Prueba: efectos livianos". Falta que Adriano pruebe en ese celular (APK de prueba y Chrome),
     con y sin efectos livianos, y mande un reporte de cada uno; y que en Chrome del celular no quede una franja abajo

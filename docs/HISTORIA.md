@@ -591,6 +591,19 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
     none; "¡Quiero vale cuatro!" 19 px en 384, 31 px en 320; en 2v2 solo en 320, 7 px), y con "quitar animaciones" /
     "reducir movimiento" los globos no se ven nunca (cards.css: animaciones a 0,01 ms y .bubble termina en
     opacity 0; arreglo: animation: none + translateX(-50%) en ese @media).
+  - 24/12/2026, los dos arreglados (Adriano: "Sí, arreglá los dos"). Equipos: `keepInTable` (TeamView.tsx), ref de
+    cada globo de asiento: mide una vez al aparecer (offsetLeft/offsetWidth, sin la escala de la animación) y lo corre
+    con margin-left para que no se salga de .team-table; centrado si entra. El más nuevo queda arriba (z 5, los otros
+    4; las reacciones están en 6): canto y respuesta de vecinos de fila (equipos contrarios) se pisan. En 3v3 de menos
+    de 360 px, globo de asiento más chico (team.css: 0.9rem, padding 4px 8px), porque las señas de los dos compañeros
+    (salen juntas) se pisaban al quedar corridas. `.seat .bubble` sin transición (reducir movimiento y efectos
+    livianos les ponen 0,01 ms a todos y el primer cuadro salía sin corregir). Reducir movimiento y "Prueba: efectos
+    livianos" (html.liviano tenía el mismo problema): .bubble sin animación, fijo y centrado hasta que React lo saca
+    (1900 ms). Medido en partidas reales 320–1280 px, 2v2 y 3v3: 0 fuera de la mesa y de la pantalla ya quieto (el
+    rebote de escala 1,12 pasa hasta ~8 px del borde de la mesa ~110 ms, nunca de la pantalla). Revisión aparte
+    (subagente): APRUEBA CON CONDICIONES (transición del margin y documentación; hechas, más efectos livianos y el
+    más nuevo arriba). Quedan, aceptados: girar la pantalla con el globo visible deja el corrimiento viejo hasta 1,9 s
+    (peor 5 px en 2v2); dos señas del mismo compañero en una jugada salen encimadas (viejo; las fichas las muestran).
   - Reporte de "¿Algo que debamos mejorar?" (feedback.ts), dos datos nuevos, sin nada personal (el servidor no
     cambia: meta acepta hasta 20 claves de 1500): `voz` (app o navegador; motor listo / no arranca; idioma elegido y
     españoles instalados; pedidos, cuántas empezó de verdad y el último error) y `rendimiento` (src/perf.ts, medido en

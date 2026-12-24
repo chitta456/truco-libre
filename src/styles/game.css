@@ -336,6 +336,23 @@
   }
 }
 
+/*
+ * Con "quitar animaciones" (Android) o "reducir movimiento" (iPhone) las animaciones duran 0,01 ms y el globo quedaba
+ * en el último cuadro, invisible (24/12/2026): fijo, sin animación, hasta que se va.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .bubble {
+    animation: none;
+    transform: translateX(-50%);
+  }
+}
+
+/* Lo mismo con "Prueba: efectos livianos" (base.css, html.liviano). */
+html.liviano .bubble {
+  animation: none;
+  transform: translateX(-50%);
+}
+
 /* --- Tanteador --- */
 
 .score {
