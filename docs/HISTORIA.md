@@ -576,6 +576,21 @@ algo, explicarle en 1–2 líneas qué se tocó y por qué.
     tests (87 en src/audio); las 11 mutaciones de la segunda pasada, detectadas. Queda
     para medir en el A06: que soltar la frase que se arma no demore el canto (motor neuronal) y que no ponga lenta la
     primera partida (LANZAMIENTO.md "45db8f8").
+  - 23/12/2026, APK 3cb29e7 en el A06 (1v1 contra la compu), dos reportes: "Ahora funciona bien" (`preparados
+    armando 37/66 … cantos p118 p48 v208 v1`) y, ya `listos 66/66`, `cantos p118 v1 p104 p100 p97 p84 v225 v226 p49
+    p86 p79 p38/804`: los preparados salen en 38–118 ms; los `v` ~200 ms son de mientras armaba. El segundo: "El
+    quiero vale 4 se sale del cartel de texto" (pantalla 384×853 @1.875x). Causa: el globo (.bubble, game.css) tenía
+    max-width 90% y white-space: nowrap; en 384 px la mesa deja 226 px → "¡Quiero vale cuatro!" se salía 11 px (en
+    320 px también "¡Quiero retruco!"). Arreglo (Adriano: "Sí, subilo y armá el APK"): width: max-content,
+    max-width: calc(100% - 8px) y text-wrap: balance: en un renglón si entra en la mesa; si no, dos parejos. Medido
+    en 320/360/384/412/1280: nada se sale y los de un renglón quedan del mismo alto. Equipos (.seat .bubble,
+    max-width: none) igual que antes. Falta de Adriano: la 2v2 y el reporte después de cerrar y abrir ("testigo
+    igual"). Revisión aparte (subagente): APRUEBA (91 textos × 8 anchos × 3 fuentes; equipos idéntico; sin
+    text-wrap: balance parte normal y queda bien; solo CSS). Encontró dos problemas VIEJOS, sin arreglar (consultar
+    a Adriano): en 3v3 el globo de los lugares de los costados se sale de la pantalla (.seat .bubble con max-width:
+    none; "¡Quiero vale cuatro!" 19 px en 384, 31 px en 320; en 2v2 solo en 320, 7 px), y con "quitar animaciones" /
+    "reducir movimiento" los globos no se ven nunca (cards.css: animaciones a 0,01 ms y .bubble termina en
+    opacity 0; arreglo: animation: none + translateX(-50%) en ese @media).
   - Reporte de "¿Algo que debamos mejorar?" (feedback.ts), dos datos nuevos, sin nada personal (el servidor no
     cambia: meta acepta hasta 20 claves de 1500): `voz` (app o navegador; motor listo / no arranca; idioma elegido y
     españoles instalados; pedidos, cuántas empezó de verdad y el último error) y `rendimiento` (src/perf.ts, medido en

@@ -227,12 +227,16 @@
   font-weight: 600;
 }
 
-/* Globos de los cantos. */
+/*
+ * Globos de los cantos. En un renglón si entra en la mesa; si no, en dos parejos (24/12/2026, Galaxy A06 de 384 px:
+ * "¡Quiero vale cuatro!" se salía del globo, que tenía tope 90% y no podía partir el texto).
+ */
 .bubble {
   position: absolute;
   left: 50%;
   z-index: 5;
-  max-width: 90%;
+  width: max-content;
+  max-width: calc(100% - 8px);
   min-width: 3.4em;
   text-align: center;
   padding: 6px 16px;
@@ -241,7 +245,7 @@
   color: #1c1917;
   font-weight: 900;
   font-size: clamp(1rem, 4.6vw, 1.35rem);
-  white-space: nowrap;
+  text-wrap: balance;
   border: 3px solid #1c1917;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
   pointer-events: none;
